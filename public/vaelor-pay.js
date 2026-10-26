@@ -689,6 +689,33 @@
         throw new Error(data.error || `Failed to execute MCP tool "${toolName}"`);
       }
       return data;
+    },
+
+    async getTaxReport(handle = '@citizen', options = {}) {
+      const clean = this.normalizeHandle(handle || '@citizen');
+      const year = options.taxYear || options.year || 2026;
+      const format = (options.format || 'json').toLowerCase();
+
+      if (options.localNode || this.localNode) {
+        const node = options.localNode || this.localNode;
+        const report = node.getTaxReport(clean, year);
+        if (format === 'csv') {
+          return { ok: true, format: 'csv', handle: clean, taxYear: year, csvReport: report.csvReport };
+        }
+        return { ok: true, ...report, snapshot: node.getNetworkSnapshot() };
+      }
+
+      const endpoint = (options.rpcEndpoint || this.rpcEndpoint || 'http://127.0.0.1:8140').replace(/\/+$/, '');
+      const res = await fetch(`${endpoint}/api/tax-report/${encodeURIComponent(clean)}?year=${year}&format=${format}`);
+      if (format === 'csv') {
+        const text = await res.text();
+        return { ok: true, format: 'csv', handle: clean, taxYear: year, csvReport: text };
+      }
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || `Failed to fetch tax report for ${clean}`);
+      }
+      return data;
     }
   };
 

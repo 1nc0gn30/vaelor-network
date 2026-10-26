@@ -1269,6 +1269,37 @@ const server = http.createServer(async (req, res) => {
         snapshot: node.getNetworkSnapshot()
       });
     }
+
+    // ==========================================
+    // Feature 30: Sovereign 1-Click CPA Tax & Cashback Audit Exporter
+    // ==========================================
+    const taxReportMatch = pathname.match(/^\/api\/tax-report(?:\/([^/]+))?$/);
+    if (taxReportMatch && req.method === 'GET') {
+      const parsedUrl = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
+      const handle = taxReportMatch[1] ? decodeURIComponent(taxReportMatch[1]) : (parsedUrl.searchParams.get('handle') || '@citizen');
+      const year = parsedUrl.searchParams.get('year') || parsedUrl.searchParams.get('taxYear') || 2026;
+      const format = (parsedUrl.searchParams.get('format') || 'json').toLowerCase();
+
+      const report = node.getTaxReport(handle, year);
+
+      if (format === 'csv') {
+        const cleanHandle = String(report.account.handle || handle).replace(/[@/\\:]/g, '');
+        const filename = `vaelor_tax_report_${cleanHandle}_${year}.csv`;
+        res.writeHead(200, {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': `attachment; filename="${filename}"`,
+          'X-Vaelor-Audit-Digest': report.auditDigest,
+          'Access-Control-Allow-Origin': '*'
+        });
+        return res.end(report.csvReport);
+      }
+
+      return sendJson(res, 200, {
+        ok: true,
+        ...report,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
   } catch (err) {
     return sendJson(res, 400, {
       ok: false,

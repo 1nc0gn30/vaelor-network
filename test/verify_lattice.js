@@ -2573,8 +2573,86 @@ assert(snapAfterCredit.totalCreditRepayCount >= 1, 'Snapshot must report totalCr
   assert(snapFinal.escrows.length >= 18, 'Snapshot must track all created protected escrows');
   assert(snapFinal.totalFxSettlementsCount >= 18, 'Snapshot must track all merchant FX checkouts');
 
+  // ==========================================
+  // FEATURE 30: Sovereign 1-Click CPA Tax & Cashback Audit Exporter (IRS-Compliant)
+  // ==========================================
+  console.log('\n--- Running Feature 30: Sovereign 1-Click CPA Tax & Cashback Audit Exporter ---');
+
+  // 1. Direct Node Verification
+  const taxReportCitizen = nodeBenchReloaded.getTaxReport('@citizen', 2026);
+  assert.strictEqual(taxReportCitizen.ok, true, 'getTaxReport must return ok: true');
+  assert.strictEqual(taxReportCitizen.account.handle, '@citizen');
+  assert.strictEqual(taxReportCitizen.taxYear, 2026);
+  assert(taxReportCitizen.summary, 'Tax report must contain summary object');
+  assert(taxReportCitizen.summary.taxFreeCashbackRebatesVlr > 0, 'Must record positive non-taxable loyalty cashback rebates (IRS Rev. Rul. 76-96)');
+  assert(taxReportCitizen.summary.deductibleCommerceAndBountiesVlr > 0, 'Must record deductible commerce expenses');
+  assert(Array.isArray(taxReportCitizen.records) && taxReportCitizen.records.length > 0, 'Must contain ledger transaction records');
+  assert.strictEqual(typeof taxReportCitizen.auditDigest, 'string');
+  assert.strictEqual(taxReportCitizen.auditDigest.length, 64, 'Audit digest must be a 64-char SHA-256 hash');
+  assert(taxReportCitizen.csvReport.includes('# VAELOR (◈ VLR) SOVEREIGN CPA TAX & CASHBACK AUDIT REPORT'), 'CSV must include metadata header');
+  assert(taxReportCitizen.csvReport.includes('IRS Rev. Rul. 76-96'), 'CSV metadata must cite IRS Rev. Rul. 76-96');
+  assert(taxReportCitizen.csvReport.includes('Date,Timestamp,Block Hash,Type,Tax Category,Classification'), 'CSV must contain RFC-4180 column headers');
+
+  // 2. Multi-Account Support (Merchant @sprig & Creator @zoth)
+  const taxReportSprig = nodeBenchReloaded.getTaxReport('@sprig', 2026);
+  assert.strictEqual(taxReportSprig.ok, true);
+  assert.strictEqual(taxReportSprig.account.handle, '@sprig');
+  assert(taxReportSprig.records.length > 0);
+
+  const taxReportZoth = nodeBenchReloaded.getTaxReport('@zoth', 2026);
+  assert.strictEqual(taxReportZoth.ok, true);
+  assert.strictEqual(taxReportZoth.account.handle, '@zoth');
+
+  // 3. MCP Tool #14 Verification (vaelor_export_tax_report)
+  const mcpTaxJson = executeTool(nodeBenchReloaded, 'vaelor_export_tax_report', {
+    handle: '@citizen',
+    taxYear: 2026,
+    format: 'json'
+  });
+  assert.strictEqual(mcpTaxJson.ok, true, 'MCP Tool 14 JSON export must succeed');
+  assert.strictEqual(mcpTaxJson.account.handle, '@citizen');
+  assert(mcpTaxJson.summary.taxFreeCashbackRebatesVlr > 0);
+  assert.strictEqual(mcpTaxJson.auditDigest.length, 64);
+
+  const mcpTaxCsv = executeTool(nodeBenchReloaded, 'vaelor_export_tax_report', {
+    handle: '@citizen',
+    taxYear: 2026,
+    format: 'csv'
+  });
+  assert.strictEqual(mcpTaxCsv.ok, true, 'MCP Tool 14 CSV export must succeed');
+  assert.strictEqual(mcpTaxCsv.format, 'csv');
+  assert(mcpTaxCsv.csvReport.startsWith('# VAELOR (◈ VLR) SOVEREIGN CPA TAX & CASHBACK AUDIT REPORT'));
+
+  // 4. Drop-In SDK Verification (VaelorPay.getTaxReport)
+  VaelorPay.setLocalNode(nodeBenchReloaded);
+  const sdkTax = await VaelorPay.getTaxReport('@citizen', { taxYear: 2026 });
+  assert.strictEqual(sdkTax.ok, true, 'VaelorPay.getTaxReport must succeed');
+  assert.strictEqual(sdkTax.account.handle, '@citizen');
+  assert.strictEqual(sdkTax.auditDigest.length, 64);
+
+  const sdkTaxCsv = await VaelorPay.getTaxReport('@citizen', { taxYear: 2026, format: 'csv' });
+  assert.strictEqual(sdkTaxCsv.ok, true);
+  assert.strictEqual(sdkTaxCsv.format, 'csv');
+  assert(sdkTaxCsv.csvReport.includes('IRS Rev. Rul. 76-96'));
+
+  // 5. CLI Subcommand: vaelor-cli tax
+  const cliTaxRaw = execSync(`node "${cliBin}" --offline --json tax @citizen 2026`, execOpts).toString();
+  const cliTax = JSON.parse(cliTaxRaw);
+  assert.strictEqual(cliTax.ok, true, 'vaelor-cli tax --json must output valid JSON');
+  assert.strictEqual(cliTax.account.handle, '@citizen');
+  assert(cliTax.summary.taxFreeCashbackRebatesVlr > 0);
+
+  const cliTaxCsv = execSync(`node "${cliBin}" --offline tax @citizen 2026 --csv`, execOpts).toString();
+  assert(cliTaxCsv.includes('# VAELOR (◈ VLR) SOVEREIGN CPA TAX & CASHBACK AUDIT REPORT'), 'vaelor-cli tax --csv must output CSV report');
+  assert(cliTaxCsv.includes('PURCHASE_CASHBACK_REBATE'), 'CSV must contain categorized cashback rows');
+
+  // Verify 'tax' in vaelor-cli help
+  const cliHelpTax = execSync(`node "${cliBin}" help`, execOpts).toString();
+  assert(cliHelpTax.includes('tax'), 'CLI help must include tax command');
+  assert(cliHelpTax.includes('CPA tax & cashback audit report'), 'CLI help must describe CPA tax report');
+
   if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-  console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 13-Tool MCP Server, vaelor-cli, Creator Feeless Tip Jars, Loyalty Multiplier Tiers, Multi-Currency Merchant FX, Zero-Penalty Protected Escrows & 28-Feature SDK DAG Stress Benchmark tests PASSED (29/29)!');
+  console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 14-Tool MCP Server, vaelor-cli, Creator Feeless Tip Jars, Loyalty Multiplier Tiers, Multi-Currency Merchant FX, Zero-Penalty Protected Escrows, 28-Feature SDK DAG Stress Benchmark & Sovereign CPA Tax Exporter tests PASSED (30/30)!');
 })().catch((err) => {
   console.error('Test Suite Failed:', err);
   if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);

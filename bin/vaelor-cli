@@ -420,6 +420,42 @@ class LatticeClient {
       source: 'local'
     };
   }
+
+  async getTaxReport(handle, taxYear = 2026, format = 'json') {
+    const cleanHandle = normalizeHandle(handle || '@citizen');
+    const year = Number(taxYear) || 2026;
+
+    if (!this.forceOffline) {
+      try {
+        const url = `${this.rpc}/api/tax-report/${encodeURIComponent(cleanHandle)}?year=${year}&format=${format}`;
+        const res = await fetch(url, { signal: AbortSignal.timeout(3000) });
+        if (res.ok) {
+          if (format === 'csv') {
+            const csvText = await res.text();
+            return { data: csvText, source: 'rpc' };
+          }
+          const data = await res.json();
+          return { data, source: 'rpc' };
+        }
+      } catch (e) {
+        // Fall back to local
+      }
+    }
+
+    const node = this.getLocalNode();
+    const report = node.getTaxReport(cleanHandle, year);
+    if (format === 'csv') {
+      return { data: report.csvReport, source: 'local' };
+    }
+    return {
+      data: {
+        ok: true,
+        ...report,
+        snapshot: node.getNetworkSnapshot()
+      },
+      source: 'local'
+    };
+  }
 }
 
 async function main() {
@@ -789,6 +825,43 @@ async function main() {
         }
       }
 
+      case 'tax': {
+        const handle = cleanArgs[1] || '@citizen';
+        const year = cleanArgs[2] || 2026;
+        const wantCsv = process.argv.includes('--csv');
+
+        const { data } = await client.getTaxReport(handle, year, wantCsv ? 'csv' : 'json');
+
+        if (wantCsv) {
+          console.log(typeof data === 'string' ? data : (data.csvReport || data));
+          return;
+        }
+
+        if (isJson) {
+          console.log(JSON.stringify(data, null, 2));
+          return;
+        }
+
+        printHeader();
+        const rep = data.summary ? data : (data.report || data);
+        const summ = rep.summary || {};
+        console.log(`${C.gold}${C.bold}🏛️ Sovereign CPA Tax & Cashback Audit Report (${rep.taxYear || year})${C.reset}`);
+        console.log(`  Account:                ${C.cyan}${rep.account ? rep.account.handle : handle}${C.reset} (${rep.account ? rep.account.address : ''})`);
+        console.log(`  Audit Digest (SHA-256): ${C.dim}${rep.auditDigest || 'N/A'}${C.reset}`);
+        console.log(`\n${C.bold}📊 Tax Classifications & Summary:${C.reset}`);
+        console.log(`  • Tax-Free Cashback:    ${C.emerald}${C.bold}+${summ.taxFreeCashbackRebatesVlr || 0} ◈ VLR${C.reset} ${C.dim}(Non-Taxable Rebate - IRS Rev. Rul. 76-96)${C.reset}`);
+        console.log(`  • PoUW Mining Income:   ${C.gold}+${summ.pouwMiningIncomeVlr || 0} ◈ VLR${C.reset} ${C.dim}(Ordinary Income - IRS Notice 2014-21)${C.reset}`);
+        console.log(`  • 8.5% Staking Yield:   ${C.gold}+${summ.vaultYieldHarvestedVlr || 0} ◈ VLR${C.reset} ${C.dim}(Taxable Staking Income)${C.reset}`);
+        console.log(`  • Gross Taxable Income: ${C.gold}${C.bold}${summ.totalGrossTaxableIncomeVlr || 0} ◈ VLR${C.reset}`);
+        console.log(`  • Deductible Commerce:  ${C.purple}-${summ.deductibleCommerceAndBountiesVlr || 0} ◈ VLR${C.reset} ${C.dim}(Merchant FX, Tips & Bounties)${C.reset}`);
+        console.log(`  • Total Inflows:        ${C.white}+${summ.totalReceiptsVlr || 0} ◈ VLR${C.reset}`);
+        console.log(`  • Total Outflows:       ${C.white}-${summ.totalDisbursementsVlr || 0} ◈ VLR${C.reset}`);
+        console.log(`  • Net Position Delta:   ${summ.netPositionChangeVlr >= 0 ? C.emerald : C.red}${summ.netPositionChangeVlr || 0} ◈ VLR${C.reset}`);
+        console.log(`  • Micro-Blocks Audited: ${C.cyan}${summ.recordCount || 0} blocks${C.reset}`);
+        console.log(`\n${C.dim}Tip: Run "vaelor-cli tax ${handle} ${year} --csv" to export CPA / TurboTax CSV.${C.reset}`);
+        break;
+      }
+
       case 'help':
       default: {
         printHeader();
@@ -800,6 +873,7 @@ async function main() {
         console.log(`  ${C.gold}tip${C.reset} <from> <creator> <amt> Feeless micro-patronage tip with dynamic cashback`);
         console.log(`  ${C.gold}fx${C.reset} <buyer> <merchant> <amt>  Multi-currency merchant FX auto-split checkout`);
         console.log(`  ${C.gold}escrow${C.reset} <create|release|refund|split|list> Zero-penalty protected commerce escrow`);
+        console.log(`  ${C.gold}tax${C.reset} [@handle] [year] [--csv] Sovereign 1-click CPA tax & cashback audit report`);
         console.log(`  ${C.gold}mine${C.reset} [@handle] [type]      Mine PoUW computational audit reward block`);
         console.log(`  ${C.gold}check${C.reset} <@handle>            Phishing & homoglyph lookalike risk detector`);
         console.log(`\n${C.bold}Options:${C.reset}`);

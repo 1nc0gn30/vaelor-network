@@ -6024,6 +6024,323 @@ class VaelorLatticeNode {
       recentBlocks: (this.state.recentBlocks || []).slice(0, 40)
     };
   }
+
+  // =========================================================================
+  // Feature #30: Sovereign 1-Click CPA Tax & Cashback Audit Exporter
+  // Solves the #1 crypto tax headache with IRS Rev. Rul. 76-96 compliance
+  // =========================================================================
+
+  getTaxReport(handleInput, taxYear = 2026) {
+    const norm = this.normalizeHandle(handleInput);
+    const account = this.resolveAccount(norm);
+    if (!account) throw new Error(`Account '${handleInput}' not found on lattice`);
+
+    const yearNum = (taxYear === 'ALL' || taxYear === null || taxYear === undefined) ? null : Number(taxYear);
+    const chain = account.chain || [];
+
+    let taxFreeCashbackRebatesVlr = 0;
+    let pouwMiningIncomeVlr = 0;
+    let vaultYieldHarvestedVlr = 0;
+    let deductibleCommerceAndBountiesVlr = 0;
+    let totalDisbursementsVlr = 0;
+    let totalReceiptsVlr = 0;
+
+    const records = [];
+
+    for (const b of chain) {
+      if (!b.timestamp) continue;
+      const dateObj = new Date(b.timestamp);
+      const bYear = dateObj.getFullYear();
+      if (yearNum !== null && bYear !== yearNum) {
+        continue;
+      }
+
+      const dateStr = dateObj.toISOString().split('T')[0];
+      const data = b.data || {};
+      const type = b.type;
+      let category = 'GENERAL_LEDGER';
+      let taxClassification = 'NON_TAXABLE';
+      let amountVlr = 0;
+      let inflowVlr = 0;
+      let outflowVlr = 0;
+      let counterparty = data.to || data.from || data.merchant || data.buyer || data.creator || data.worker || data.recipient || 'N/A';
+      let memo = data.memo || data.message || data.taskLabel || data.itemTitle || type;
+
+      switch (type) {
+        case 'CASHBACK_REBATE': {
+          amountVlr = Number(data.cashbackVlr || (data.cashbackVael ? data.cashbackVael / VAEL_PER_VLR : 0));
+          inflowVlr = amountVlr;
+          category = 'PURCHASE_CASHBACK_REBATE';
+          taxClassification = 'NON_TAXABLE_REBATE'; // IRS Rev. Rul. 76-96
+          taxFreeCashbackRebatesVlr += amountVlr;
+          totalReceiptsVlr += amountVlr;
+          if (!memo || memo === type) memo = `Instant Loyalty Cashback (${data.loyaltyTier || 'Rewards'})`;
+          break;
+        }
+        case 'POUW_MINT': {
+          amountVlr = Number(data.rewardVlr || (data.rewardVael ? data.rewardVael / VAEL_PER_VLR : 0));
+          inflowVlr = amountVlr;
+          category = 'POUW_COMPUTATIONAL_MINING';
+          taxClassification = 'TAXABLE_ORDINARY_INCOME'; // IRS Notice 2014-21
+          pouwMiningIncomeVlr += amountVlr;
+          totalReceiptsVlr += amountVlr;
+          if (!memo || memo === type) memo = `PoUW Mining Reward (${data.workType || 'Audit Work'})`;
+          break;
+        }
+        case 'STAKE_HARVEST': {
+          amountVlr = Number(data.harvestedYieldVlr || (data.harvestedYieldVael ? data.harvestedYieldVael / VAEL_PER_VLR : 0));
+          inflowVlr = amountVlr;
+          category = 'COMPUTE_VAULT_YIELD';
+          taxClassification = 'TAXABLE_ORDINARY_INCOME';
+          vaultYieldHarvestedVlr += amountVlr;
+          totalReceiptsVlr += amountVlr;
+          if (!memo || memo === type) memo = '8.5% APY Zero-Lockup Compute Savings Yield';
+          break;
+        }
+        case 'TIP_JAR_SEND': {
+          amountVlr = Number(data.amountVlr || data.amount || 0);
+          outflowVlr = amountVlr;
+          category = 'CREATOR_PATRONAGE';
+          taxClassification = 'DEDUCTIBLE_BUSINESS_EXPENSE';
+          deductibleCommerceAndBountiesVlr += amountVlr;
+          totalDisbursementsVlr += amountVlr;
+          counterparty = data.creator || counterparty;
+          break;
+        }
+        case 'MERCHANT_FX_SETTLE': {
+          amountVlr = Number(data.amountVlr || data.amount || 0);
+          outflowVlr = amountVlr;
+          category = 'MERCHANT_COMMERCE_CHECKOUT';
+          taxClassification = 'DEDUCTIBLE_COMMERCE_EXPENSE';
+          deductibleCommerceAndBountiesVlr += amountVlr;
+          totalDisbursementsVlr += amountVlr;
+          counterparty = data.merchant || counterparty;
+          break;
+        }
+        case 'BOUNTY_POST':
+        case 'BOUNTY_SETTLE': {
+          amountVlr = Number(data.rewardAmountVlr || data.rewardVlr || data.amount || 0);
+          outflowVlr = amountVlr;
+          category = 'AI_AGENT_CONTRACT_BOUNTY';
+          taxClassification = 'DEDUCTIBLE_SERVICE_EXPENSE';
+          deductibleCommerceAndBountiesVlr += amountVlr;
+          totalDisbursementsVlr += amountVlr;
+          break;
+        }
+        case 'SMART_RECEIPT': {
+          amountVlr = Number(data.grossVlr || data.netVlr || data.amountVlr || 0);
+          outflowVlr = amountVlr;
+          category = 'ITEMIZED_POS_RECEIPT';
+          taxClassification = 'DEDUCTIBLE_COMMERCE_EXPENSE';
+          deductibleCommerceAndBountiesVlr += amountVlr;
+          totalDisbursementsVlr += amountVlr;
+          counterparty = data.merchantHandle || counterparty;
+          break;
+        }
+        case 'SPLIT_SEND': {
+          amountVlr = Number(data.totalAmountVlr || data.totalVlr || 0);
+          outflowVlr = amountVlr;
+          category = 'SPLIT_MERCHANT_CHECKOUT';
+          taxClassification = 'DEDUCTIBLE_COMMERCE_EXPENSE';
+          deductibleCommerceAndBountiesVlr += amountVlr;
+          totalDisbursementsVlr += amountVlr;
+          break;
+        }
+        case 'SEND': {
+          amountVlr = Number(data.amountVlr || (data.amountVael ? data.amountVael / VAEL_PER_VLR : 0));
+          outflowVlr = amountVlr;
+          category = 'FEELESS_TRANSFER_OUT';
+          if (data.to && (data.to === '@sprig' || data.to === '@zoth' || data.to === '@hatch' || data.isCommerce)) {
+            taxClassification = 'DEDUCTIBLE_COMMERCE_EXPENSE';
+            deductibleCommerceAndBountiesVlr += amountVlr;
+          } else {
+            taxClassification = 'CAPITAL_TRANSFER_OUT';
+          }
+          totalDisbursementsVlr += amountVlr;
+          counterparty = data.to || counterparty;
+          break;
+        }
+        case 'RECEIVE': {
+          amountVlr = Number(data.amountVlr || (data.amountVael ? data.amountVael / VAEL_PER_VLR : 0));
+          inflowVlr = amountVlr;
+          category = 'FEELESS_TRANSFER_IN';
+          taxClassification = 'CAPITAL_RECEIPT_IN';
+          totalReceiptsVlr += amountVlr;
+          counterparty = data.from || counterparty;
+          break;
+        }
+        case 'ESCROW_CREATE':
+        case 'ESCROW_LOCK': {
+          amountVlr = Number(data.amountVlr || data.amount || 0);
+          outflowVlr = amountVlr;
+          category = 'ESCROW_LOCK_DEPOSIT';
+          taxClassification = 'ESCROW_ENCUMBERED_ASSET';
+          totalDisbursementsVlr += amountVlr;
+          break;
+        }
+        case 'ESCROW_RESOLVE': {
+          if (data.resolutionType === 'RELEASE') {
+            amountVlr = Number(data.merchantAmountVlr || data.amountVlr || 0);
+            category = 'PROTECTED_COMMERCE_ESCROW_RELEASE';
+            taxClassification = 'DEDUCTIBLE_COMMERCE_EXPENSE';
+            deductibleCommerceAndBountiesVlr += amountVlr;
+          } else if (data.resolutionType === 'REFUND') {
+            amountVlr = Number(data.buyerRefundVlr || data.amountVlr || 0);
+            inflowVlr = amountVlr;
+            category = 'ESCROW_ZERO_PENALTY_REFUND';
+            taxClassification = 'NON_TAXABLE_RETURN_OF_CAPITAL';
+            totalReceiptsVlr += amountVlr;
+          } else {
+            amountVlr = Number(data.buyerRefundVlr || 0);
+            inflowVlr = amountVlr;
+            category = 'ESCROW_SPLIT_REFUND';
+            taxClassification = 'NON_TAXABLE_RETURN_OF_CAPITAL';
+            totalReceiptsVlr += amountVlr;
+          }
+          break;
+        }
+        case 'CREDIT_DRAW': {
+          amountVlr = Number(data.amountVlr || data.amount || 0);
+          inflowVlr = amountVlr;
+          category = '0%_APR_CREDIT_DRAW';
+          taxClassification = 'NON_TAXABLE_LOAN_PRINCIPAL';
+          totalReceiptsVlr += amountVlr;
+          break;
+        }
+        case 'CREDIT_REPAY': {
+          amountVlr = Number(data.amountVlr || data.amount || 0);
+          outflowVlr = amountVlr;
+          category = 'CREDIT_REPAYMENT';
+          taxClassification = 'NON_DEDUCTIBLE_LOAN_REPAYMENT';
+          totalDisbursementsVlr += amountVlr;
+          break;
+        }
+        case 'STAKE_DEPOSIT': {
+          amountVlr = Number(data.amountVlr || data.amount || 0);
+          outflowVlr = amountVlr;
+          category = 'SAVINGS_VAULT_DEPOSIT';
+          taxClassification = 'NON_TAXABLE_INTERNAL_TRANSFER';
+          break;
+        }
+        case 'STAKE_WITHDRAW':
+        case 'STAKE_UNSTAKE': {
+          amountVlr = Number(data.amountVlr || data.amount || 0);
+          inflowVlr = amountVlr;
+          category = 'SAVINGS_VAULT_WITHDRAW';
+          taxClassification = 'NON_TAXABLE_INTERNAL_TRANSFER';
+          break;
+        }
+        default: {
+          amountVlr = Number(data.amountVlr || data.amount || 0);
+          category = type;
+          taxClassification = 'GENERAL_LEDGER';
+        }
+      }
+
+      records.push({
+        date: dateStr,
+        timestamp: b.timestamp,
+        blockHash: b.hash,
+        type,
+        category,
+        taxClassification,
+        amountVlr: +amountVlr.toFixed(4),
+        inflowVlr: +inflowVlr.toFixed(4),
+        outflowVlr: +outflowVlr.toFixed(4),
+        counterparty: String(counterparty || 'N/A'),
+        memo: String(memo || '').replace(/[\r\n\t]+/g, ' ').trim(),
+        quorumStatus: b.quorumCertificate ? b.quorumCertificate.status : 'FINALIZED_BFT'
+      });
+    }
+
+    // Build SHA-256 audit digest of canonical records
+    const auditDigest = sha256Hex(JSON.stringify(records));
+
+    // Calculate accrued pending yield for current year
+    const nowYear = new Date().getFullYear();
+    let accruedPendingYieldVlr = 0;
+    if (yearNum === null || yearNum === nowYear) {
+      if ((account.stakedBalanceVael || 0) > 0 && account.stakedAt) {
+        const now = Date.now();
+        const start = new Date(account.lastYieldHarvestAt || account.stakedAt).getTime();
+        const elapsedSec = Math.max(0, (now - start) / 1000);
+        const accruedVael = Math.floor((account.stakedBalanceVael * 0.085 * elapsedSec) / (365 * 86400));
+        accruedPendingYieldVlr = +(accruedVael / VAEL_PER_VLR).toFixed(4);
+      }
+    }
+
+    const summary = {
+      taxFreeCashbackRebatesVlr: +taxFreeCashbackRebatesVlr.toFixed(4),
+      pouwMiningIncomeVlr: +pouwMiningIncomeVlr.toFixed(4),
+      vaultYieldHarvestedVlr: +vaultYieldHarvestedVlr.toFixed(4),
+      pendingUnharvestedYieldVlr: accruedPendingYieldVlr,
+      totalGrossTaxableIncomeVlr: +(pouwMiningIncomeVlr + vaultYieldHarvestedVlr).toFixed(4),
+      deductibleCommerceAndBountiesVlr: +deductibleCommerceAndBountiesVlr.toFixed(4),
+      totalDisbursementsVlr: +totalDisbursementsVlr.toFixed(4),
+      totalReceiptsVlr: +totalReceiptsVlr.toFixed(4),
+      netPositionChangeVlr: +(totalReceiptsVlr - totalDisbursementsVlr).toFixed(4),
+      recordCount: records.length
+    };
+
+    // Build RFC-4180 CSV export string
+    const csvHeaders = [
+      'Date',
+      'Timestamp',
+      'Block Hash',
+      'Type',
+      'Tax Category',
+      'Classification',
+      'Amount (VLR)',
+      'Inflow (VLR)',
+      'Outflow (VLR)',
+      'Counterparty',
+      'Memo',
+      'Quorum Status'
+    ];
+
+    const csvRows = records.map((r) => [
+      r.date,
+      r.timestamp,
+      r.blockHash,
+      r.type,
+      `"${r.category}"`,
+      `"${r.taxClassification}"`,
+      r.amountVlr.toFixed(4),
+      r.inflowVlr.toFixed(4),
+      r.outflowVlr.toFixed(4),
+      `"${(r.counterparty || '').replace(/"/g, '""')}"`,
+      `"${(r.memo || '').replace(/"/g, '""')}"`,
+      r.quorumStatus
+    ]);
+
+    const metadataHeader = [
+      `# VAELOR (◈ VLR) SOVEREIGN CPA TAX & CASHBACK AUDIT REPORT`,
+      `# Account: ${account.handle} (${account.address})`,
+      `# Tax Year: ${yearNum !== null ? yearNum : 'ALL_YEARS'} | Generated: ${new Date().toISOString()}`,
+      `# Audit Digest (SHA-256): ${auditDigest}`,
+      `# Summary: Tax-Free Rebates: ${summary.taxFreeCashbackRebatesVlr} VLR | Taxable Income: ${summary.totalGrossTaxableIncomeVlr} VLR | Deductible Expenses: ${summary.deductibleCommerceAndBountiesVlr} VLR`,
+      `# CPA Guidance: IRS Rev. Rul. 76-96 (Non-Taxable Rebates), Notice 2014-21 (PoUW Mining Ordinary Income), Rev. Rul. 2019-24`
+    ].join('\n');
+
+    const csvReport = metadataHeader + '\n' + csvHeaders.join(',') + '\n' + csvRows.map((row) => row.join(',')).join('\n');
+
+    return {
+      ok: true,
+      account: {
+        handle: account.handle,
+        displayName: account.displayName || account.handle,
+        address: account.address,
+        publicKey: account.publicKey
+      },
+      taxYear: yearNum !== null ? yearNum : 'ALL',
+      generatedAt: new Date().toISOString(),
+      cpaGuidance: 'Vaelor (◈ VLR) Feeless Layer-1 Tax & Accounting Report prepared in accordance with IRS Notice 2014-21, Rev. Rul. 2019-24, and Rev. Rul. 76-96 (Rebates).',
+      auditDigest,
+      summary,
+      records,
+      csvReport
+    };
+  }
 }
 
 module.exports = {

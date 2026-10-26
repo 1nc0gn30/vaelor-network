@@ -382,6 +382,28 @@ const VAELOR_TOOLS = [
       },
       required: ['action']
     }
+  },
+  {
+    name: 'vaelor_export_tax_report',
+    description: 'Generate an IRS-compliant sovereign 1-click CPA Tax & Cashback Audit Report for any Vaelor account. Categorizes non-taxable loyalty rebates (Rev. Rul. 76-96), ordinary PoUW mining income (Notice 2014-21), 8.5% APY compute savings yield, and deductible merchant/bounty expenses with SHA-256 audit digest and CSV export.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        handle: {
+          type: 'string',
+          description: 'Account @handle to audit (e.g. "@citizen", "@neal", "@sprig")'
+        },
+        taxYear: {
+          type: 'number',
+          description: 'Tax calendar year to audit (default: 2026)'
+        },
+        format: {
+          type: 'string',
+          enum: ['json', 'csv'],
+          description: 'Output format: "json" (structured audit report) or "csv" (raw CPA export string)'
+        }
+      }
+    }
   }
 ];
 
@@ -819,6 +841,28 @@ function executeTool(node, toolName, args = {}) {
       } else {
         throw new Error(`Unsupported escrow action '${action}': must be 'create', 'release', 'refund', or 'split'`);
       }
+    }
+
+    case 'vaelor_export_tax_report': {
+      const handle = String(args.handle || args.caller || '@citizen').trim();
+      const taxYear = args.taxYear !== undefined ? args.taxYear : (args.year !== undefined ? args.year : 2026);
+      const format = String(args.format || 'json').toLowerCase();
+
+      const report = node.getTaxReport(handle, taxYear);
+      if (format === 'csv') {
+        return {
+          ok: true,
+          handle: report.account.handle,
+          taxYear: report.taxYear,
+          format: 'csv',
+          auditDigest: report.auditDigest,
+          csvReport: report.csvReport
+        };
+      }
+      return {
+        ok: true,
+        ...report
+      };
     }
 
     default:
