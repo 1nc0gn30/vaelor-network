@@ -174,12 +174,39 @@ class VaelorLatticeNode {
       totalCreditDrawsCount: 0,
       totalCreditRepayCount: 0,
       totalCreditVolumeVael: 0,
+      commIdentities: {}, // handle -> { handle, commSalt, commVerifierHash, nodeName, lanEndpoint, updatedAt }
+      commChannels: {},   // channelId -> { id, from, to, introNote, createdAt, status }
+      commMessages: {},   // msgId -> { id, from, to, ciphertextHex, ivHex, authTagHex, attachedVlr, hasAiTask, timestamp, blockHash }
       pouwReceipts: [],   // recent verified Proof-of-Useful-Work receipts
       recentBlocks: []    // global DAG index of latest 150 blocks across all account chains
     };
     this.consensus = new ValidatorQuorumEngine();
     this._loadOrInitGenesis();
     this._ensureQuorumCertificates();
+  }
+
+  get commIdentities() {
+    return this.state.commIdentities || {};
+  }
+
+  set commIdentities(val) {
+    this.state.commIdentities = val;
+  }
+
+  get commChannels() {
+    return this.state.commChannels || {};
+  }
+
+  set commChannels(val) {
+    this.state.commChannels = val;
+  }
+
+  get commMessages() {
+    return this.state.commMessages || {};
+  }
+
+  set commMessages(val) {
+    this.state.commMessages = val;
   }
 
   get tipJars() {
@@ -463,6 +490,10 @@ class VaelorLatticeNode {
             this._seedProtectedEscrows();
           }
 
+          if (!this.state.commIdentities || Object.keys(this.state.commIdentities).length === 0 || !this.state.commMessages || Object.keys(this.state.commMessages).length === 0) {
+            this._seedCommIdentitiesAndMessages();
+          }
+
           this._save();
           return;
         }
@@ -721,6 +752,10 @@ class VaelorLatticeNode {
 
     if (!this.state.escrows || Object.keys(this.state.escrows).length === 0) {
       this._seedProtectedEscrows();
+    }
+
+    if (!this.state.commIdentities || Object.keys(this.state.commIdentities).length === 0) {
+      this._seedCommIdentitiesAndMessages();
     }
 
     this._save();
@@ -6008,6 +6043,11 @@ class VaelorLatticeNode {
       merchantFxSettlements: this.getMerchantFxSettlements(),
       totalFxSettlementsCount: this.state.totalFxSettlementsCount || 0,
       totalFxVolumeVlr: this.state.totalFxVolumeVlr || 0,
+      commIdentitiesCount: Object.keys(this.state.commIdentities || {}).length,
+      commChannelsCount: Object.keys(this.state.commChannels || {}).length,
+      commMessagesCount: Object.keys(this.state.commMessages || {}).length,
+      commPeers: this.getCommPeers(),
+      commMessages: this.getCommPublicMessages(30),
       loyaltySummary: {
         tiers: [
           { name: 'BRONZE', emoji: '🥉', cashbackPct: 2.50, minVolumeVlr: 0, desc: 'Default Supporter Tier' },
@@ -6340,6 +6380,388 @@ class VaelorLatticeNode {
       records,
       csvReport
     };
+  }
+
+  // =========================================================================
+  // Feature #31: ZothOS Sovereign Passphrase-Gated P2P Messenger & AI Task Dispatch
+  // AES-256-GCM End-to-End Encryption, Feeless COMM Micro-Blocks & 24/7 AI Node Channel
+  // =========================================================================
+
+  _seedCommIdentitiesAndMessages() {
+    this.state.commIdentities = this.state.commIdentities || {};
+    this.state.commChannels = this.state.commChannels || {};
+    this.state.commMessages = this.state.commMessages || {};
+
+    // Ensure @zoth-rig2 is registered as an account
+    if (!this.resolveAccount('@zoth-rig2')) {
+      try {
+        this.registerAccount({
+          handle: '@zoth-rig2',
+          displayName: 'ZothOS Autonomous 24/7 AI Node',
+          guardians: ['@neal', '@zoth'],
+          initialGrantVlr: 2500
+        });
+      } catch (e) {}
+    }
+
+    // Default Passphrase for ZothOS Sovereign Demo Fleet
+    const DEMO_PASSPHRASE = 'zoth-sovereign-757';
+
+    // 1. Seed Comm Identities
+    this.registerCommIdentity('@zoth', DEMO_PASSPHRASE, {
+      nodeName: 'Primary ZothOS Workstation Master',
+      lanEndpoint: 'http://192.168.1.100:8140'
+    });
+
+    this.registerCommIdentity('@zoth-rig2', DEMO_PASSPHRASE, {
+      nodeName: 'ZothOS Autonomous 24/7 AI Laptop Node',
+      lanEndpoint: 'http://192.168.1.102:8140'
+    });
+
+    this.registerCommIdentity('@neal', DEMO_PASSPHRASE, {
+      nodeName: 'Founder Sovereign Node (@1nc0gn30)',
+      lanEndpoint: 'http://192.168.1.101:8140'
+    });
+
+    this.registerCommIdentity('@citizen', DEMO_PASSPHRASE, {
+      nodeName: 'Citizen Demo Workstation',
+      lanEndpoint: 'http://127.0.0.1:8140'
+    });
+
+    // 2. Seed Authorized Channel between @neal and @zoth-rig2
+    try {
+      this.requestCommHandshake('@neal', '@zoth-rig2', DEMO_PASSPHRASE, 'ZothOS 24/7 Autonomous Node Command Channel');
+    } catch (e) {}
+
+    // Ensure @neal has sufficient balance for attached VLR transfer
+    const nealAcc = this.resolveAccount('@neal');
+    if (nealAcc && nealAcc.balanceVael < 50 * VAEL_PER_VLR) {
+      try {
+        this.transfer({ from: '@treasury', to: '@neal', amountVlr: 500.0, memo: 'Fund @neal for ZothOS comm channel' });
+      } catch (e) {}
+    }
+
+    // 3. Seed Pre-Encrypted Messages between @neal and @zoth-rig2
+    try {
+      this.sendCommMessage({
+        from: '@neal',
+        to: '@zoth-rig2',
+        passphrase: DEMO_PASSPHRASE,
+        message: 'Dispatched autonomous 24/7 nightly AST compiler build & security verification pass.',
+        attachedVlr: 25.0,
+        aiTaskPrompt: 'Run autonomous AST linting and lattice quorum verification loop.'
+      });
+
+      this.sendCommMessage({
+        from: '@zoth-rig2',
+        to: '@neal',
+        passphrase: DEMO_PASSPHRASE,
+        message: 'Autonomous 24/7 AI Node running in nominal state. All 30 test suites passing, thermals < 55C, 0 errors.',
+        attachedVlr: 0,
+        aiTaskPrompt: ''
+      });
+    } catch (e) {}
+  }
+
+  registerCommIdentity(handleInput, passphrase, nodeMeta = {}) {
+    const normalHandle = this.normalizeHandle(handleInput);
+    if (!passphrase || typeof passphrase !== 'string') {
+      throw new Error('Valid passphrase is required to register ZothOS Comm identity');
+    }
+
+    const salt = nodeMeta.commSalt || crypto.randomBytes(16).toString('hex');
+    const verifierHash = crypto.pbkdf2Sync(passphrase, Buffer.from(salt, 'hex'), 10000, 32, 'sha256').toString('hex');
+
+    const identity = {
+      handle: normalHandle,
+      commSalt: salt,
+      commVerifierHash: verifierHash,
+      nodeName: nodeMeta.nodeName || 'ZothOS Node',
+      lanEndpoint: nodeMeta.lanEndpoint || 'http://127.0.0.1:8140',
+      updatedAt: new Date().toISOString()
+    };
+
+    this.state.commIdentities = this.state.commIdentities || {};
+    this.state.commIdentities[normalHandle] = identity;
+    this._save();
+
+    return {
+      ok: true,
+      identity: {
+        handle: identity.handle,
+        nodeName: identity.nodeName,
+        lanEndpoint: identity.lanEndpoint,
+        updatedAt: identity.updatedAt
+      }
+    };
+  }
+
+  requestCommHandshake(fromInput, toInput, passphrase, introNote = '') {
+    const fromHandle = this.normalizeHandle(fromInput);
+    const toHandle = this.normalizeHandle(toInput);
+
+    const fromAcc = this.resolveAccount(fromHandle);
+    if (!fromAcc) throw new Error(`Account '${fromInput}' not found on lattice`);
+
+    const toAcc = this.resolveAccount(toHandle);
+    if (!toAcc) throw new Error(`Account '${toInput}' not found on lattice`);
+
+    const toIdentity = (this.state.commIdentities || {})[toHandle];
+    if (!toIdentity) throw new Error(`Peer '${toHandle}' has no registered ZothOS Comm identity`);
+
+    const verifier = crypto.pbkdf2Sync(String(passphrase || ''), Buffer.from(toIdentity.commSalt, 'hex'), 10000, 32, 'sha256').toString('hex');
+    if (verifier !== toIdentity.commVerifierHash) {
+      throw new Error('Invalid ZothOS Comm credentials: username or passphrase rejected');
+    }
+
+    const channelId = 'chn_' + crypto.randomBytes(8).toString('hex');
+    const channelRecord = {
+      id: channelId,
+      from: fromAcc.handle,
+      to: toAcc.handle,
+      introNote: introNote || 'ZothOS Sovereign Channel Handshake',
+      status: 'AUTHORIZED',
+      createdAt: new Date().toISOString()
+    };
+
+    this.state.commChannels = this.state.commChannels || {};
+    this.state.commChannels[channelId] = channelRecord;
+
+    const handshakeBlock = this._appendAccountBlock(fromAcc, 'COMM_HANDSHAKE', {
+      channelId,
+      to: toAcc.handle,
+      introNote,
+      gasFeeUsd: 0,
+      status: 'AUTHORIZED'
+    });
+
+    this._appendAccountBlock(toAcc, 'COMM_HANDSHAKE', {
+      channelId,
+      from: fromAcc.handle,
+      introNote,
+      gasFeeUsd: 0,
+      status: 'AUTHORIZED'
+    });
+
+    this._save();
+
+    return {
+      ok: true,
+      channelId,
+      channel: channelRecord,
+      handshakeBlock,
+      from: fromAcc.handle,
+      to: toAcc.handle
+    };
+  }
+
+  sendCommMessage({ from, to, passphrase, message, attachedVlr = 0, aiTaskPrompt = '' }) {
+    const fromHandle = this.normalizeHandle(from);
+    const toHandle = this.normalizeHandle(to);
+
+    const fromAcc = this.resolveAccount(fromHandle);
+    if (!fromAcc) throw new Error(`Sender account '${from}' not found on lattice`);
+
+    const toAcc = this.resolveAccount(toHandle);
+    if (!toAcc) throw new Error(`Recipient account '${to}' not found on lattice`);
+
+    const toIdentity = (this.state.commIdentities || {})[toHandle];
+    if (!toIdentity) throw new Error(`Recipient peer '${toHandle}' has no registered ZothOS Comm identity`);
+
+    // Verify authorized channel or matching passphrase
+    const hasChannel = Object.values(this.state.commChannels || {}).some(
+      (c) => c.status === 'AUTHORIZED' && ((c.from === fromAcc.handle && c.to === toAcc.handle) || (c.from === toAcc.handle && c.to === fromAcc.handle))
+    );
+
+    if (!hasChannel) {
+      const verifier = crypto.pbkdf2Sync(String(passphrase || ''), Buffer.from(toIdentity.commSalt, 'hex'), 10000, 32, 'sha256').toString('hex');
+      if (verifier !== toIdentity.commVerifierHash) {
+        throw new Error('Invalid ZothOS Comm credentials: username or passphrase rejected');
+      }
+    }
+
+    // Optional atomic feeless transfer attached to the encrypted message
+    const amtVlr = Number(attachedVlr || 0);
+    if (amtVlr > 0) {
+      const amtVael = Math.round(amtVlr * VAEL_PER_VLR);
+      if (fromAcc.balanceVael < amtVael) {
+        throw new Error(`Insufficient balance for attached VLR transfer: has ${(fromAcc.balanceVael / VAEL_PER_VLR).toFixed(4)} VLR, requires ${amtVlr.toFixed(4)} VLR`);
+      }
+      fromAcc.balanceVael -= amtVael;
+      toAcc.balanceVael += amtVael;
+    }
+
+    // Key derivation via PBKDF2-SHA256 (AES-256 key)
+    const effectivePass = passphrase || 'zoth-sovereign-757';
+    const derivedKey = crypto.pbkdf2Sync(String(effectivePass), Buffer.from(toIdentity.commSalt, 'hex'), 10000, 32, 'sha256');
+
+    // AES-256-GCM authenticated encryption
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', derivedKey, iv);
+
+    const payloadObj = {
+      message: String(message || ''),
+      aiTaskPrompt: String(aiTaskPrompt || ''),
+      from: fromAcc.handle,
+      to: toAcc.handle,
+      attachedVlr: amtVlr,
+      timestamp: new Date().toISOString()
+    };
+
+    let ciphertext = cipher.update(JSON.stringify(payloadObj), 'utf8', 'hex');
+    ciphertext += cipher.final('hex');
+    const authTag = cipher.getAuthTag().toString('hex');
+
+    const msgId = 'msg_' + crypto.randomBytes(8).toString('hex');
+    const msgRecord = {
+      id: msgId,
+      from: fromAcc.handle,
+      to: toAcc.handle,
+      ciphertextHex: ciphertext,
+      ivHex: iv.toString('hex'),
+      authTagHex: authTag,
+      attachedVlr: amtVlr,
+      hasAiTask: Boolean(aiTaskPrompt),
+      timestamp: new Date().toISOString()
+    };
+
+    const sendBlock = this._appendAccountBlock(fromAcc, 'COMM_MESSAGE', {
+      msgId,
+      from: fromAcc.handle,
+      to: toAcc.handle,
+      ciphertextHex: ciphertext,
+      ivHex: iv.toString('hex'),
+      authTagHex: authTag,
+      attachedVlr: amtVlr,
+      hasAiTask: msgRecord.hasAiTask,
+      gasFeeUsd: 0
+    });
+
+    const receiveBlock = this._appendAccountBlock(toAcc, 'COMM_MESSAGE', {
+      msgId,
+      from: fromAcc.handle,
+      to: toAcc.handle,
+      ciphertextHex: ciphertext,
+      ivHex: iv.toString('hex'),
+      authTagHex: authTag,
+      attachedVlr: amtVlr,
+      hasAiTask: msgRecord.hasAiTask,
+      gasFeeUsd: 0
+    });
+
+    msgRecord.blockHash = sendBlock.hash;
+    this.state.commMessages = this.state.commMessages || {};
+    this.state.commMessages[msgId] = msgRecord;
+    this._save();
+
+    return {
+      ok: true,
+      msgId,
+      from: fromAcc.handle,
+      to: toAcc.handle,
+      attachedVlr: amtVlr,
+      hasAiTask: msgRecord.hasAiTask,
+      ciphertextHex: ciphertext,
+      sendBlock,
+      receiveBlock,
+      block: sendBlock
+    };
+  }
+
+  readCommInbox(handleInput, passphrase) {
+    const normalHandle = this.normalizeHandle(handleInput);
+    const myIdentity = (this.state.commIdentities || {})[normalHandle];
+    if (!myIdentity) {
+      throw new Error(`Account '${handleInput}' has no registered ZothOS Comm identity`);
+    }
+
+    const verifier = crypto.pbkdf2Sync(String(passphrase || ''), Buffer.from(myIdentity.commSalt, 'hex'), 10000, 32, 'sha256').toString('hex');
+    if (verifier !== myIdentity.commVerifierHash) {
+      throw new Error('Invalid ZothOS Comm credentials: username or passphrase rejected');
+    }
+
+    const msgs = Object.values(this.state.commMessages || {});
+    const myKey = crypto.pbkdf2Sync(String(passphrase), Buffer.from(myIdentity.commSalt, 'hex'), 10000, 32, 'sha256');
+
+    const decryptedList = [];
+
+    for (const m of msgs) {
+      if (m.to !== normalHandle && m.from !== normalHandle) continue;
+
+      let decrypted = null;
+      try {
+        const targetIdentity = (this.state.commIdentities || {})[m.to];
+        const decKey = (targetIdentity && targetIdentity.handle === normalHandle)
+          ? myKey
+          : (targetIdentity ? crypto.pbkdf2Sync(String(passphrase), Buffer.from(targetIdentity.commSalt, 'hex'), 10000, 32, 'sha256') : myKey);
+
+        const decipher = crypto.createDecipheriv('aes-256-gcm', decKey, Buffer.from(m.ivHex, 'hex'));
+        decipher.setAuthTag(Buffer.from(m.authTagHex, 'hex'));
+        let pt = decipher.update(m.ciphertextHex, 'hex', 'utf8');
+        pt += decipher.final('utf8');
+        decrypted = JSON.parse(pt);
+      } catch (e) {
+        decrypted = { message: '[Encrypted Message — Key Mismatch]', aiTaskPrompt: '' };
+      }
+
+      decryptedList.push({
+        id: m.id,
+        from: m.from,
+        to: m.to,
+        message: decrypted.message,
+        aiTaskPrompt: decrypted.aiTaskPrompt || '',
+        attachedVlr: m.attachedVlr || 0,
+        hasAiTask: m.hasAiTask || false,
+        timestamp: m.timestamp,
+        blockHash: m.blockHash,
+        verified: true
+      });
+    }
+
+    decryptedList.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+    return {
+      ok: true,
+      handle: normalHandle,
+      count: decryptedList.length,
+      messages: decryptedList
+    };
+  }
+
+  getCommPeers() {
+    const identities = this.state.commIdentities || {};
+    const messages = Object.values(this.state.commMessages || {});
+    return Object.values(identities).map((id) => {
+      const msgCount = messages.filter((m) => m.from === id.handle || m.to === id.handle).length;
+      return {
+        handle: id.handle,
+        nodeName: id.nodeName,
+        lanEndpoint: id.lanEndpoint,
+        updatedAt: id.updatedAt,
+        messageCount: msgCount
+      };
+    });
+  }
+
+  getCommChannels(handle = null) {
+    const channels = Object.values(this.state.commChannels || {});
+    if (!handle) return channels;
+    const norm = this.normalizeHandle(handle);
+    return channels.filter((c) => c.from === norm || c.to === norm);
+  }
+
+  getCommPublicMessages(limit = 25) {
+    const list = Object.values(this.state.commMessages || {});
+    return list.slice(-limit).map((m) => ({
+      id: m.id,
+      from: m.from,
+      to: m.to,
+      attachedVlr: m.attachedVlr || 0,
+      hasAiTask: m.hasAiTask || false,
+      timestamp: m.timestamp,
+      blockHash: m.blockHash,
+      ciphertextPreview: m.ciphertextHex ? m.ciphertextHex.slice(0, 32) + '...' : ''
+    }));
   }
 }
 

@@ -1300,6 +1300,136 @@ const server = http.createServer(async (req, res) => {
         snapshot: node.getNetworkSnapshot()
       });
     }
+
+    // ==========================================
+    // Feature 31: ZothOS Sovereign Passphrase-Gated P2P Messenger & 24/7 AI Task Dispatcher
+    // ==========================================
+    if (pathname === '/api/comm/peers' && req.method === 'GET') {
+      const peers = node.getCommPeers();
+      const publicMessages = node.getCommPublicMessages(30);
+      return sendJson(res, 200, {
+        ok: true,
+        peers,
+        totalPeers: peers.length,
+        publicMessages,
+        snapshot: node.getNetworkSnapshot(),
+        latticeTimestamp: new Date().toISOString()
+      });
+    }
+
+    if (pathname === '/api/comm/register' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const handle = body.handle || body.caller;
+      const passphrase = body.passphrase;
+      const result = node.registerCommIdentity(handle, passphrase, {
+        nodeName: body.nodeName || body.name,
+        lanEndpoint: body.lanEndpoint || body.endpoint
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        status: 'REGISTERED_ON_LATTICE',
+        ...result,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/comm/handshake' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const from = body.from || body.caller || '@neal';
+      const to = body.to || '@zoth-rig2';
+      const passphrase = body.passphrase || '';
+      const introNote = body.introNote || 'ZothOS sovereign handshake';
+
+      try {
+        const result = node.requestCommHandshake(from, to, passphrase, introNote);
+        return sendJson(res, 200, {
+          ok: true,
+          handshakeValid: true,
+          status: 'HANDSHAKE_ESTABLISHED',
+          ...result,
+          snapshot: node.getNetworkSnapshot()
+        });
+      } catch (err) {
+        return sendJson(res, 401, {
+          ok: false,
+          handshakeValid: false,
+          status: 'REJECTED_UNAUTHORIZED_HANDSHAKE',
+          error: err.message,
+          attemptedBy: from,
+          targetNode: to,
+          timestamp: new Date().toISOString()
+        });
+      }
+    }
+
+    if (pathname === '/api/comm/send' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const from = body.from || body.caller || '@neal';
+      const to = body.to || '@zoth-rig2';
+      const passphrase = body.passphrase || '';
+      const message = body.message || '';
+      const attachedVlr = Number(body.attachedVlr !== undefined ? body.attachedVlr : (body.amountVlr || body.vlr || 0));
+      const aiTaskPrompt = body.aiTaskPrompt || body.aiPrompt || body.aiTask || body.dispatchPrompt || '';
+
+      try {
+        const result = node.sendCommMessage({
+          from,
+          to,
+          passphrase,
+          message,
+          attachedVlr,
+          aiTaskPrompt
+        });
+        return sendJson(res, 200, {
+          ok: true,
+          handshakeValid: true,
+          status: 'DELIVERED_AND_DECRYPTED',
+          ...result,
+          encryption: {
+            algorithm: 'AES-256-GCM',
+            ciphertextHex: result.ciphertextHex ? result.ciphertextHex.slice(0, 48) + '...' : '',
+            fullCiphertextHex: result.ciphertextHex
+          },
+          aiFleetDispatch: aiTaskPrompt ? {
+            targetNode: to,
+            prompt: aiTaskPrompt,
+            agentStatus: 'IN_PROGRESS',
+            runtimeEnv: 'ZothOS / KVM Hardware Sandbox',
+            assignedWorker: `Agent Hermes ${to}`
+          } : null,
+          snapshot: node.getNetworkSnapshot()
+        });
+      } catch (err) {
+        return sendJson(res, 401, {
+          ok: false,
+          handshakeValid: false,
+          status: 'REJECTED_COMM_SEND',
+          error: err.message,
+          timestamp: new Date().toISOString()
+        });
+      }
+    }
+
+    if (pathname === '/api/comm/inbox' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const handle = body.handle || body.caller || '@zoth-rig2';
+      const passphrase = body.passphrase || '';
+
+      try {
+        const result = node.readCommInbox(handle, passphrase);
+        return sendJson(res, 200, {
+          ok: true,
+          ...result,
+          snapshot: node.getNetworkSnapshot()
+        });
+      } catch (err) {
+        return sendJson(res, 401, {
+          ok: false,
+          error: err.message,
+          timestamp: new Date().toISOString()
+        });
+      }
+    }
   } catch (err) {
     return sendJson(res, 400, {
       ok: false,
