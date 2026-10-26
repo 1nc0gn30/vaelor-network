@@ -947,6 +947,72 @@ const server = http.createServer(async (req, res) => {
         snapshot: node.getNetworkSnapshot()
       });
     }
+
+    // Sovereign Inheritance & Dead-Man's Switch Continuity Vaults
+    if (pathname === '/api/inheritance' && req.method === 'GET') {
+      const parsedUrl = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
+      const handle = parsedUrl.searchParams.get('handle');
+      const inheritancePlans = node.getInheritancePlans(handle);
+      return sendJson(res, 200, {
+        ok: true,
+        count: inheritancePlans.length,
+        inheritancePlans,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/inheritance' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.configureInheritancePlan({
+        owner: body.owner || body.fromHandle || body.caller || body.handle,
+        beneficiaries: body.beneficiaries,
+        inactivityDays: body.inactivityDays !== undefined ? body.inactivityDays : body.days,
+        memo: body.memo
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        plan: result.plan,
+        setBlock: result.setBlock,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    const inheritanceHeartbeatMatch = pathname.match(/^\/api\/inheritance\/([^/]+)\/heartbeat$/);
+    if (inheritanceHeartbeatMatch && req.method === 'POST') {
+      const planId = decodeURIComponent(inheritanceHeartbeatMatch[1]);
+      const body = (await readJsonBody(req).catch(() => ({}))) || {};
+      const result = node.pingInheritanceHeartbeat({
+        planId,
+        caller: body.caller || body.owner || body.handle
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        plan: result.plan,
+        heartbeatBlock: result.heartbeatBlock,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    const inheritanceClaimMatch = pathname.match(/^\/api\/inheritance\/([^/]+)\/claim$/);
+    if (inheritanceClaimMatch && req.method === 'POST') {
+      const planId = decodeURIComponent(inheritanceClaimMatch[1]);
+      const body = (await readJsonBody(req).catch(() => ({}))) || {};
+      const result = node.claimInheritancePlan({
+        planId,
+        caller: body.caller || body.claimant || body.handle,
+        simulateExpired: !!body.simulateExpired
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        plan: result.plan,
+        claimBlock: result.claimBlock,
+        receiveBlocks: result.receiveBlocks,
+        totalDistributedVlr: result.totalDistributedVlr,
+        distributions: result.distributions,
+        beneficiaries: result.plan.beneficiaries,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
   } catch (err) {
     return sendJson(res, 400, {
       ok: false,

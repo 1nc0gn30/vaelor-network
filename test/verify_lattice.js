@@ -1315,5 +1315,153 @@ assert(snapAfterTabs.totalGroupTabsCount >= 3, 'Snapshot must report totalGroupT
 assert(snapAfterTabs.openGroupTabsCount >= 1, 'Snapshot must report openGroupTabsCount >= 1');
 assert(snapAfterTabs.settledGroupTabsCount >= 2, 'Snapshot must report settledGroupTabsCount >= 2');
 
+// =========================================================================
+// Feature #21: Sovereign Inheritance & Dead-Man's Switch Continuity Vaults
+// Non-custodial succession planning protecting crypto from permanent loss
+// =========================================================================
+console.log("Testing Feature 21: Sovereign Inheritance & Dead-Man's Switch Continuity Vaults...");
+
+// 1. Verify default seeded inheritance plans on boot
+const seededPlans = nodeReloaded.getInheritancePlans();
+assert(Array.isArray(seededPlans), 'getInheritancePlans must return an array');
+assert(seededPlans.length >= 2, 'Must have at least 2 default seeded inheritance plans');
+
+const nealPlan = seededPlans.find((p) => p.owner === '@neal');
+assert(nealPlan, 'Seeded plan for @neal must exist');
+assert.strictEqual(nealPlan.status, 'ACTIVE');
+assert.strictEqual(nealPlan.inactivityDays, 180);
+assert.strictEqual(nealPlan.beneficiaries.length, 2);
+assert.strictEqual(nealPlan.beneficiaries[0].handle, '@zoth');
+assert.strictEqual(nealPlan.beneficiaries[0].bps, 6000);
+assert.strictEqual(nealPlan.beneficiaries[1].handle, '@citizen');
+assert.strictEqual(nealPlan.beneficiaries[1].bps, 4000);
+assert(nealPlan.remainingDays > 0, 'Should have positive remaining days');
+
+// 2. Configure new inheritance plan for @test_bakery
+// Total must equal exactly 10,000 bps (100%)
+assert.throws(() => {
+  nodeReloaded.configureInheritancePlan({
+    owner: '@test_bakery',
+    beneficiaries: [
+      { handle: '@sprig', bps: 5000 },
+      { handle: '@zoth', bps: 4000 } // only 9000 bps
+    ],
+    inactivityDays: 90
+  });
+}, /must sum to exactly 10,000 bps/, 'Beneficiaries not summing to 100% must throw error');
+
+// Owner designating themselves as beneficiary must be rejected
+assert.throws(() => {
+  nodeReloaded.configureInheritancePlan({
+    owner: '@test_bakery',
+    beneficiaries: [
+      { handle: '@test_bakery', bps: 10000 }
+    ],
+    inactivityDays: 90
+  });
+}, /Owner cannot be designated as their own beneficiary/, 'Owner as beneficiary must throw error');
+
+// Valid inheritance plan configuration
+const bakeryBalBeforePlan = nodeReloaded.resolveAccount('@test_bakery').balanceVael;
+
+const configPlanRes = nodeReloaded.configureInheritancePlan({
+  owner: '@test_bakery',
+  beneficiaries: [
+    { handle: '@sprig', bps: 7000 },   // 70%
+    { handle: '@citizen', bps: 3000 }  // 30%
+  ],
+  inactivityDays: 90,
+  memo: 'Test Bakery Sovereign Continuity Contingency'
+});
+
+assert.strictEqual(configPlanRes.ok, true);
+assert(configPlanRes.plan.id.startsWith('inh_'));
+assert.strictEqual(configPlanRes.plan.owner, '@test_bakery');
+assert.strictEqual(configPlanRes.plan.status, 'ACTIVE');
+assert.strictEqual(configPlanRes.plan.inactivityDays, 90);
+assert.strictEqual(configPlanRes.setBlock.type, 'INHERITANCE_SET');
+assert.strictEqual(configPlanRes.setBlock.signatureValid, true);
+assert(configPlanRes.setBlock.quorumCertificate, 'INHERITANCE_SET must have BFT quorum certificate');
+
+// Crucial: 100% liquid balance conservation while active (non-custodial!)
+const bakeryBalAfterPlan = nodeReloaded.resolveAccount('@test_bakery').balanceVael;
+assert.strictEqual(bakeryBalAfterPlan, bakeryBalBeforePlan, 'Owner balance must remain 100% liquid and unencumbered while active');
+
+// 3. Heartbeat liveness ping
+const heartbeatRes = nodeReloaded.pingInheritanceHeartbeat({
+  planId: configPlanRes.plan.id,
+  caller: '@test_bakery'
+});
+
+assert.strictEqual(heartbeatRes.ok, true);
+assert.strictEqual(heartbeatRes.heartbeatBlock.type, 'INHERITANCE_HEARTBEAT');
+assert.strictEqual(heartbeatRes.heartbeatBlock.signatureValid, true);
+assert(heartbeatRes.heartbeatBlock.quorumCertificate, 'INHERITANCE_HEARTBEAT must have BFT quorum certificate');
+
+// Non-owner unauthorized heartbeat rejection
+assert.throws(() => {
+  nodeReloaded.pingInheritanceHeartbeat({
+    planId: configPlanRes.plan.id,
+    caller: '@sprig'
+  });
+}, /Only plan owner/, 'Unauthorized heartbeat caller must throw error');
+
+// 4. Premature claim rejection while owner is active
+assert.throws(() => {
+  nodeReloaded.claimInheritancePlan({
+    planId: configPlanRes.plan.id,
+    caller: '@sprig',
+    simulateExpired: false
+  });
+}, /Owner is still active — inactivity window has not elapsed/, 'Premature claim while active must throw error');
+
+// 5. Expiry execution & atomic pro-rata distribution to beneficiaries
+const sprigBalBeforeClaim = nodeReloaded.resolveAccount('@sprig').balanceVael;
+const citizenBalBeforeClaim = nodeReloaded.resolveAccount('@citizen').balanceVael;
+const bakeryBalToDistribute = nodeReloaded.resolveAccount('@test_bakery').balanceVael;
+assert(bakeryBalToDistribute > 0, 'Test bakery must have positive balance to distribute');
+
+const claimPlanRes = nodeReloaded.claimInheritancePlan({
+  planId: configPlanRes.plan.id,
+  caller: '@sprig',
+  simulateExpired: true
+});
+
+assert.strictEqual(claimPlanRes.ok, true);
+assert.strictEqual(claimPlanRes.plan.status, 'CLAIMED');
+assert.strictEqual(claimPlanRes.claimBlock.type, 'INHERITANCE_CLAIM');
+assert.strictEqual(claimPlanRes.claimBlock.signatureValid, true);
+assert(claimPlanRes.claimBlock.quorumCertificate, 'INHERITANCE_CLAIM must have BFT quorum certificate');
+assert.strictEqual(claimPlanRes.receiveBlocks.length, 2);
+
+// Check exact integer vael balance conservation:
+// @sprig gets 70%, @citizen gets 30%
+const sprigExpectedVael = Math.floor((bakeryBalToDistribute * 7000) / 10000);
+const citizenExpectedVael = bakeryBalToDistribute - sprigExpectedVael;
+
+const sprigBalAfterClaim = nodeReloaded.resolveAccount('@sprig').balanceVael;
+const citizenBalAfterClaim = nodeReloaded.resolveAccount('@citizen').balanceVael;
+const bakeryBalAfterClaim = nodeReloaded.resolveAccount('@test_bakery').balanceVael;
+
+assert.strictEqual(bakeryBalAfterClaim, 0, 'Owner estate liquid balance must be swept to beneficiaries');
+assert.strictEqual(sprigBalAfterClaim, sprigBalBeforeClaim + sprigExpectedVael, 'Beneficiary 1 must receive exact 70% share');
+assert.strictEqual(citizenBalAfterClaim, citizenBalBeforeClaim + citizenExpectedVael, 'Beneficiary 2 must receive exact 30% share');
+
+// Attempting to claim an already claimed plan must fail
+assert.throws(() => {
+  nodeReloaded.claimInheritancePlan({
+    planId: configPlanRes.plan.id,
+    caller: '@sprig',
+    simulateExpired: true
+  });
+}, /already been claimed/, 'Claiming already claimed plan must throw error');
+
+// 6. Network Snapshot Inheritance Metrics
+const snapAfterInh = nodeReloaded.getNetworkSnapshot();
+assert(Array.isArray(snapAfterInh.inheritancePlans), 'Snapshot must contain inheritancePlans array');
+assert(snapAfterInh.totalInheritancePlansCount >= 3, 'Snapshot must report totalInheritancePlansCount >= 3');
+assert(snapAfterInh.activeInheritancePlansCount >= 2, 'Snapshot must report activeInheritancePlansCount >= 2');
+assert(snapAfterInh.claimedInheritancePlansCount >= 1, 'Snapshot must report claimedInheritancePlansCount >= 1');
+
 if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers & Social Group Tabs tests PASSED!');
+console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs & Sovereign Inheritance Continuity tests PASSED!');

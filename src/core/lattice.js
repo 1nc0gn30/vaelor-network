@@ -169,6 +169,7 @@ class VaelorLatticeNode {
       subaccounts: {},    // subAccountId -> { id, parentHandle, parentAddress, subHandle, label, dailyLimitVlr, dailyLimitVael, spentTodayVael, lastSpendDay, status, allowedCategories, ... }
       shieldedTransfers: {}, // shieldedId -> { id, commitment, fromHandle, toHandle, amountVlr, amountVael, memo, blindingFactor, viewKey, viewKeyHash, ... }
       groupTabs: {},      // tabId -> { id, title, organizer, merchant, totalAmountVlr, totalVael, cashbackBps, status, participants, ... }
+      inheritancePlans: {}, // planId -> { id, owner, memo, inactivityDays, lastActiveAt, unlocksAt, status, beneficiaries, ... }
       pouwReceipts: [],   // recent verified Proof-of-Useful-Work receipts
       recentBlocks: []    // global DAG index of latest 150 blocks across all account chains
     };
@@ -419,6 +420,10 @@ class VaelorLatticeNode {
             this._seedGroupTabs();
           }
 
+          if (!this.state.inheritancePlans || Object.keys(this.state.inheritancePlans).length === 0) {
+            this._seedInheritancePlans();
+          }
+
           this._save();
           return;
         }
@@ -650,6 +655,10 @@ class VaelorLatticeNode {
 
     if (!this.state.groupTabs || Object.keys(this.state.groupTabs).length === 0) {
       this._seedGroupTabs();
+    }
+
+    if (!this.state.inheritancePlans || Object.keys(this.state.inheritancePlans).length === 0) {
+      this._seedInheritancePlans();
     }
 
     this._save();
@@ -4253,6 +4262,365 @@ class VaelorLatticeNode {
     return list.map((t) => this.serializeGroupTab(t));
   }
 
+  // =========================================================================
+  // Feature #21: Sovereign Inheritance & Dead-Man's Switch Continuity Vaults
+  // Non-custodial succession planning protecting crypto from permanent loss
+  // =========================================================================
+
+  _seedInheritancePlans() {
+    this.state.inheritancePlans = {};
+
+    try {
+      const nealAcc = this.resolveAccount('@neal');
+      const treasuryAcc = this.resolveAccount('@treasury');
+
+      // 1. Seeded Inheritance Plan 1: @neal -> @zoth (60%), @citizen (40%)
+      const id1 = 'inh_neal_continuity_01';
+      this.state.inheritancePlans[id1] = {
+        id: id1,
+        owner: '@neal',
+        ownerAddress: nealAcc ? nealAcc.address : 'vlr1_neal_address',
+        memo: 'Neal Frazier Sovereign Tech Estate Continuity Vault',
+        inactivityDays: 180,
+        lastActiveAt: new Date(Date.now() - 3600 * 1000 * 24 * 3).toISOString(),
+        unlocksAt: new Date(Date.now() + 3600 * 1000 * 24 * 177).toISOString(),
+        status: 'ACTIVE',
+        beneficiaries: [
+          { handle: '@zoth', bps: 6000, pct: 60.0 },
+          { handle: '@citizen', bps: 4000, pct: 40.0 }
+        ],
+        createdAt: new Date(Date.now() - 3600 * 1000 * 24 * 30).toISOString(),
+        claimedAt: null,
+        claimant: null,
+        distributedVlr: 0,
+        claimBlockHash: null,
+        setBlockHash: '000seed_inh_set_neal01'
+      };
+
+      // 2. Seeded Inheritance Plan 2: @treasury -> @sprig (50%), @citizen (50%)
+      const id2 = 'inh_treasury_reserve_02';
+      this.state.inheritancePlans[id2] = {
+        id: id2,
+        owner: '@treasury',
+        ownerAddress: treasuryAcc ? treasuryAcc.address : 'vlr1_treasury_address',
+        memo: 'Vaelor Foundation Decentralized Succession Contingency',
+        inactivityDays: 365,
+        lastActiveAt: new Date(Date.now() - 3600 * 1000 * 24 * 10).toISOString(),
+        unlocksAt: new Date(Date.now() + 3600 * 1000 * 24 * 355).toISOString(),
+        status: 'ACTIVE',
+        beneficiaries: [
+          { handle: '@sprig', bps: 5000, pct: 50.0 },
+          { handle: '@citizen', bps: 5000, pct: 50.0 }
+        ],
+        createdAt: new Date(Date.now() - 3600 * 1000 * 24 * 60).toISOString(),
+        claimedAt: null,
+        claimant: null,
+        distributedVlr: 0,
+        claimBlockHash: null,
+        setBlockHash: '000seed_inh_set_treasury02'
+      };
+    } catch (e) {}
+  }
+
+  configureInheritancePlan({ owner, beneficiaries, inactivityDays = 180, memo = '' }) {
+    if (!owner) throw new Error('Owner handle is required');
+    const normOwner = this.normalizeHandle(owner);
+    const ownerAcc = this.resolveAccount(normOwner);
+    if (!ownerAcc) throw new Error(`Owner account '${normOwner}' not found`);
+
+    const days = parseInt(inactivityDays, 10);
+    if (isNaN(days) || days < 1) {
+      throw new Error('Inactivity window must be at least 1 day');
+    }
+
+    if (!Array.isArray(beneficiaries) || beneficiaries.length === 0) {
+      throw new Error('At least one beneficiary is required');
+    }
+
+    // Parse and validate beneficiaries
+    let totalBps = 0;
+    const cleanBeneficiaries = [];
+    const seenHandles = new Set();
+
+    for (const b of beneficiaries) {
+      if (!b || !b.handle) throw new Error('Each beneficiary must have a valid handle');
+      const bHandle = this.normalizeHandle(b.handle);
+      if (bHandle.toLowerCase() === normOwner.toLowerCase()) {
+        throw new Error('Owner cannot be designated as their own beneficiary');
+      }
+      if (seenHandles.has(bHandle.toLowerCase())) {
+        throw new Error(`Duplicate beneficiary handle detected: ${bHandle}`);
+      }
+      seenHandles.add(bHandle.toLowerCase());
+
+      let bps = 0;
+      if (b.bps !== undefined) {
+        bps = parseInt(b.bps, 10);
+      } else if (b.pct !== undefined || b.percent !== undefined) {
+        bps = Math.round(Number(b.pct !== undefined ? b.pct : b.percent) * 100);
+      }
+      if (isNaN(bps) || bps <= 0) {
+        throw new Error(`Invalid share allocation for beneficiary ${bHandle}`);
+      }
+      totalBps += bps;
+
+      // Ensure beneficiary account exists on lattice
+      if (!this.resolveAccount(bHandle)) {
+        this.registerAccount({ handle: bHandle, displayName: bHandle, initialGrantVlr: 50 });
+      }
+
+      cleanBeneficiaries.push({
+        handle: bHandle,
+        bps,
+        pct: +(bps / 100).toFixed(2)
+      });
+    }
+
+    if (totalBps !== 10000) {
+      throw new Error(`Beneficiary allocations must sum to exactly 10,000 bps (100.00%). Received ${totalBps} bps (${(totalBps / 100).toFixed(2)}%)`);
+    }
+
+    const planId = 'inh_' + sha256Hex(`${normOwner}:${Date.now()}:${Math.random()}`).slice(0, 16);
+    const now = new Date();
+    const lastActiveAt = now.toISOString();
+    const unlocksAt = new Date(now.getTime() + days * 86400 * 1000).toISOString();
+
+    const setBlock = this._appendAccountBlock(ownerAcc, 'INHERITANCE_SET', {
+      planId,
+      owner: normOwner,
+      inactivityDays: days,
+      unlocksAt,
+      beneficiaries: cleanBeneficiaries,
+      memo: String(memo || '').trim()
+    });
+
+    const plan = {
+      id: planId,
+      owner: normOwner,
+      ownerAddress: ownerAcc.address,
+      memo: String(memo || '').trim(),
+      inactivityDays: days,
+      lastActiveAt,
+      unlocksAt,
+      status: 'ACTIVE',
+      beneficiaries: cleanBeneficiaries,
+      createdAt: now.toISOString(),
+      claimedAt: null,
+      claimant: null,
+      distributedVlr: 0,
+      claimBlockHash: null,
+      setBlockHash: setBlock.hash
+    };
+
+    if (!this.state.inheritancePlans) this.state.inheritancePlans = {};
+    this.state.inheritancePlans[planId] = plan;
+    this._save();
+
+    return {
+      ok: true,
+      plan: this.serializeInheritancePlan(plan),
+      setBlock
+    };
+  }
+
+  pingInheritanceHeartbeat({ planId, caller }) {
+    if (!planId) throw new Error('Inheritance plan ID is required');
+    if (!this.state.inheritancePlans || !this.state.inheritancePlans[planId]) {
+      throw new Error(`Inheritance plan '${planId}' not found`);
+    }
+
+    const plan = this.state.inheritancePlans[planId];
+    if (plan.status === 'CLAIMED') {
+      throw new Error('Inheritance plan has already been claimed and executed');
+    }
+    if (plan.status !== 'ACTIVE') {
+      throw new Error(`Inheritance plan is not active: status is ${plan.status}`);
+    }
+
+    const normCaller = caller ? this.normalizeHandle(caller) : plan.owner;
+    if (normCaller.toLowerCase() !== plan.owner.toLowerCase()) {
+      throw new Error(`Only plan owner '${plan.owner}' or authorized guardian may ping heartbeat`);
+    }
+
+    const ownerAcc = this.resolveAccount(plan.owner);
+    if (!ownerAcc) throw new Error(`Owner account '${plan.owner}' not found`);
+
+    const now = new Date();
+    plan.lastActiveAt = now.toISOString();
+    plan.unlocksAt = new Date(now.getTime() + plan.inactivityDays * 86400 * 1000).toISOString();
+
+    const heartbeatBlock = this._appendAccountBlock(ownerAcc, 'INHERITANCE_HEARTBEAT', {
+      planId: plan.id,
+      owner: plan.owner,
+      lastActiveAt: plan.lastActiveAt,
+      unlocksAt: plan.unlocksAt,
+      inactivityDays: plan.inactivityDays
+    });
+
+    this._save();
+
+    return {
+      ok: true,
+      plan: this.serializeInheritancePlan(plan),
+      heartbeatBlock
+    };
+  }
+
+  claimInheritancePlan({ planId, caller, simulateExpired = false }) {
+    if (!planId) throw new Error('Inheritance plan ID is required');
+    if (!this.state.inheritancePlans || !this.state.inheritancePlans[planId]) {
+      throw new Error(`Inheritance plan '${planId}' not found`);
+    }
+
+    const plan = this.state.inheritancePlans[planId];
+    if (plan.status === 'CLAIMED') {
+      throw new Error('Inheritance plan has already been claimed and executed');
+    }
+    if (plan.status !== 'ACTIVE') {
+      throw new Error(`Inheritance plan cannot be claimed: status is ${plan.status}`);
+    }
+
+    const now = Date.now();
+    const unlocksMs = new Date(plan.unlocksAt).getTime();
+    const isExpired = simulateExpired || (now >= unlocksMs);
+
+    if (!isExpired) {
+      const remainingDays = Math.max(1, Math.ceil((unlocksMs - now) / (86400 * 1000)));
+      throw new Error(`Owner is still active — inactivity window has not elapsed (${remainingDays} days remaining until ${plan.unlocksAt})`);
+    }
+
+    const ownerAcc = this.resolveAccount(plan.owner);
+    if (!ownerAcc) throw new Error(`Owner account '${plan.owner}' not found`);
+
+    const totalBalVael = ownerAcc.balanceVael;
+    let distributedTotalVael = 0;
+    const receiveBlocks = [];
+    const distributions = [];
+
+    for (let i = 0; i < plan.beneficiaries.length; i++) {
+      const b = plan.beneficiaries[i];
+      let bVael = Math.floor((totalBalVael * b.bps) / 10000);
+      if (i === plan.beneficiaries.length - 1) {
+        bVael = totalBalVael - distributedTotalVael;
+      }
+      distributedTotalVael += bVael;
+
+      let bAcc = this.resolveAccount(b.handle);
+      if (!bAcc) {
+        bAcc = this.registerAccount({ handle: b.handle, displayName: b.handle });
+      }
+
+      if (bVael > 0) {
+        bAcc.balanceVael += bVael;
+        const recBlock = this._appendAccountBlock(bAcc, 'RECEIVE', {
+          fromHandle: plan.owner,
+          fromAddress: ownerAcc.address,
+          amountVlr: +(bVael / VAEL_PER_VLR).toFixed(6),
+          amountVael: bVael,
+          planId: plan.id,
+          bps: b.bps,
+          memo: `Inheritance Continuity Distribution (${+(b.bps / 100).toFixed(1)}% of ${plan.owner} Estate)`
+        });
+        receiveBlocks.push(recBlock);
+      }
+
+      distributions.push({
+        handle: b.handle,
+        bps: b.bps,
+        pct: +(b.bps / 100).toFixed(2),
+        amountVlr: +(bVael / VAEL_PER_VLR).toFixed(6),
+        amountVael: bVael
+      });
+    }
+
+    ownerAcc.balanceVael -= distributedTotalVael;
+    const totalDistVlr = +(distributedTotalVael / VAEL_PER_VLR).toFixed(6);
+    const claimantHandle = caller ? this.normalizeHandle(caller) : 'BENEFICIARY_CLAIM';
+
+    const claimBlock = this._appendAccountBlock(ownerAcc, 'INHERITANCE_CLAIM', {
+      planId: plan.id,
+      owner: plan.owner,
+      claimant: claimantHandle,
+      totalDistributedVlr: totalDistVlr,
+      totalDistributedVael: distributedTotalVael,
+      beneficiaryCount: plan.beneficiaries.length,
+      distributions,
+      claimedAt: new Date().toISOString()
+    });
+
+    plan.status = 'CLAIMED';
+    plan.claimedAt = new Date().toISOString();
+    plan.claimant = claimantHandle;
+    plan.distributedVlr = totalDistVlr;
+    plan.distributedVael = distributedTotalVael;
+    plan.claimBlockHash = claimBlock.hash;
+
+    this._save();
+
+    return {
+      ok: true,
+      plan: this.serializeInheritancePlan(plan),
+      claimBlock,
+      receiveBlocks,
+      totalDistributedVlr: totalDistVlr,
+      distributions
+    };
+  }
+
+  serializeInheritancePlan(plan) {
+    if (!plan) return null;
+    const now = Date.now();
+    const unlocksMs = new Date(plan.unlocksAt).getTime();
+    const isExpired = (plan.status === 'ACTIVE' && now >= unlocksMs);
+    const remainingMs = Math.max(0, unlocksMs - now);
+    const remainingDays = plan.status === 'ACTIVE' ? Math.max(0, Math.ceil(remainingMs / (86400 * 1000))) : 0;
+
+    const ownerAcc = this.resolveAccount(plan.owner);
+    const ownerCurrentBalanceVlr = ownerAcc ? +(ownerAcc.balanceVael / VAEL_PER_VLR).toFixed(4) : 0;
+
+    return {
+      id: plan.id,
+      owner: plan.owner,
+      ownerAddress: plan.ownerAddress,
+      memo: plan.memo || '',
+      inactivityDays: plan.inactivityDays,
+      lastActiveAt: plan.lastActiveAt,
+      unlocksAt: plan.unlocksAt,
+      status: plan.status,
+      beneficiaries: (plan.beneficiaries || []).map(b => ({
+        handle: b.handle,
+        bps: b.bps,
+        pct: b.pct !== undefined ? b.pct : +(b.bps / 100).toFixed(2)
+      })),
+      createdAt: plan.createdAt,
+      claimedAt: plan.claimedAt || null,
+      claimant: plan.claimant || null,
+      distributedVlr: plan.distributedVlr || 0,
+      claimBlockHash: plan.claimBlockHash || null,
+      setBlockHash: plan.setBlockHash || null,
+      isExpired,
+      remainingDays,
+      remainingMs,
+      ownerCurrentBalanceVlr
+    };
+  }
+
+  getInheritancePlans(filterHandle = null) {
+    if (!this.state.inheritancePlans || Object.keys(this.state.inheritancePlans).length === 0) {
+      this._seedInheritancePlans();
+    }
+    let list = Object.values(this.state.inheritancePlans);
+    if (filterHandle && filterHandle !== '@all' && filterHandle !== 'ALL') {
+      const norm = this.normalizeHandle(filterHandle);
+      list = list.filter((p) =>
+        p.owner.toLowerCase() === norm.toLowerCase() ||
+        (p.beneficiaries || []).some((b) => b.handle.toLowerCase() === norm.toLowerCase())
+      );
+    }
+    list.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    return list.map((p) => this.serializeInheritancePlan(p));
+  }
+
   serializeAccount(acc) {
     if (!acc) return null;
     return {
@@ -4317,6 +4685,11 @@ class VaelorLatticeNode {
     const openGroupTabsCount = groupTabsList.filter((t) => t.status === 'OPEN').length;
     const settledGroupTabsCount = groupTabsList.filter((t) => t.status === 'SETTLED').length;
 
+    const inheritanceList = this.getInheritancePlans();
+    const totalInheritancePlansCount = inheritanceList.length;
+    const activeInheritancePlansCount = inheritanceList.filter((p) => p.status === 'ACTIVE').length;
+    const claimedInheritancePlansCount = inheritanceList.filter((p) => p.status === 'CLAIMED').length;
+
     const totalStakedVael = accountsList.reduce((sum, a) => sum + Math.round((a.stakedBalanceVlr || 0) * VAEL_PER_VLR), 0);
     const totalYieldPaidVael = accountsList.reduce((sum, a) => sum + Math.round((a.totalYieldHarvestedVlr || 0) * VAEL_PER_VLR), 0);
     const activeStakers = accountsList.filter((a) => (a.stakedBalanceVlr || 0) > 0);
@@ -4359,6 +4732,9 @@ class VaelorLatticeNode {
       totalGroupTabsCount,
       openGroupTabsCount,
       settledGroupTabsCount,
+      totalInheritancePlansCount,
+      activeInheritancePlansCount,
+      claimedInheritancePlansCount,
       totalStakedVlr: +(totalStakedVael / VAEL_PER_VLR).toFixed(4),
       totalYieldPaidVlr: +(totalYieldPaidVael / VAEL_PER_VLR).toFixed(4),
       activeStakersCount: activeStakers.length,
@@ -4401,6 +4777,7 @@ class VaelorLatticeNode {
       subaccounts: subAccountsList,
       shieldedTransfers: shieldedTransfersList,
       groupTabs: groupTabsList.slice(0, 50),
+      inheritancePlans: inheritanceList.slice(0, 50),
       bridgeSwaps: bridgeSwapsList.slice(0, 30),
       bridgeRates: this.getBridgeAssetConfig(),
       pouwReceipts: (this.state.pouwReceipts || []).slice(0, 30),

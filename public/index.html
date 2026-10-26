@@ -534,6 +534,9 @@
     .tx-type.GROUP_TAB_CREATE { background: rgba(245, 158, 11, 0.22); color: #fbbf24; font-weight: 700; }
     .tx-type.GROUP_TAB_PAY { background: rgba(34, 211, 238, 0.2); color: #22d3ee; font-weight: 700; }
     .tx-type.GROUP_TAB_SETTLE { background: rgba(52, 211, 153, 0.22); color: #34d399; font-weight: 800; }
+    .tx-type.INHERITANCE_SET { background: rgba(147, 51, 234, 0.22); color: #c084fc; font-weight: 700; }
+    .tx-type.INHERITANCE_HEARTBEAT { background: rgba(236, 72, 153, 0.22); color: #f472b6; font-weight: 700; }
+    .tx-type.INHERITANCE_CLAIM { background: rgba(16, 185, 129, 0.22); color: #34d399; font-weight: 800; }
     .tx-type.POUW_MINT { background: var(--emerald-soft); color: #34d399; }
     .tx-type.BRIDGE_MINT, .tx-type.BRIDGE_BURN, .tx-type.BRIDGE_SWAP { background: rgba(59, 130, 246, 0.18); color: #60a5fa; }
     .tx-type.KEY_ROTATE, .tx-type.SET_GUARDIANS { background: rgba(236, 72, 153, 0.18); color: #f472b6; }
@@ -1321,6 +1324,78 @@
       color: #fbbf24;
     }
 
+    /* Feature 21: Sovereign Inheritance & Continuity Switch */
+    .inheritance-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      margin-top: 14px;
+    }
+    .inheritance-card {
+      position: relative;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 20, 50, 0.8) 100%);
+      border: 1px solid rgba(168, 85, 247, 0.28);
+      border-radius: 16px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transition: all 0.25s ease;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+    .inheritance-card::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(circle at 80% 20%, rgba(168, 85, 247, 0.12), transparent 45%);
+      pointer-events: none;
+    }
+    .inheritance-card:hover {
+      border-color: rgba(192, 132, 252, 0.55);
+      transform: translateY(-2px);
+      box-shadow: 0 14px 40px rgba(168, 85, 247, 0.18);
+    }
+    .inheritance-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+    .inheritance-badge.active {
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+    .inheritance-badge.expired {
+      background: rgba(239, 68, 68, 0.18);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+    .inheritance-badge.claimed {
+      background: rgba(168, 85, 247, 0.18);
+      color: #c084fc;
+      border: 1px solid rgba(168, 85, 247, 0.4);
+    }
+    .inheritance-split-bar {
+      display: flex;
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 8px 0;
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .inheritance-split-segment {
+      height: 100%;
+      transition: width 0.3s ease;
+    }
+
     footer.site-footer {
       border-top: 1px solid var(--border);
       padding: 24px 0 36px;
@@ -1470,10 +1545,11 @@
       <button class="tab-btn" data-tab="subaccountsTab" type="button">12. 💳 Team &amp; Agent Sub-Accounts</button>
       <button class="tab-btn" data-tab="shieldedTab" type="button">13. 🕵️ Privacy Shield &amp; View Keys</button>
       <button class="tab-btn" data-tab="grouptabsTab" type="button">14. 🍕 Social Group Tabs &amp; Bill Splitter</button>
-      <button class="tab-btn" data-tab="bridgeTab" type="button">15. 🌉 Cross-Chain Bridge</button>
-      <button class="tab-btn" data-tab="consensusTab" type="button">16. 🛡️ 5-Node Quorum &amp; Recovery</button>
-      <button class="tab-btn" data-tab="pouwTab" type="button">17. ⛏️ PoUW Miner</button>
-      <button class="tab-btn" data-tab="sdkTab" type="button">18. 📦 Merchant POS &amp; Node Config</button>
+      <button class="tab-btn" data-tab="inheritanceTab" type="button">15. 🏛️ Sovereign Inheritance &amp; Continuity Switch</button>
+      <button class="tab-btn" data-tab="bridgeTab" type="button">16. 🌉 Cross-Chain Bridge</button>
+      <button class="tab-btn" data-tab="consensusTab" type="button">17. 🛡️ 5-Node Quorum &amp; Recovery</button>
+      <button class="tab-btn" data-tab="pouwTab" type="button">18. ⛏️ PoUW Miner</button>
+      <button class="tab-btn" data-tab="sdkTab" type="button">19. 📦 Merchant POS &amp; Node Config</button>
     </nav>
 
     <!-- TAB 1: @HANDLE PASSKEY WALLET & SEND -->
@@ -2787,7 +2863,105 @@
       </div>
     </section>
 
-    <!-- TAB 15: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
+    <!-- TAB 15: SOVEREIGN INHERITANCE & CONTINUITY SWITCH -->
+    <section id="inheritanceTab" class="tab-panel" style="display:none;">
+      <div class="workstation-grid">
+        <!-- Left: Configure Dead-Man's Switch Plan -->
+        <div class="card">
+          <h3 style="font-family:var(--font-display);font-size:1.2rem;margin-bottom:6px;">
+            🏛️ Non-Custodial Dead-Man's Switch Plan
+          </h3>
+          <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
+            Prevent crypto loss forever. Your balance remains <strong>100% liquid &amp; unencumbered</strong> while you are active. If an inactivity period elapses without a heartbeat, designated beneficiaries can execute an atomic pro-rata distribution attested by 5-node BFT quorum.
+          </p>
+
+          <form id="configureInheritanceForm">
+            <div class="form-group">
+              <label for="inhOwnerInput">Estate Owner @Handle (Active Wallet)</label>
+              <input class="input" id="inhOwnerInput" type="text" value="@neal" placeholder="@neal" required />
+            </div>
+
+            <div class="form-group">
+              <label for="inhDaysSelect">Inactivity Window (Dead-Man's Switch Expiry)</label>
+              <select class="input" id="inhDaysSelect">
+                <option value="30">30 Days (High-Frequency Agent / Testing)</option>
+                <option value="90">90 Days (Quarterly Verification Window)</option>
+                <option value="180" selected>180 Days (Semi-Annual Sovereign Standard)</option>
+                <option value="365">365 Days (Annual Estate Succession Plan)</option>
+              </select>
+            </div>
+
+            <!-- Beneficiaries Grid -->
+            <div style="background:rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:12px 14px;margin-bottom:14px;">
+              <div style="font-size:0.75rem;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:8px;">
+                Designated Succession Beneficiaries (Must Sum to 100%)
+              </div>
+              <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-bottom:10px;">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="inhBen1Handle" style="font-size:0.75rem;">Primary Beneficiary 1 @Handle</label>
+                  <input class="input" id="inhBen1Handle" type="text" value="@zoth" placeholder="@zoth" required />
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="inhBen1Pct" style="font-size:0.75rem;">Share %</label>
+                  <input class="input" id="inhBen1Pct" type="number" min="1" max="99" value="60" required />
+                </div>
+              </div>
+
+              <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px;">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="inhBen2Handle" style="font-size:0.75rem;">Secondary Beneficiary 2 @Handle</label>
+                  <input class="input" id="inhBen2Handle" type="text" value="@citizen" placeholder="@citizen" required />
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="inhBen2Pct" style="font-size:0.75rem;">Share %</label>
+                  <input class="input" id="inhBen2Pct" type="number" min="1" max="99" value="40" required />
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="inhMemoInput">Continuity Memo / Succession Will</label>
+              <input class="input" id="inhMemoInput" type="text" value="Neal Frazier Sovereign Tech Estate Continuity Vault" placeholder="Succession directive, trust memo, digital will..." />
+            </div>
+
+            <button type="submit" class="btn btn-primary" id="configureInheritanceBtn" style="width:100%;margin-top:6px;">
+              🏛️ Mint Non-Custodial Dead-Man's Switch
+            </button>
+          </form>
+
+          <div id="configureInheritanceResult" style="margin-top:14px;display:none;"></div>
+        </div>
+
+        <!-- Right: Active & Claimed Continuity Plans -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <div>
+              <h3 style="font-family:var(--font-display);font-size:1.2rem;margin:0;">
+                Sovereign Estate Continuity Switches
+              </h3>
+              <div style="font-size:0.78rem;color:var(--muted);">
+                Verifiable on-chain heartbeats with atomic succession execution
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="badge" style="background:rgba(16, 185, 129, 0.16);color:#34d399;font-size:0.75rem;" id="activeInheritanceBadge">
+                2 Active Plans
+              </span>
+              <span class="badge" style="background:rgba(168, 85, 247, 0.16);color:#c084fc;font-size:0.75rem;" id="totalInheritanceBadge">
+                2 Total Plans
+              </span>
+            </div>
+          </div>
+
+          <!-- Inheritance Plans Container -->
+          <div id="inheritanceContainer" class="inheritance-grid" style="max-height:600px;overflow-y:auto;padding-right:4px;">
+            <!-- Dynamically populated by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 16: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
     <section id="bridgeTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -2927,7 +3101,7 @@
       </div>
     </section>
 
-    <!-- TAB 16: 5-VALIDATOR BFT QUORUM & SEEDLESS GUARDIAN RECOVERY -->
+    <!-- TAB 17: 5-VALIDATOR BFT QUORUM & SEEDLESS GUARDIAN RECOVERY -->
     <section id="consensusTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <!-- Left: 5-Node Validator Quorum Ring Telemetry & Block Inspector -->
@@ -3063,7 +3237,7 @@
       </div>
     </section>
 
-    <!-- TAB 17: PROOF-OF-USEFUL-WORK (PoUW) MINER -->
+    <!-- TAB 18: PROOF-OF-USEFUL-WORK (PoUW) MINER -->
     <section id="pouwTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -3105,7 +3279,7 @@
       </div>
     </section>
 
-    <!-- TAB 18: MERCHANT POS WIDGET & GENESIS VALIDATOR CONFIG (WITH PRO PAYWALL BLUR) -->
+    <!-- TAB 19: MERCHANT POS WIDGET & GENESIS VALIDATOR CONFIG (WITH PRO PAYWALL BLUR) -->
     <section id="sdkTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -3853,6 +4027,61 @@
             if (parsed.totalGroupTabsCount === undefined) parsed.totalGroupTabsCount = parsed.groupTabs.length;
             if (parsed.openGroupTabsCount === undefined) parsed.openGroupTabsCount = parsed.groupTabs.filter(t => t.status === 'OPEN').length;
             if (parsed.settledGroupTabsCount === undefined) parsed.settledGroupTabsCount = parsed.groupTabs.filter(t => t.status === 'SETTLED').length;
+            if (!parsed.inheritancePlans) {
+              parsed.inheritancePlans = [
+                {
+                  id: 'inh_neal_continuity_01',
+                  owner: '@neal',
+                  ownerAddress: 'vlr1_1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d',
+                  memo: 'Neal Frazier Sovereign Tech Estate Continuity Vault',
+                  inactivityDays: 180,
+                  lastActiveAt: new Date(Date.now() - 3600000 * 24 * 3).toISOString(),
+                  unlocksAt: new Date(Date.now() + 3600000 * 24 * 177).toISOString(),
+                  status: 'ACTIVE',
+                  beneficiaries: [
+                    { handle: '@zoth', bps: 6000, pct: 60.0 },
+                    { handle: '@citizen', bps: 4000, pct: 40.0 }
+                  ],
+                  createdAt: new Date(Date.now() - 3600000 * 24 * 30).toISOString(),
+                  claimedAt: null,
+                  claimant: null,
+                  distributedVlr: 0,
+                  claimBlockHash: null,
+                  setBlockHash: '000seed_inh_set_neal01',
+                  isExpired: false,
+                  remainingDays: 177,
+                  remainingMs: 177 * 86400000,
+                  ownerCurrentBalanceVlr: 25000.0
+                },
+                {
+                  id: 'inh_treasury_reserve_02',
+                  owner: '@treasury',
+                  ownerAddress: 'vlr1_treasury_vault_root_001',
+                  memo: 'Vaelor Foundation Decentralized Succession Contingency',
+                  inactivityDays: 365,
+                  lastActiveAt: new Date(Date.now() - 3600000 * 24 * 10).toISOString(),
+                  unlocksAt: new Date(Date.now() + 3600000 * 24 * 355).toISOString(),
+                  status: 'ACTIVE',
+                  beneficiaries: [
+                    { handle: '@sprig', bps: 5000, pct: 50.0 },
+                    { handle: '@citizen', bps: 5000, pct: 50.0 }
+                  ],
+                  createdAt: new Date(Date.now() - 3600000 * 24 * 60).toISOString(),
+                  claimedAt: null,
+                  claimant: null,
+                  distributedVlr: 0,
+                  claimBlockHash: null,
+                  setBlockHash: '000seed_inh_set_treasury02',
+                  isExpired: false,
+                  remainingDays: 355,
+                  remainingMs: 355 * 86400000,
+                  ownerCurrentBalanceVlr: 100000.0
+                }
+              ];
+            }
+            if (parsed.totalInheritancePlansCount === undefined) parsed.totalInheritancePlansCount = parsed.inheritancePlans.length;
+            if (parsed.activeInheritancePlansCount === undefined) parsed.activeInheritancePlansCount = parsed.inheritancePlans.filter(p => p.status === 'ACTIVE').length;
+            if (parsed.claimedInheritancePlansCount === undefined) parsed.claimedInheritancePlansCount = parsed.inheritancePlans.filter(p => p.status === 'CLAIMED').length;
             if (parsed.totalReceiptsCount === undefined) parsed.totalReceiptsCount = 3;
             if (parsed.totalReceiptsVolumeVlr === undefined) parsed.totalReceiptsVolumeVlr = 134.5;
             if (parsed.activeWarrantiesCount === undefined) parsed.activeWarrantiesCount = 3;
@@ -4426,6 +4655,59 @@
             paidAmountVlr: 120.0,
             remainingAmountVlr: 0.0,
             percentComplete: 100
+          }
+        ],
+        totalInheritancePlansCount: 2,
+        activeInheritancePlansCount: 2,
+        claimedInheritancePlansCount: 0,
+        inheritancePlans: [
+          {
+            id: 'inh_neal_continuity_01',
+            owner: '@neal',
+            ownerAddress: 'vlr1_1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d',
+            memo: 'Neal Frazier Sovereign Tech Estate Continuity Vault',
+            inactivityDays: 180,
+            lastActiveAt: new Date(Date.now() - 3600000 * 24 * 3).toISOString(),
+            unlocksAt: new Date(Date.now() + 3600000 * 24 * 177).toISOString(),
+            status: 'ACTIVE',
+            beneficiaries: [
+              { handle: '@zoth', bps: 6000, pct: 60.0 },
+              { handle: '@citizen', bps: 4000, pct: 40.0 }
+            ],
+            createdAt: new Date(Date.now() - 3600000 * 24 * 30).toISOString(),
+            claimedAt: null,
+            claimant: null,
+            distributedVlr: 0,
+            claimBlockHash: null,
+            setBlockHash: '000seed_inh_set_neal01',
+            isExpired: false,
+            remainingDays: 177,
+            remainingMs: 177 * 86400000,
+            ownerCurrentBalanceVlr: 25000.0
+          },
+          {
+            id: 'inh_treasury_reserve_02',
+            owner: '@treasury',
+            ownerAddress: 'vlr1_treasury_vault_root_001',
+            memo: 'Vaelor Foundation Decentralized Succession Contingency',
+            inactivityDays: 365,
+            lastActiveAt: new Date(Date.now() - 3600000 * 24 * 10).toISOString(),
+            unlocksAt: new Date(Date.now() + 3600000 * 24 * 355).toISOString(),
+            status: 'ACTIVE',
+            beneficiaries: [
+              { handle: '@sprig', bps: 5000, pct: 50.0 },
+              { handle: '@citizen', bps: 5000, pct: 50.0 }
+            ],
+            createdAt: new Date(Date.now() - 3600000 * 24 * 60).toISOString(),
+            claimedAt: null,
+            claimant: null,
+            distributedVlr: 0,
+            claimBlockHash: null,
+            setBlockHash: '000seed_inh_set_treasury02',
+            isExpired: false,
+            remainingDays: 355,
+            remainingMs: 355 * 86400000,
+            ownerCurrentBalanceVlr: 100000.0
           }
         ]
       };
@@ -5908,6 +6190,186 @@
         return { ok: true, tab, autoSettled, snapshot: snap };
       }
 
+      // Sovereign Inheritance & Continuity Switch (Browser Fallback)
+      if (endpoint.startsWith('/api/inheritance') && !endpoint.includes('/heartbeat') && !endpoint.includes('/claim') && method === 'GET') {
+        return {
+          ok: true,
+          count: (snap.inheritancePlans || []).length,
+          inheritancePlans: snap.inheritancePlans || [],
+          snapshot: snap
+        };
+      }
+
+      if (endpoint === '/api/inheritance' && method === 'POST' && body) {
+        const ownerHandle = (body.owner || activeHandle).trim();
+        const owner = snap.accounts.find((a) => a.handle.toLowerCase() === ownerHandle.toLowerCase()) || snap.accounts[0];
+        const days = parseInt(body.inactivityDays || body.days || 180, 10);
+        const memo = body.memo || '';
+        const beneficiaries = body.beneficiaries || [];
+
+        let totalBps = 0;
+        const cleanBens = beneficiaries.map(b => {
+          const bps = b.bps !== undefined ? parseInt(b.bps, 10) : Math.round(Number(b.pct || 50) * 100);
+          totalBps += bps;
+          return {
+            handle: b.handle,
+            bps,
+            pct: +(bps / 100).toFixed(2)
+          };
+        });
+
+        if (totalBps !== 10000) throw new Error(`Beneficiaries must sum to 100% (10,000 bps). Received ${totalBps} bps`);
+
+        const h = await pseudoSha256(owner.handle + Date.now());
+        const planId = 'inh_' + h.slice(0, 16);
+        const now = new Date();
+        const plan = {
+          id: planId,
+          owner: owner.handle,
+          ownerAddress: owner.address,
+          memo,
+          inactivityDays: days,
+          lastActiveAt: now.toISOString(),
+          unlocksAt: new Date(now.getTime() + days * 86400000).toISOString(),
+          status: 'ACTIVE',
+          beneficiaries: cleanBens,
+          createdAt: now.toISOString(),
+          claimedAt: null,
+          claimant: null,
+          distributedVlr: 0,
+          claimBlockHash: null,
+          setBlockHash: '000' + h.slice(3),
+          isExpired: false,
+          remainingDays: days,
+          remainingMs: days * 86400000,
+          ownerCurrentBalanceVlr: owner.balanceVlr
+        };
+
+        if (!snap.inheritancePlans) snap.inheritancePlans = [];
+        snap.inheritancePlans.unshift(plan);
+        snap.totalInheritancePlansCount = snap.inheritancePlans.length;
+        snap.activeInheritancePlansCount = snap.inheritancePlans.filter(p => p.status === 'ACTIVE').length;
+
+        snap.recentBlocks.unshift({
+          hash: '000' + h.slice(3),
+          handle: owner.handle,
+          type: 'INHERITANCE_SET',
+          height: 1,
+          balanceAfterVlr: owner.balanceVlr,
+          finalityMs: 8.7,
+          data: {
+            planId,
+            owner: owner.handle,
+            inactivityDays: days,
+            beneficiaries: cleanBens,
+            memo
+          },
+          timestamp: now.toISOString()
+        });
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, plan, snapshot: snap };
+      }
+
+      const inhHeartbeatMatch = endpoint.match(/^\/api\/inheritance\/([^/]+)\/heartbeat$/);
+      if (inhHeartbeatMatch && method === 'POST') {
+        const planId = decodeURIComponent(inhHeartbeatMatch[1]);
+        const plan = (snap.inheritancePlans || []).find(p => p.id === planId);
+        if (!plan) throw new Error(`Inheritance plan not found: ${planId}`);
+        if (plan.status !== 'ACTIVE') throw new Error(`Plan is not active: status is ${plan.status}`);
+
+        const now = new Date();
+        plan.lastActiveAt = now.toISOString();
+        plan.unlocksAt = new Date(now.getTime() + plan.inactivityDays * 86400000).toISOString();
+        plan.isExpired = false;
+        plan.remainingDays = plan.inactivityDays;
+        plan.remainingMs = plan.inactivityDays * 86400000;
+
+        const h = await pseudoSha256(plan.owner + planId + Date.now());
+        snap.recentBlocks.unshift({
+          hash: '000' + h.slice(3),
+          handle: plan.owner,
+          type: 'INHERITANCE_HEARTBEAT',
+          height: 1,
+          finalityMs: 9.1,
+          data: {
+            planId,
+            owner: plan.owner,
+            inactivityDays: plan.inactivityDays,
+            unlocksAt: plan.unlocksAt
+          },
+          timestamp: now.toISOString()
+        });
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, plan, snapshot: snap };
+      }
+
+      const inhClaimMatch = endpoint.match(/^\/api\/inheritance\/([^/]+)\/claim$/);
+      if (inhClaimMatch && method === 'POST') {
+        const planId = decodeURIComponent(inhClaimMatch[1]);
+        const plan = (snap.inheritancePlans || []).find(p => p.id === planId);
+        if (!plan) throw new Error(`Inheritance plan not found: ${planId}`);
+        if (plan.status !== 'ACTIVE') throw new Error(`Plan cannot be claimed: status is ${plan.status}`);
+
+        const owner = snap.accounts.find(a => a.handle.toLowerCase() === plan.owner.toLowerCase());
+        const totalBal = owner ? owner.balanceVlr : 0;
+        let distributedTotal = 0;
+
+        const distributions = (plan.beneficiaries || []).map((b, idx) => {
+          let bVlr = +(totalBal * (b.bps / 10000)).toFixed(4);
+          if (idx === plan.beneficiaries.length - 1) {
+            bVlr = +(totalBal - distributedTotal).toFixed(4);
+          }
+          distributedTotal = +(distributedTotal + bVlr).toFixed(4);
+
+          const bAcc = snap.accounts.find(a => a.handle.toLowerCase() === b.handle.toLowerCase());
+          if (bAcc) {
+            bAcc.balanceVlr = +(bAcc.balanceVlr + bVlr).toFixed(4);
+          }
+          return { handle: b.handle, bps: b.bps, pct: b.pct, amountVlr: bVlr };
+        });
+
+        if (owner) {
+          owner.balanceVlr = 0;
+        }
+
+        const now = new Date();
+        plan.status = 'CLAIMED';
+        plan.claimedAt = now.toISOString();
+        plan.claimant = body && body.caller ? body.caller : 'BENEFICIARY_CLAIM';
+        plan.distributedVlr = totalBal;
+        plan.isExpired = false;
+        plan.remainingDays = 0;
+        const h = await pseudoSha256('claim' + planId + Date.now());
+        plan.claimBlockHash = '000' + h.slice(3);
+
+        snap.recentBlocks.unshift({
+          hash: plan.claimBlockHash,
+          handle: plan.owner,
+          type: 'INHERITANCE_CLAIM',
+          height: 1,
+          finalityMs: 12.1,
+          data: {
+            planId,
+            owner: plan.owner,
+            claimant: plan.claimant,
+            totalDistributedVlr: totalBal,
+            distributions
+          },
+          timestamp: now.toISOString()
+        });
+
+        snap.activeInheritancePlansCount = snap.inheritancePlans.filter(p => p.status === 'ACTIVE').length;
+        snap.claimedInheritancePlansCount = snap.inheritancePlans.filter(p => p.status === 'CLAIMED').length;
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, plan, totalDistributedVlr: totalBal, distributions, snapshot: snap };
+      }
+
       if (endpoint === '/api/escrow/create' && body) {
         const buyer = snap.accounts.find((a) => a.handle === body.buyer);
         const amt = Number(body.amountVlr || 0);
@@ -6579,6 +7041,8 @@
           if (shldFrom) shldFrom.value = activeHandle;
           const tabOrg = document.getElementById('tabOrganizerInput');
           if (tabOrg) tabOrg.value = activeHandle;
+          const inhOwner = document.getElementById('inhOwnerInput');
+          if (inhOwner) inhOwner.value = activeHandle;
           renderSnapshot();
           if (typeof window.refreshBridgeQuote === 'function') window.refreshBridgeQuote();
         });
@@ -6642,6 +7106,8 @@
         if (shldFrom) shldFrom.value = currentAcc.handle;
         const tabOrg = document.getElementById('tabOrganizerInput');
         if (tabOrg) tabOrg.value = currentAcc.handle;
+        const inhOwner = document.getElementById('inhOwnerInput');
+        if (inhOwner) inhOwner.value = currentAcc.handle;
       }
 
       // Render Recent Blocks
@@ -6720,6 +7186,12 @@
           ? `Paid Group Tab Share of <strong>${b.data.shareVlr} ◈</strong> for "${b.data.title}" (Merchant: <strong>${b.data.merchant}</strong>)`
           : b.type === 'GROUP_TAB_SETTLE'
           ? `Automated Group Tab Settlement: Swept <strong>${b.data.totalAmountVlr} ◈</strong> to merchant <strong>${b.handle}</strong> for "${b.data.title}" (+${(b.data.cashbackBps || 250) / 100}% Instant Cashback Rebated)`
+          : b.type === 'INHERITANCE_SET'
+          ? `Configured Sovereign Continuity Plan: Set <strong>${b.data.inactivityDays || 180}d</strong> Dead-Man's Switch for <strong>${b.handle}</strong> across ${b.data.beneficiaries ? b.data.beneficiaries.length : 2} beneficiaries — "${b.data.memo || ''}"`
+          : b.type === 'INHERITANCE_HEARTBEAT'
+          ? `Liveness Heartbeat Recorded: Reset Dead-Man's Switch for <strong>${b.handle}</strong> (Extended unlocking to ${new Date(b.data.newUnlocksAt || Date.now() + 180*86400000).toLocaleDateString()})`
+          : b.type === 'INHERITANCE_CLAIM'
+          ? `Sovereign Inheritance Executed: Swept <strong>${b.data.totalDistributedVlr} ◈</strong> from deceased/inactive <strong>${b.data.owner}</strong> to ${b.data.beneficiaries ? b.data.beneficiaries.length : 2} verified heirs ($0 Gas, 0 Probate Delay)`
           : `Account Chain Event (${b.type}) on ${b.handle}`;
 
         div.innerHTML = `
@@ -7783,6 +8255,116 @@
               ${actionHtml}
             `;
             tabsContainer.appendChild(card);
+          });
+        }
+      }
+
+      // Render Sovereign Inheritance & Continuity Switch Plans
+      const inhContainer = document.getElementById('inheritanceContainer');
+      const activeInhBadge = document.getElementById('activeInheritanceBadge');
+      const totalInhBadge = document.getElementById('totalInheritanceBadge');
+      if (inhContainer) {
+        inhContainer.innerHTML = '';
+        const plans = snap.inheritancePlans || [];
+        const activeCount = plans.filter((p) => p.status === 'ACTIVE').length;
+        if (activeInhBadge) activeInhBadge.textContent = `${activeCount} Active ${activeCount === 1 ? 'Plan' : 'Plans'}`;
+        if (totalInhBadge) totalInhBadge.textContent = `${plans.length} Total ${plans.length === 1 ? 'Plan' : 'Plans'}`;
+
+        if (plans.length === 0) {
+          inhContainer.innerHTML = `
+            <div style="text-align:center;padding:32px 16px;color:var(--muted);font-size:0.84rem;">
+              No sovereign inheritance plans configured yet. Use the form on the left to set up a non-custodial continuity switch.
+            </div>
+          `;
+        } else {
+          plans.forEach((plan) => {
+            const card = document.createElement('div');
+            card.className = 'inheritance-card';
+
+            const now = Date.now();
+            const unlocksAtTime = new Date(plan.unlocksAt).getTime();
+            const isActuallyExpired = plan.status === 'ACTIVE' && (plan.isExpired || now >= unlocksAtTime);
+            const remainingDays = Math.max(0, Math.ceil((unlocksAtTime - now) / 86400000));
+
+            let statusBadge = '';
+            if (plan.status === 'CLAIMED') {
+              statusBadge = `<span class="inheritance-badge claimed">✓ CLAIMED &amp; EXECUTED</span>`;
+            } else if (isActuallyExpired) {
+              statusBadge = `<span class="inheritance-badge expired">⏳ EXPIRED &amp; CLAIMABLE</span>`;
+            } else {
+              statusBadge = `<span class="inheritance-badge active">🟢 LIVENESS VERIFIED — ${remainingDays}d LEFT</span>`;
+            }
+
+            // Build Beneficiary split bar & labels
+            const colors = ['var(--gold)', '#34d399', '#60a5fa', '#c084fc', '#f43f5e'];
+            let segmentsHtml = '';
+            let labelsHtml = '';
+            (plan.beneficiaries || []).forEach((b, idx) => {
+              const color = colors[idx % colors.length];
+              const pct = b.pct !== undefined ? b.pct : (b.bps / 100);
+              segmentsHtml += `<div class="inheritance-split-segment" style="width: ${pct}%; background: ${color};" title="${b.handle} (${pct}%)"></div>`;
+              labelsHtml += `
+                <span style="display:inline-flex;align-items:center;gap:4px;font-family:var(--font-mono);font-size:0.72rem;background:rgba(255,255,255,0.04);padding:2px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.08);">
+                  <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${color};"></span>
+                  <strong>${b.handle}</strong> (${pct}%)
+                </span>
+              `;
+            });
+
+            let actionHtml = '';
+            if (plan.status === 'ACTIVE') {
+              actionHtml = `
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.06);">
+                  <button class="btn btn-emerald" style="padding:6px 12px;min-height:36px;font-size:0.75rem;" onclick="window.pingHeartbeat('${plan.id}')">
+                    💓 Ping Liveness Heartbeat ($0 Gas)
+                  </button>
+                  <button class="btn btn-rose" style="padding:6px 12px;min-height:36px;font-size:0.75rem;" onclick="window.claimInheritance('${plan.id}', true)">
+                    ⚡ Simulate Inactivity Expiry &amp; Execute Beneficiary Claim
+                  </button>
+                </div>
+              `;
+            } else {
+              actionHtml = `
+                <div style="padding:8px 12px;border-radius:8px;background:rgba(168,85,247,0.1);border:1px solid rgba(168,85,247,0.25);font-family:var(--font-mono);font-size:0.73rem;color:#d8b4fe;margin-top:6px;">
+                  ✓ Swept <strong>${plan.distributedVlr || 0} ◈ VLR</strong> to heirs on ${new Date(plan.claimedAt || plan.createdAt).toLocaleDateString()} (Block: ${(plan.claimBlockHash || 'bft_quorum').slice(0, 16)}...)
+                </div>
+              `;
+            }
+
+            card.innerHTML = `
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+                <div>
+                  <div style="font-size:0.7rem;font-family:var(--font-mono);color:var(--muted);margin-bottom:2px;">
+                    PLAN ID: <code>${plan.id}</code>
+                  </div>
+                  <h4 style="font-family:var(--font-display);font-size:1.05rem;color:#fff;margin:0 0 4px 0;">
+                    ${plan.memo || 'Sovereign Estate Continuity Vault'}
+                  </h4>
+                  <div style="font-size:0.78rem;color:var(--muted);">
+                    Owner: <strong style="color:var(--gold);">${plan.owner}</strong> • Inactivity Window: <strong>${plan.inactivityDays} Days</strong>
+                  </div>
+                </div>
+                <div>
+                  ${statusBadge}
+                </div>
+              </div>
+
+              <div>
+                <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:0.72rem;color:var(--muted);margin-bottom:2px;">
+                  <span>Last Heartbeat: ${new Date(plan.lastActiveAt).toLocaleString()}</span>
+                  <span>Unlocks: ${new Date(plan.unlocksAt).toLocaleDateString()}</span>
+                </div>
+                <div class="inheritance-split-bar">
+                  ${segmentsHtml}
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+                  ${labelsHtml}
+                </div>
+              </div>
+
+              ${actionHtml}
+            `;
+            inhContainer.appendChild(card);
           });
         }
       }
@@ -9963,6 +10545,102 @@
           }
         } catch (err) {
           alert(`⚠️ Share Payment Error: ${err.message}`);
+        }
+      };
+
+      // Sovereign Inheritance & Continuity Switch Submit Listener
+      const configureInhForm = document.getElementById('configureInheritanceForm');
+      if (configureInhForm) {
+        configureInhForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const resultDiv = document.getElementById('configureInheritanceResult');
+          try {
+            const owner = document.getElementById('inhOwnerInput').value.trim();
+            const days = parseInt(document.getElementById('inhDaysSelect').value, 10);
+            const ben1Handle = document.getElementById('inhBen1Handle').value.trim();
+            const ben1Pct = parseFloat(document.getElementById('inhBen1Pct').value);
+            const ben2Handle = document.getElementById('inhBen2Handle').value.trim();
+            const ben2Pct = parseFloat(document.getElementById('inhBen2Pct').value);
+            const memo = document.getElementById('inhMemoInput').value.trim();
+
+            if (ben1Pct + ben2Pct !== 100) {
+              throw new Error(`Beneficiary shares must sum to exactly 100% (currently ${ben1Pct + ben2Pct}%)`);
+            }
+
+            const beneficiaries = [
+              { handle: ben1Handle, pct: ben1Pct },
+              { handle: ben2Handle, pct: ben2Pct }
+            ];
+
+            const res = await apiCall('/api/inheritance', 'POST', {
+              owner,
+              inactivityDays: days,
+              beneficiaries,
+              memo
+            });
+
+            if (res && res.ok) {
+              if (resultDiv) {
+                resultDiv.style.display = 'block';
+                resultDiv.style.background = 'rgba(16, 185, 129, 0.12)';
+                resultDiv.style.border = '1px solid rgba(52, 211, 153, 0.35)';
+                resultDiv.style.color = '#34d399';
+                resultDiv.style.padding = '12px 14px';
+                resultDiv.style.borderRadius = '10px';
+                resultDiv.style.fontSize = '0.8rem';
+                resultDiv.innerHTML = `
+                  <div style="font-weight:700;margin-bottom:4px;color:#fff;">🏛️ Sovereign Continuity Plan Minted!</div>
+                  <div>Dead-man's switch active for <strong>${res.plan.owner}</strong> (${res.plan.inactivityDays}d window) with 5-validator BFT quorum certificate.</div>
+                  <div style="font-family:var(--font-mono);font-size:0.72rem;margin-top:4px;color:#cbd5e1;">Plan ID: <code>${res.plan.id}</code></div>
+                `;
+              }
+              animatedArcs.push({ fromIdx: 0, toIdx: 1, color: '#a855f7', progress: 0 });
+              renderSnapshot();
+            }
+          } catch (err) {
+            if (resultDiv) {
+              resultDiv.style.display = 'block';
+              resultDiv.style.background = 'rgba(244, 63, 94, 0.16)';
+              resultDiv.style.border = '1px solid rgba(244, 63, 94, 0.4)';
+              resultDiv.style.color = '#fda4af';
+              resultDiv.style.padding = '10px 12px';
+              resultDiv.style.borderRadius = '8px';
+              resultDiv.style.fontSize = '0.78rem';
+              resultDiv.textContent = `⚠️ Failed to configure inheritance plan: ${err.message}`;
+            }
+          }
+        });
+      }
+
+      window.pingHeartbeat = async function(planId) {
+        try {
+          const res = await apiCall(`/api/inheritance/${encodeURIComponent(planId)}/heartbeat`, 'POST', {
+            caller: activeHandle
+          });
+          if (res && res.ok) {
+            alert(`💓 Liveness Heartbeat Attested! Dead-man's switch for ${res.plan.owner} extended to ${new Date(res.plan.unlocksAt).toLocaleDateString()} ($0.00 Gas, 5/5 BFT Quorum).`);
+            animatedArcs.push({ fromIdx: 0, toIdx: 0, color: '#34d399', progress: 0 });
+            renderSnapshot();
+          }
+        } catch (err) {
+          alert(`⚠️ Heartbeat Error: ${err.message}`);
+        }
+      };
+
+      window.claimInheritance = async function(planId, simulateExpired = false) {
+        try {
+          const res = await apiCall(`/api/inheritance/${encodeURIComponent(planId)}/claim`, 'POST', {
+            caller: activeHandle,
+            simulateExpired: !!simulateExpired
+          });
+          if (res && res.ok) {
+            const count = (res.beneficiaries || res.distributions || (res.plan && res.plan.beneficiaries) || []).length || 2;
+            alert(`⚡ Sovereign Continuity Plan Executed! Atomically swept ${res.totalDistributedVlr} ◈ VLR across ${count} heirs with 5-validator BFT quorum certificate ($0.00 Gas, 0 probate delay).`);
+            animatedArcs.push({ fromIdx: 0, toIdx: 2, color: '#a855f7', progress: 0 });
+            renderSnapshot();
+          }
+        } catch (err) {
+          alert(`⚠️ Inheritance Claim Error: ${err.message}`);
         }
       };
 
