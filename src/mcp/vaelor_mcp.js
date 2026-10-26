@@ -3,7 +3,7 @@
  * =========================================================================
  * Feeless Account-Lattice DAG • Proof-of-Useful-Work • 5-Validator BFT Quorum
  *
- * 10 Sovereign Cryptographic & FinTech Tools for AI Agents:
+ * 15 Sovereign Cryptographic & FinTech Tools for AI Agents:
  * 1.  vaelor_network_status      - Real-time snapshot, circulating supply, BFT consensus, TVL
  * 2.  vaelor_account_balance     - Liquid balance, staked savings, credit score & micro-blocks
  * 3.  vaelor_send_feeless        - Sub-20ms feeless transfer ($0.00 gas forever)
@@ -14,6 +14,11 @@
  * 8.  vaelor_draw_credit_bnpl    - 30-day 0% APR revolving credit / BNPL merchant checkout
  * 9.  vaelor_post_agent_bounty   - Autonomous AI agent M2M micro-contract task escrow
  * 10. vaelor_send_shielded       - Confidential transfer with Pedersen Commitment & view-key
+ * 11. vaelor_send_creator_tip    - Instant micro-patronage tip with Patronage Badge & buyer cashback
+ * 12. vaelor_merchant_fx_checkout- Real-time multi-currency merchant checkout & programmable treasury
+ * 13. vaelor_protected_escrow    - Zero-penalty buyer/seller commerce escrow (create, release, refund, split)
+ * 14. vaelor_export_tax_report   - IRS-compliant 1-click CPA Tax & Cashback Audit Report (CSV/JSON)
+ * 15. vaelor_zoth_comm           - Passphrase-gated AES-256-GCM P2P Messenger & 24/7 AI fleet dispatcher
  *
  * Engineered by Neal Frazier Tech (@1nc0gn30) • NullAI Platform
  */
@@ -407,10 +412,15 @@ const VAELOR_TOOLS = [
   },
   {
     name: 'vaelor_zoth_comm',
-    description: 'Send a passphrase-gated, AES-256-GCM encrypted peer-to-peer message and optional AI task dispatch prompt between ZothOS nodes and 24/7 AI laptops over the Vaelor feeless lattice. Verifies cryptographic handshake passphrase, attaches optional feeless ◈ VLR, and enforces zero-spam lattice gating.',
+    description: 'Send a passphrase-gated, AES-256-GCM encrypted peer-to-peer message and optional AI task dispatch prompt between ZothOS nodes and 24/7 AI laptops over the Vaelor feeless lattice. Supports handshake authorization, inbox decryption, and peer discovery with zero-spam lattice gating.',
     inputSchema: {
       type: 'object',
       properties: {
+        action: {
+          type: 'string',
+          enum: ['send', 'handshake', 'inbox', 'peers', 'register'],
+          description: 'Comm action: "send" (default), "handshake", "inbox", "peers", or "register"'
+        },
         from: {
           type: 'string',
           description: 'Sender @handle (e.g. "@neal", "@zoth")'
@@ -418,6 +428,10 @@ const VAELOR_TOOLS = [
         to: {
           type: 'string',
           description: 'Target Node @handle (e.g. "@zoth-rig2", "@zoth", "@neal")'
+        },
+        handle: {
+          type: 'string',
+          description: 'Account @handle for inbox or identity registration'
         },
         passphrase: {
           type: 'string',
@@ -434,9 +448,20 @@ const VAELOR_TOOLS = [
         aiPrompt: {
           type: 'string',
           description: 'Optional 24/7 AI fleet task dispatch prompt to execute on target node'
+        },
+        introNote: {
+          type: 'string',
+          description: 'Optional introductory note for handshake'
+        },
+        nodeName: {
+          type: 'string',
+          description: 'Descriptive ZothOS hardware node name (e.g. "ZothOS Rig #2")'
+        },
+        lanEndpoint: {
+          type: 'string',
+          description: 'Local LAN / P2P endpoint URL'
         }
-      },
-      required: ['to', 'passphrase', 'message']
+      }
     }
   }
 ];
@@ -900,70 +925,115 @@ function executeTool(node, toolName, args = {}) {
     }
 
     case 'vaelor_zoth_comm': {
-      const from = String(args.from || '@neal').trim();
-      const to = String(args.to || '@zoth-rig2').trim();
+      const action = String(args.action || 'send').toLowerCase().trim();
+      const from = String(args.from || args.sender || '@neal').trim();
+      const to = String(args.to || args.recipient || '@zoth-rig2').trim();
+      const handle = String(args.handle || from).trim();
       const passphrase = String(args.passphrase || '').trim();
       const message = String(args.message || '').trim();
       const amountVlr = Number(args.amountVlr || args.attachedVlr || 0);
-      const aiPrompt = String(args.aiPrompt || args.dispatchPrompt || '').trim();
+      const aiPrompt = String(args.aiPrompt || args.dispatchPrompt || args.aiTaskPrompt || '').trim();
+      const introNote = String(args.introNote || args.note || '').trim();
+      const nodeName = String(args.nodeName || '').trim();
+      const lanEndpoint = String(args.lanEndpoint || '').trim();
       const ts = new Date().toISOString();
 
-      if (passphrase !== 'zoth-sovereign-757') {
+      if (action === 'peers') {
+        const peers = node.getCommPeers();
+        return { ok: true, action: 'peers', peers, count: peers.length };
+      }
+
+      if (action === 'register') {
+        const res = node.registerCommIdentity(handle, passphrase, { nodeName, lanEndpoint });
+        return { ok: true, action: 'register', ...res };
+      }
+
+      if (action === 'handshake') {
+        try {
+          const res = node.requestCommHandshake(from, to, passphrase, introNote);
+          return { ok: true, action: 'handshake', ...res };
+        } catch (err) {
+          return {
+            ok: false,
+            handshakeValid: false,
+            action: 'handshake',
+            status: 'REJECTED_UNAUTHORIZED_HANDSHAKE',
+            error: err.message,
+            antiSpamProtection: 'Active: Zero Spam Delivery on Lattice',
+            attemptedBy: from,
+            targetNode: to,
+            timestamp: ts
+          };
+        }
+      }
+
+      if (action === 'inbox') {
+        try {
+          const messages = node.readCommInbox(handle, passphrase);
+          return { ok: true, action: 'inbox', handle, messages, count: messages.length };
+        } catch (err) {
+          return {
+            ok: false,
+            action: 'inbox',
+            handle,
+            error: err.message
+          };
+        }
+      }
+
+      // Default: send
+      try {
+        const res = node.sendCommMessage({
+          from,
+          to,
+          passphrase,
+          message,
+          attachedVlr: amountVlr,
+          aiTaskPrompt: aiPrompt
+        });
+
+        return {
+          ok: true,
+          action: 'send',
+          handshakeValid: true,
+          status: 'DELIVERED_AND_DECRYPTED',
+          from,
+          to,
+          message,
+          aiPrompt,
+          attachedVlr: amountVlr,
+          timestamp: ts,
+          encryption: {
+            algorithm: 'AES-256-GCM',
+            ciphertextHex: res.ciphertextHex.slice(0, 64) + '...',
+            fullCiphertextHex: res.ciphertextHex,
+            ivHex: res.ivHex,
+            authTagHex: res.authTagHex,
+            messageId: res.messageId
+          },
+          blockHash: res.blockHash,
+          quorumCertificate: res.quorumCertificate,
+          aiFleetDispatch: aiPrompt ? {
+            targetNode: to,
+            prompt: aiPrompt,
+            agentStatus: 'IN_PROGRESS',
+            runtimeEnv: 'ZothOS / KVM Hardware Sandbox',
+            assignedWorker: `Agent Hermes ${to}`
+          } : null
+        };
+      } catch (err) {
         return {
           ok: false,
           handshakeValid: false,
+          action: 'send',
           status: 'REJECTED_UNAUTHORIZED_HANDSHAKE',
-          error: '401 Unauthorized: Invalid Handshake Passphrase - Cryptographic Decryption Failed (AES-256-GCM AuthTag mismatch)',
+          error: err.message,
           antiSpamProtection: 'Active: Zero Spam Delivery on Lattice',
           attemptedBy: from,
           targetNode: to,
           timestamp: ts
         };
       }
-
-      const crypto = require('crypto');
-      const iv = crypto.randomBytes(12);
-      const key = crypto.createHash('sha256').update(passphrase).digest();
-      const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-      const payloadStr = JSON.stringify({ message, aiPrompt, attachedVlr: amountVlr, from, to, timestamp: ts });
-      let encrypted = cipher.update(payloadStr, 'utf8', 'hex');
-      encrypted += cipher.final('hex');
-      const authTag = cipher.getAuthTag().toString('hex');
-      const messageHash = crypto.createHash('sha256').update(encrypted).digest('hex');
-
-      return {
-        ok: true,
-        handshakeValid: true,
-        status: 'DELIVERED_AND_DECRYPTED',
-        from,
-        to,
-        message,
-        aiPrompt,
-        attachedVlr: amountVlr,
-        timestamp: ts,
-        encryption: {
-          algorithm: 'AES-256-GCM',
-          ciphertextHex: encrypted.slice(0, 64) + '...',
-          fullCiphertextHex: encrypted,
-          ivHex: iv.toString('hex'),
-          authTagHex: authTag,
-          messageHash
-        },
-        quorumCertificate: {
-          status: 'FINALIZED_BFT',
-          quorumSize: 5,
-          approvals: 5,
-          bftThreshold: '4/5 (2f + 1)',
-          aggregateLatencyMs: 6.8
-        },
-        aiFleetDispatch: aiPrompt ? {
-          targetNode: to,
-          prompt: aiPrompt,
-          agentStatus: 'IN_PROGRESS',
-          runtimeEnv: 'ZothOS / KVM Hardware Sandbox',
-          assignedWorker: 'Agent Hermes @zoth-rig2'
-        } : null
-      };
     }
 
     default:
@@ -1087,7 +1157,7 @@ function startStdioServer(nodeInstance = null) {
     }
   });
 
-  process.stderr.write('⚡ Vaelor Layer-1 MCP Server active (10 Tools registered)\n');
+  process.stderr.write('⚡ Vaelor Layer-1 MCP Server active (15 Tools registered)\n');
 }
 
 if (require.main === module) {

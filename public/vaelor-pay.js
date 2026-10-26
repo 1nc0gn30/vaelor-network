@@ -716,6 +716,94 @@
         throw new Error(data.error || `Failed to fetch tax report for ${clean}`);
       }
       return data;
+    },
+
+    async getCommPeers(options = {}) {
+      if (options.localNode || this.localNode) {
+        const node = options.localNode || this.localNode;
+        const peers = node.getCommPeers();
+        return { ok: true, peers, count: peers.length, snapshot: node.getNetworkSnapshot() };
+      }
+      const endpoint = (options.rpcEndpoint || this.rpcEndpoint || 'http://127.0.0.1:8140').replace(/\/+$/, '');
+      const res = await fetch(`${endpoint}/api/comm/peers`);
+      const data = await res.json();
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || 'Failed to fetch comm peers');
+      }
+      return data;
+    },
+
+    async requestCommHandshake({ from, to, passphrase, introNote = '' }, options = {}) {
+      const cleanFrom = this.normalizeHandle(from || '@neal');
+      const cleanTo = this.normalizeHandle(to || '@zoth-rig2');
+
+      if (options.localNode || this.localNode) {
+        const node = options.localNode || this.localNode;
+        const res = node.requestCommHandshake(cleanFrom, cleanTo, passphrase, introNote);
+        return { ok: true, ...res, snapshot: node.getNetworkSnapshot() };
+      }
+      const endpoint = (options.rpcEndpoint || this.rpcEndpoint || 'http://127.0.0.1:8140').replace(/\/+$/, '');
+      const res = await fetch(`${endpoint}/api/comm/handshake`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: cleanFrom, to: cleanTo, passphrase, introNote })
+      });
+      const data = await res.json();
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || 'Failed to authorize comm handshake');
+      }
+      return data;
+    },
+
+    async sendCommMessage({ from, to, passphrase, message, attachedVlr = 0, aiTaskPrompt = '' }, options = {}) {
+      const cleanFrom = this.normalizeHandle(from || '@neal');
+      const cleanTo = this.normalizeHandle(to || '@zoth-rig2');
+      const amt = Number(attachedVlr || 0);
+
+      if (options.localNode || this.localNode) {
+        const node = options.localNode || this.localNode;
+        const res = node.sendCommMessage({
+          from: cleanFrom,
+          to: cleanTo,
+          passphrase,
+          message,
+          attachedVlr: amt,
+          aiTaskPrompt
+        });
+        return { ok: true, ...res, snapshot: node.getNetworkSnapshot() };
+      }
+      const endpoint = (options.rpcEndpoint || this.rpcEndpoint || 'http://127.0.0.1:8140').replace(/\/+$/, '');
+      const res = await fetch(`${endpoint}/api/comm/send`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: cleanFrom, to: cleanTo, passphrase, message, attachedVlr: amt, aiTaskPrompt })
+      });
+      const data = await res.json();
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || 'Failed to dispatch encrypted comm message');
+      }
+      return data;
+    },
+
+    async readCommInbox(handle, passphrase, options = {}) {
+      const clean = this.normalizeHandle(handle || '@citizen');
+
+      if (options.localNode || this.localNode) {
+        const node = options.localNode || this.localNode;
+        const res = node.readCommInbox(clean, passphrase);
+        return { ok: true, ...res, snapshot: node.getNetworkSnapshot() };
+      }
+      const endpoint = (options.rpcEndpoint || this.rpcEndpoint || 'http://127.0.0.1:8140').replace(/\/+$/, '');
+      const res = await fetch(`${endpoint}/api/comm/inbox`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ handle: clean, passphrase })
+      });
+      const data = await res.json();
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || `Failed to read comm inbox for ${clean}`);
+      }
+      return data;
     }
   };
 

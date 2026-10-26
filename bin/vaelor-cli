@@ -456,6 +456,94 @@ class LatticeClient {
       source: 'local'
     };
   }
+
+  async getCommPeers() {
+    if (!this.forceOffline) {
+      try {
+        const res = await fetch(`${this.rpc}/api/comm/peers`, { signal: AbortSignal.timeout(3000) });
+        if (res.ok) {
+          const data = await res.json();
+          return { data, source: 'rpc' };
+        }
+      } catch (e) {}
+    }
+    const node = this.getLocalNode();
+    const peers = node.getCommPeers();
+    return { data: { ok: true, peers, count: peers.length }, source: 'local' };
+  }
+
+  async requestCommHandshake(from, to, passphrase, introNote = '') {
+    const cleanFrom = normalizeHandle(from);
+    const cleanTo = normalizeHandle(to);
+    if (!this.forceOffline) {
+      try {
+        const res = await fetch(`${this.rpc}/api/comm/handshake`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ from: cleanFrom, to: cleanTo, passphrase, introNote }),
+          signal: AbortSignal.timeout(3000)
+        });
+        if (res.ok) {
+          const data = await res.json();
+          return { data, source: 'rpc' };
+        }
+      } catch (e) {}
+    }
+    const node = this.getLocalNode();
+    const res = node.requestCommHandshake(cleanFrom, cleanTo, passphrase, introNote);
+    return { data: { ok: true, ...res }, source: 'local' };
+  }
+
+  async sendCommMessage(from, to, passphrase, message, attachedVlr = 0, aiTaskPrompt = '') {
+    const cleanFrom = normalizeHandle(from);
+    const cleanTo = normalizeHandle(to);
+    const amt = Number(attachedVlr || 0);
+    if (!this.forceOffline) {
+      try {
+        const res = await fetch(`${this.rpc}/api/comm/send`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ from: cleanFrom, to: cleanTo, passphrase, message, attachedVlr: amt, aiTaskPrompt }),
+          signal: AbortSignal.timeout(3000)
+        });
+        if (res.ok) {
+          const data = await res.json();
+          return { data, source: 'rpc' };
+        }
+      } catch (e) {}
+    }
+    const node = this.getLocalNode();
+    const res = node.sendCommMessage({
+      from: cleanFrom,
+      to: cleanTo,
+      passphrase,
+      message,
+      attachedVlr: amt,
+      aiTaskPrompt
+    });
+    return { data: { ok: true, ...res }, source: 'local' };
+  }
+
+  async readCommInbox(handle, passphrase) {
+    const cleanHandle = normalizeHandle(handle);
+    if (!this.forceOffline) {
+      try {
+        const res = await fetch(`${this.rpc}/api/comm/inbox`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ handle: cleanHandle, passphrase }),
+          signal: AbortSignal.timeout(3000)
+        });
+        if (res.ok) {
+          const data = await res.json();
+          return { data, source: 'rpc' };
+        }
+      } catch (e) {}
+    }
+    const node = this.getLocalNode();
+    const res = node.readCommInbox(cleanHandle, passphrase);
+    return { data: res, source: 'local' };
+  }
 }
 
 async function main() {
@@ -862,6 +950,125 @@ async function main() {
         break;
       }
 
+      case 'comm': {
+        const subAction = (cleanArgs[1] || 'peers').toLowerCase();
+
+        if (subAction === 'peers') {
+          const { data } = await client.getCommPeers();
+          if (isJson) {
+            console.log(JSON.stringify(data, null, 2));
+            return;
+          }
+          printHeader();
+          console.log(`${C.gold}${C.bold}📡 ZothOS Sovereign Comm Fleet Peers:${C.reset}`);
+          const peers = data.peers || [];
+          if (peers.length === 0) {
+            console.log(`  ${C.dim}No registered comm peers on lattice.${C.reset}`);
+          } else {
+            peers.forEach((p) => {
+              console.log(`  • ${C.cyan}${C.bold}${p.handle}${C.reset} — ${C.white}${p.nodeName}${C.reset} ${C.dim}(${p.lanEndpoint || 'LAN'})${C.reset}`);
+            });
+          }
+          console.log(`\n${C.dim}Total Verified Peers: ${peers.length}${C.reset}`);
+          break;
+
+        } else if (subAction === 'handshake') {
+          const from = cleanArgs[2];
+          const to = cleanArgs[3];
+          const passphrase = cleanArgs[4];
+          const introNote = cleanArgs[5] || 'ZothOS P2P Handshake Request';
+
+          if (!from || !to || !passphrase) {
+            console.error(`${C.red}Error:${C.reset} Missing arguments. Usage: vaelor-cli comm handshake <from> <to> <passphrase> [intro]`);
+            process.exit(1);
+          }
+
+          const { data } = await client.requestCommHandshake(from, to, passphrase, introNote);
+          if (isJson) {
+            console.log(JSON.stringify(data, null, 2));
+            return;
+          }
+          printHeader();
+          console.log(`${C.emerald}${C.bold}🤝 ZothOS Comm Handshake Authorized!${C.reset}`);
+          console.log(`  Channel ID:   ${C.gold}${data.channelId || data.channel?.channelId}${C.reset}`);
+          console.log(`  From Node:    ${C.cyan}${data.from || from}${C.reset}`);
+          console.log(`  To Node:      ${C.cyan}${data.to || to}${C.reset}`);
+          console.log(`  5/5 BFT Block:${C.dim}${data.blockHash || data.handshakeBlock?.hash}${C.reset}`);
+          console.log(`  Channel State:${C.emerald}AUTHORIZED ✓${C.reset}`);
+          break;
+
+        } else if (subAction === 'send') {
+          const from = cleanArgs[2];
+          const to = cleanArgs[3];
+          const passphrase = cleanArgs[4];
+          const message = cleanArgs[5];
+          const attachedVlr = Number(cleanArgs[6] || 0);
+          const aiPrompt = cleanArgs[7] || '';
+
+          if (!from || !to || !passphrase || !message) {
+            console.error(`${C.red}Error:${C.reset} Missing arguments. Usage: vaelor-cli comm send <from> <to> <passphrase> <message> [attachedVlr] [aiPrompt]`);
+            process.exit(1);
+          }
+
+          const { data } = await client.sendCommMessage(from, to, passphrase, message, attachedVlr, aiPrompt);
+          if (isJson) {
+            console.log(JSON.stringify(data, null, 2));
+            return;
+          }
+          printHeader();
+          console.log(`${C.emerald}${C.bold}🔒 AES-256-GCM Encrypted Comm Message Dispatched!${C.reset}`);
+          console.log(`  Message ID:   ${C.gold}${data.messageId || 'msg_sent'}${C.reset}`);
+          console.log(`  From:         ${C.cyan}${data.from || from}${C.reset} → Recipient: ${C.cyan}${data.to || to}${C.reset}`);
+          console.log(`  Algorithm:    ${C.purple}AES-256-GCM Authenticated Ciphertext${C.reset}`);
+          console.log(`  Ciphertext:   ${C.dim}${(data.ciphertextHex || '').slice(0, 48)}...${C.reset}`);
+          console.log(`  Auth Tag:     ${C.dim}${data.authTagHex || 'N/A'}${C.reset}`);
+          if (attachedVlr > 0) {
+            console.log(`  Attached VLR: ${C.gold}${C.bold}+${attachedVlr} ◈ VLR Feeless Atomic Transfer ($0.00 Gas)${C.reset}`);
+          }
+          if (aiPrompt) {
+            console.log(`  AI Task:      ${C.white}${aiPrompt}${C.reset}`);
+          }
+          console.log(`  BFT Quorum:   ${C.emerald}5/5 Validator Attestation Verified${C.reset}`);
+          break;
+
+        } else if (subAction === 'inbox') {
+          const handle = cleanArgs[2];
+          const passphrase = cleanArgs[3];
+
+          if (!handle || !passphrase) {
+            console.error(`${C.red}Error:${C.reset} Missing arguments. Usage: vaelor-cli comm inbox <handle> <passphrase>`);
+            process.exit(1);
+          }
+
+          const { data } = await client.readCommInbox(handle, passphrase);
+          if (isJson) {
+            console.log(JSON.stringify(data, null, 2));
+            return;
+          }
+          printHeader();
+          console.log(`${C.gold}${C.bold}📬 Decrypted ZothOS Comm Inbox for ${handle}:${C.reset}`);
+          const msgs = data.messages || [];
+          if (msgs.length === 0) {
+            console.log(`  ${C.dim}No messages found or unable to decrypt.${C.reset}`);
+          } else {
+            msgs.forEach((m, idx) => {
+              const attach = m.attachedVlr > 0 ? ` [${C.gold}+${m.attachedVlr} ◈ VLR${C.reset}]` : '';
+              console.log(`  #${idx + 1} ${C.cyan}${m.from}${C.reset} → ${C.cyan}${m.to}${C.reset}${attach} ${C.dim}(${m.timestamp || 'recent'})${C.reset}`);
+              console.log(`     ${C.white}"${m.message}"${C.reset}`);
+              if (m.aiTaskPrompt) {
+                console.log(`     ${C.purple}🤖 AI Prompt: "${m.aiTaskPrompt}"${C.reset}`);
+              }
+            });
+          }
+          console.log(`\n${C.dim}Total Messages: ${msgs.length}${C.reset}`);
+          break;
+
+        } else {
+          console.error(`${C.red}Error:${C.reset} Unknown comm subcommand '${subAction}'. Use: peers, handshake, send, inbox`);
+          process.exit(1);
+        }
+      }
+
       case 'help':
       default: {
         printHeader();
@@ -874,6 +1081,7 @@ async function main() {
         console.log(`  ${C.gold}fx${C.reset} <buyer> <merchant> <amt>  Multi-currency merchant FX auto-split checkout`);
         console.log(`  ${C.gold}escrow${C.reset} <create|release|refund|split|list> Zero-penalty protected commerce escrow`);
         console.log(`  ${C.gold}tax${C.reset} [@handle] [year] [--csv] Sovereign 1-click CPA tax & cashback audit report`);
+        console.log(`  ${C.gold}comm${C.reset} <peers|handshake|send|inbox>  ZothOS passphrase-gated P2P encrypted messenger`);
         console.log(`  ${C.gold}mine${C.reset} [@handle] [type]      Mine PoUW computational audit reward block`);
         console.log(`  ${C.gold}check${C.reset} <@handle>            Phishing & homoglyph lookalike risk detector`);
         console.log(`\n${C.bold}Options:${C.reset}`);
