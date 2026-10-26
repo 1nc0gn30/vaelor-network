@@ -68,7 +68,7 @@ const server = http.createServer(async (req, res) => {
   const pathname = parsedUrl.pathname;
 
   try {
-    if (pathname === '/api/health' && req.method === 'GET') {
+    if ((pathname === '/api/health' || pathname === '/api/status') && req.method === 'GET') {
       const snap = node.getNetworkSnapshot();
       return sendJson(res, 200, {
         ok: true,
@@ -78,7 +78,8 @@ const server = http.createServer(async (req, res) => {
         chainId: snap.chainId,
         totalBlocks: snap.totalBlocks,
         totalSupplyVlr: snap.totalSupplyVlr,
-        accountCount: snap.accountCount
+        accountCount: snap.accountCount,
+        snapshot: snap
       });
     }
 
@@ -407,6 +408,62 @@ const server = http.createServer(async (req, res) => {
         newPublicKeyHex: result.newPublicKeyHex,
         newPrivateKeyHex: result.newPrivateKeyHex,
         guardiansApproved: result.guardiansApproved,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    // Real-Time Money Streaming API (◈ VLR/sec)
+    if (pathname === '/api/streams' && req.method === 'GET') {
+      const snap = node.getNetworkSnapshot();
+      return sendJson(res, 200, {
+        ok: true,
+        streams: snap.streams,
+        activeStreamCount: snap.activeStreamCount,
+        totalStreamedVlr: snap.totalStreamedVlr
+      });
+    }
+
+    if (pathname === '/api/streams' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.createStream({
+        sender: body.sender,
+        recipient: body.recipient,
+        totalAmount: body.totalAmount !== undefined ? body.totalAmount : body.totalAmountVlr,
+        durationSeconds: body.durationSeconds,
+        memo: body.memo
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        stream: result.stream,
+        createBlock: result.createBlock,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    const streamClaimMatch = pathname.match(/^\/api\/streams\/([^/]+)\/claim$/);
+    if (streamClaimMatch && req.method === 'POST') {
+      const streamId = streamClaimMatch[1];
+      const result = node.claimStream({ streamId });
+      return sendJson(res, 200, {
+        ok: true,
+        stream: result.stream,
+        claimBlock: result.claimBlock,
+        claimedVlr: result.claimedVlr,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    const streamCancelMatch = pathname.match(/^\/api\/streams\/([^/]+)\/cancel$/);
+    if (streamCancelMatch && req.method === 'POST') {
+      const streamId = streamCancelMatch[1];
+      const body = (await readJsonBody(req).catch(() => ({}))) || {};
+      const result = node.cancelStream({ streamId, caller: body.caller });
+      return sendJson(res, 200, {
+        ok: true,
+        stream: result.stream,
+        cancelBlock: result.cancelBlock,
+        settledToRecipientVlr: result.settledToRecipientVlr,
+        refundedToSenderVlr: result.refundedToSenderVlr,
         snapshot: node.getNetworkSnapshot()
       });
     }

@@ -309,6 +309,12 @@
       color: #fda4af;
       border-color: rgba(244, 63, 94, 0.4);
     }
+    .btn-cyan {
+      background: linear-gradient(135deg, #06b6d4, #0891b2);
+      color: #031c24;
+      font-weight: 700;
+      box-shadow: 0 0 18px rgba(6, 182, 212, 0.3);
+    }
 
     /* Hero + Live DAG Canvas Grid */
     .hero-grid {
@@ -507,10 +513,47 @@
     .tx-type.SEND, .tx-type.RECEIVE { background: var(--gold-soft); color: var(--gold); }
     .tx-type.ESCROW_LOCK, .tx-type.ESCROW_RELEASE, .tx-type.ESCROW_REFUND { background: var(--cyan-soft); color: var(--cyan); }
     .tx-type.CREATE_ALLOWANCE, .tx-type.REVOKE_ALLOWANCE, .tx-type.SUBSCRIPTION_PULL { background: rgba(168, 85, 247, 0.16); color: #c084fc; }
+    .tx-type.STREAM_CREATE, .tx-type.STREAM_CLAIM, .tx-type.STREAM_CANCEL { background: rgba(34, 211, 238, 0.18); color: #22d3ee; }
     .tx-type.POUW_MINT { background: var(--emerald-soft); color: #34d399; }
     .tx-type.BRIDGE_MINT, .tx-type.BRIDGE_BURN, .tx-type.BRIDGE_SWAP { background: rgba(59, 130, 246, 0.18); color: #60a5fa; }
     .tx-type.KEY_ROTATE, .tx-type.SET_GUARDIANS { background: rgba(236, 72, 153, 0.18); color: #f472b6; }
     .tx-type.OPEN { background: rgba(255,255,255,0.1); color: #e2e8f0; }
+
+    /* Streaming Money UI */
+    .stream-card {
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(34, 211, 238, 0.15);
+      margin-bottom: 12px;
+      transition: all 0.2s ease;
+    }
+    .stream-card:hover {
+      border-color: rgba(34, 211, 238, 0.35);
+      box-shadow: 0 4px 20px rgba(34, 211, 238, 0.08);
+    }
+    .stream-ticker {
+      font-family: var(--font-mono);
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: #22d3ee;
+      letter-spacing: -0.02em;
+      text-shadow: 0 0 12px rgba(34, 211, 238, 0.3);
+    }
+    .stream-progress-track {
+      width: 100%;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 10px 0 8px;
+    }
+    .stream-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #06b6d4, #22d3ee, #34d399);
+      border-radius: 999px;
+      transition: width 0.1s linear;
+    }
 
     .val-card {
       display: flex;
@@ -786,10 +829,11 @@
       <button class="tab-btn" data-tab="escrowTab" type="button">2. 🛡️ Buyer Escrow &amp; Refunds</button>
       <button class="tab-btn" data-tab="invoiceTab" type="button">3. 🧾 Payment URI &amp; Invoices</button>
       <button class="tab-btn" data-tab="subscriptionTab" type="button">4. 🔄 Guarded Subscriptions</button>
-      <button class="tab-btn" data-tab="bridgeTab" type="button">5. 🌉 Cross-Chain Bridge</button>
-      <button class="tab-btn" data-tab="consensusTab" type="button">6. 🛡️ 5-Node Quorum &amp; Recovery</button>
-      <button class="tab-btn" data-tab="pouwTab" type="button">7. ⛏️ PoUW Miner</button>
-      <button class="tab-btn" data-tab="sdkTab" type="button">8. 📦 Merchant POS &amp; Node Config</button>
+      <button class="tab-btn" data-tab="streamTab" type="button">5. 🌊 Real-Time Streams</button>
+      <button class="tab-btn" data-tab="bridgeTab" type="button">6. 🌉 Cross-Chain Bridge</button>
+      <button class="tab-btn" data-tab="consensusTab" type="button">7. 🛡️ 5-Node Quorum &amp; Recovery</button>
+      <button class="tab-btn" data-tab="pouwTab" type="button">8. ⛏️ PoUW Miner</button>
+      <button class="tab-btn" data-tab="sdkTab" type="button">9. 📦 Merchant POS &amp; Node Config</button>
     </nav>
 
     <!-- TAB 1: @HANDLE PASSKEY WALLET & SEND -->
@@ -1038,7 +1082,82 @@
       </div>
     </section>
 
-    <!-- TAB 5: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
+    <!-- TAB 5: REAL-TIME MONEY STREAMS (VLR/sec) -->
+    <section id="streamTab" class="tab-panel" style="display:none;">
+      <div class="workstation-grid">
+        <div class="card">
+          <h3 style="font-family:var(--font-display);font-size:1.2rem;margin-bottom:6px;">
+            🌊 Feeless Real-Time Money Streams (◈ VLR/sec)
+          </h3>
+          <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
+            Stream micro-payments continuously every single second with <strong>zero gas bloat</strong>. Ideal for AI inference metering (paying per generated token), real-time contractor payroll, and live content streaming. Senders can cancel and refund unstreamed balance anytime; recipients claim accrued earnings on-demand.
+          </p>
+
+          <form id="createStreamForm">
+            <div class="form-group">
+              <label for="streamSenderInput">Stream Payer / Sender @Handle</label>
+              <input class="input" id="streamSenderInput" type="text" value="@citizen" readonly />
+            </div>
+            <div class="form-group">
+              <label for="streamRecipientInput">Stream Recipient @Handle</label>
+              <input class="input" id="streamRecipientInput" type="text" value="@zoth" placeholder="@zoth, @neal, @sprig..." required />
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+              <div class="form-group">
+                <label for="streamTotalAmountInput">Total Deposit (◈ VLR)</label>
+                <input class="input" id="streamTotalAmountInput" type="number" step="0.01" min="0.01" value="60.00" required />
+              </div>
+              <div class="form-group">
+                <label for="streamDurationInput">Duration</label>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                  <input class="input" id="streamDurationInput" type="number" min="1" value="60" required />
+                  <select class="input" id="streamDurationUnit">
+                    <option value="60">Minutes</option>
+                    <option value="3600" selected>Hours</option>
+                    <option value="86400">Days</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="streamMemoInput">Stream Purpose / Memo</label>
+              <input class="input" id="streamMemoInput" type="text" value="ZothOS High-Throughput AI Inference Metering ($1.00/hr)" placeholder="e.g. AI token streaming, contractor payroll..." />
+            </div>
+
+            <!-- Rate preview box -->
+            <div style="background:rgba(34, 211, 238, 0.08);border:1px solid rgba(34, 211, 238, 0.25);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:0.8rem;display:flex;justify-content:space-between;align-items:center;">
+              <span style="color:#a5f3fc;">Calculated Streaming Rate:</span>
+              <strong id="streamCalculatedRate" style="color:#22d3ee;font-family:var(--font-mono);font-size:0.95rem;">0.0167 ◈ VLR/sec</strong>
+            </div>
+
+            <div id="streamFeedbackBanner" style="display:none;padding:10px 14px;border-radius:10px;background:rgba(34,211,238,0.16);border:1px solid rgba(34,211,238,0.4);color:#67e8f9;font-size:0.83rem;margin-bottom:14px;"></div>
+
+            <button class="btn btn-cyan" style="width:100%;" type="submit">
+              🌊 Open Real-Time Money Stream ($0.00 Gas)
+            </button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+            <div>
+              <h3 style="font-family:var(--font-display);font-size:1.15rem;">Active Real-Time Streams</h3>
+              <p style="font-size:0.8rem;color:var(--muted);">Ticking live at 60Hz micro-precision</p>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <span id="activeStreamsCountBadge" class="badge" style="background:rgba(34, 211, 238, 0.16);color:#22d3ee;border:1px solid rgba(34, 211, 238, 0.3);">2 Active</span>
+              <span id="totalStreamedVlrBadge" class="badge" style="background:rgba(16, 185, 129, 0.16);color:#34d399;border:1px solid rgba(16, 185, 129, 0.3);">0.00 ◈ Claimed</span>
+            </div>
+          </div>
+
+          <div id="streamsListContainer">
+            <!-- Dynamic stream cards rendered here -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
     <section id="bridgeTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -1178,7 +1297,7 @@
       </div>
     </section>
 
-    <!-- TAB 6: 5-VALIDATOR BFT QUORUM & SEEDLESS GUARDIAN RECOVERY -->
+    <!-- TAB 7: 5-VALIDATOR BFT QUORUM & SEEDLESS GUARDIAN RECOVERY -->
     <section id="consensusTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <!-- Left: 5-Node Validator Quorum Ring Telemetry & Block Inspector -->
@@ -1314,7 +1433,7 @@
       </div>
     </section>
 
-    <!-- TAB 7: PROOF-OF-USEFUL-WORK (PoUW) MINER -->
+    <!-- TAB 8: PROOF-OF-USEFUL-WORK (PoUW) MINER -->
     <section id="pouwTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -1356,7 +1475,7 @@
       </div>
     </section>
 
-    <!-- TAB 4: MERCHANT POS WIDGET & GENESIS VALIDATOR CONFIG (WITH PRO PAYWALL BLUR) -->
+    <!-- TAB 9: MERCHANT POS WIDGET & GENESIS VALIDATOR CONFIG (WITH PRO PAYWALL BLUR) -->
     <section id="sdkTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -1595,6 +1714,8 @@
         totalGasSavedUsd: 3.6,
         accountCount: 5,
         activeEscrowCount: 1,
+        activeStreamCount: 2,
+        totalStreamedVlr: 0,
         accounts: [
           { address: 'vlr1_9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c', handle: '@citizen', displayName: 'Sovereign Demo Wallet (Passkey Ready)', passkeyCredentialId: 'pk_webauthn_citizen01', guardians: ['@neal', '@zoth'], balanceVlr: 2438.5, lockedEscrowVlr: 42.5, pouwScore: 120, pouwBlocksMinted: 1, blockHeight: 3 },
           { address: 'vlr1_1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d', handle: '@neal', displayName: 'Neal Frazier (@1nc0gn30)', passkeyCredentialId: 'pk_webauthn_neal01', guardians: ['@treasury', '@zoth'], balanceVlr: 25019.0, lockedEscrowVlr: 0, pouwScore: 480, pouwBlocksMinted: 2, blockHeight: 2 },
@@ -1645,6 +1766,38 @@
             currentPeriodSpentVlr: 0,
             totalSpentVlr: 0,
             pullCount: 0,
+            history: []
+          }
+        ],
+        streams: [
+          {
+            id: 'strm_neal_to_zoth_ai_inference',
+            senderHandle: '@neal',
+            recipientHandle: '@zoth',
+            totalAmountVlr: 3600.0,
+            durationSeconds: 3600,
+            rateVlrPerSec: 1.0,
+            memo: 'Zoth Studio Real-Time High-Throughput AI Inference Metering ($1.00/sec)',
+            status: 'ACTIVE',
+            createdAt: new Date(Date.now() - 360000).toISOString(),
+            startTimeMs: Date.now() - 360000,
+            endTimeMs: Date.now() + 3240000,
+            claimedVlr: 0,
+            history: []
+          },
+          {
+            id: 'strm_treasury_to_sprig_payroll',
+            senderHandle: '@treasury',
+            recipientHandle: '@sprig',
+            totalAmountVlr: 720.0,
+            durationSeconds: 7200,
+            rateVlrPerSec: 0.1,
+            memo: 'Sprig 757 Local Merchant Real-Time Payroll Stream (◈0.10/sec)',
+            status: 'ACTIVE',
+            createdAt: new Date(Date.now() - 600000).toISOString(),
+            startTimeMs: Date.now() - 600000,
+            endTimeMs: Date.now() + 6600000,
+            claimedVlr: 0,
             history: []
           }
         ],
@@ -2008,6 +2161,147 @@
         return { ok: true, allowance: sub, snapshot: snap };
       }
 
+      // Real-Time Money Streams API Client Fallbacks
+      if (endpoint === '/api/streams' && method === 'GET') {
+        return { ok: true, streams: snap.streams || [] };
+      }
+
+      if (endpoint === '/api/streams' && method === 'POST' && body) {
+        const senderHandle = body.sender || activeHandle;
+        const recipientHandle = body.recipient;
+        const totalAmountVlr = parseFloat(body.totalAmountVlr || 0);
+        const durationSeconds = parseInt(body.durationSeconds, 10);
+        const memo = body.memo || '';
+        const senderAcc = snap.accounts.find((a) => a.handle === senderHandle);
+        let recAcc = snap.accounts.find((a) => a.handle === recipientHandle);
+        if (!senderAcc || senderAcc.balanceVlr < totalAmountVlr) {
+          throw new Error(`Insufficient balance: ${senderHandle} needs ${totalAmountVlr} ◈ VLR`);
+        }
+        if (!recAcc) {
+          recAcc = { address: 'vlr1_' + Date.now(), handle: recipientHandle, displayName: recipientHandle, balanceVlr: 0, lockedEscrowVlr: 0, pouwScore: 0, blockHeight: 1 };
+          snap.accounts.push(recAcc);
+        }
+        senderAcc.balanceVlr = +(senderAcc.balanceVlr - totalAmountVlr).toFixed(4);
+        const h = await pseudoSha256(JSON.stringify(body) + Date.now());
+        const streamId = 'strm_' + h.slice(0, 14);
+        const rateVlrPerSec = +(totalAmountVlr / durationSeconds).toFixed(6);
+        const nowMs = Date.now();
+        const stream = {
+          id: streamId,
+          senderHandle,
+          recipientHandle,
+          totalAmountVlr,
+          durationSeconds,
+          rateVlrPerSec,
+          memo,
+          status: 'ACTIVE',
+          createdAt: new Date().toISOString(),
+          startTimeMs: nowMs,
+          endTimeMs: nowMs + durationSeconds * 1000,
+          claimedVlr: 0,
+          history: []
+        };
+        if (!snap.streams) snap.streams = [];
+        snap.streams.unshift(stream);
+        snap.activeStreamCount = snap.streams.filter((s) => s.status === 'ACTIVE').length;
+        snap.recentBlocks.unshift({
+          hash: '000' + h.slice(3),
+          handle: senderHandle,
+          type: 'STREAM_CREATE',
+          height: (senderAcc.blockHeight || 1) + 1,
+          balanceAfterVlr: senderAcc.balanceVlr,
+          finalityMs: 10.6,
+          data: { streamId: stream.id, recipientHandle, totalAmountVlr, durationSeconds, rateVlrPerSec, memo },
+          timestamp: new Date().toISOString()
+        });
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, stream, snapshot: snap };
+      }
+
+      const streamClaimMatch = endpoint.match(/^\/api\/streams\/([^/]+)\/claim$/);
+      if (streamClaimMatch && method === 'POST') {
+        const streamId = streamClaimMatch[1];
+        if (!snap.streams) snap.streams = [];
+        const stream = snap.streams.find((s) => s.id === streamId);
+        if (!stream || stream.status !== 'ACTIVE') throw new Error('Stream not found or not active');
+        const nowMs = Date.now();
+        const elapsedMs = Math.max(0, Math.min(nowMs - stream.startTimeMs, stream.durationSeconds * 1000));
+        const progressRatio = stream.durationSeconds > 0 ? elapsedMs / (stream.durationSeconds * 1000) : 1;
+        const accruedVlr = Math.min(stream.totalAmountVlr, +(stream.totalAmountVlr * progressRatio).toFixed(4));
+        const claimableVlr = Math.max(0, +(accruedVlr - stream.claimedVlr).toFixed(4));
+        if (claimableVlr <= 0) throw new Error('No claimable funds accrued yet');
+        stream.claimedVlr = +(stream.claimedVlr + claimableVlr).toFixed(4);
+        let recAcc = snap.accounts.find((a) => a.handle === stream.recipientHandle);
+        if (!recAcc) {
+          recAcc = { address: 'vlr1_' + Date.now(), handle: stream.recipientHandle, displayName: stream.recipientHandle, balanceVlr: 0, lockedEscrowVlr: 0, pouwScore: 0, blockHeight: 1 };
+          snap.accounts.push(recAcc);
+        }
+        recAcc.balanceVlr = +(recAcc.balanceVlr + claimableVlr).toFixed(4);
+        snap.totalStreamedVlr = +((snap.totalStreamedVlr || 0) + claimableVlr).toFixed(4);
+        if (elapsedMs >= stream.durationSeconds * 1000) {
+          stream.status = 'COMPLETED';
+        }
+        const h = await pseudoSha256(streamId + Date.now());
+        snap.recentBlocks.unshift({
+          hash: '000' + h.slice(3),
+          handle: stream.recipientHandle,
+          type: 'STREAM_CLAIM',
+          height: (recAcc.blockHeight || 1) + 1,
+          balanceAfterVlr: recAcc.balanceVlr,
+          finalityMs: 9.8,
+          data: { streamId: stream.id, claimAmountVlr: claimableVlr, totalClaimedVlr: stream.claimedVlr },
+          timestamp: new Date().toISOString()
+        });
+        snap.activeStreamCount = snap.streams.filter((s) => s.status === 'ACTIVE').length;
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, stream, claimAmountVlr: claimableVlr, snapshot: snap };
+      }
+
+      const streamCancelMatch = endpoint.match(/^\/api\/streams\/([^/]+)\/cancel$/);
+      if (streamCancelMatch && method === 'POST') {
+        const streamId = streamCancelMatch[1];
+        if (!snap.streams) snap.streams = [];
+        const stream = snap.streams.find((s) => s.id === streamId);
+        if (!stream || stream.status !== 'ACTIVE') throw new Error('Stream not found or not active');
+        const nowMs = Date.now();
+        const elapsedMs = Math.max(0, Math.min(nowMs - stream.startTimeMs, stream.durationSeconds * 1000));
+        const progressRatio = stream.durationSeconds > 0 ? elapsedMs / (stream.durationSeconds * 1000) : 1;
+        const accruedVlr = Math.min(stream.totalAmountVlr, +(stream.totalAmountVlr * progressRatio).toFixed(4));
+        const unaccruedRefundVlr = Math.max(0, +(stream.totalAmountVlr - accruedVlr).toFixed(4));
+        const claimableRemainderVlr = Math.max(0, +(accruedVlr - stream.claimedVlr).toFixed(4));
+
+        const senderAcc = snap.accounts.find((a) => a.handle === stream.senderHandle);
+        if (senderAcc && unaccruedRefundVlr > 0) {
+          senderAcc.balanceVlr = +(senderAcc.balanceVlr + unaccruedRefundVlr).toFixed(4);
+        }
+        if (claimableRemainderVlr > 0) {
+          let recAcc = snap.accounts.find((a) => a.handle === stream.recipientHandle);
+          if (recAcc) recAcc.balanceVlr = +(recAcc.balanceVlr + claimableRemainderVlr).toFixed(4);
+          stream.claimedVlr = +(stream.claimedVlr + claimableRemainderVlr).toFixed(4);
+          snap.totalStreamedVlr = +((snap.totalStreamedVlr || 0) + claimableRemainderVlr).toFixed(4);
+        }
+        stream.status = 'CANCELLED';
+        stream.refundedVlr = unaccruedRefundVlr;
+        stream.cancelledAt = new Date().toISOString();
+        const h = await pseudoSha256(streamId + Date.now());
+        snap.recentBlocks.unshift({
+          hash: '000' + h.slice(3),
+          handle: stream.senderHandle,
+          type: 'STREAM_CANCEL',
+          height: 1,
+          balanceAfterVlr: senderAcc ? senderAcc.balanceVlr : 0,
+          finalityMs: 9.2,
+          data: { streamId: stream.id, unaccruedRefundVlr, recipientSettledVlr: claimableRemainderVlr },
+          timestamp: new Date().toISOString()
+        });
+        snap.activeStreamCount = snap.streams.filter((s) => s.status === 'ACTIVE').length;
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, stream, refundedVlr: unaccruedRefundVlr, snapshot: snap };
+      }
+
       // Bridge API Client Fallbacks
       if (endpoint === '/api/bridge/rates' && method === 'GET') {
         const rates = {
@@ -2268,6 +2562,8 @@
           if (subS) subS.value = activeHandle;
           const brRec = document.getElementById('bridgeRecipientInput');
           if (brRec) brRec.value = activeHandle;
+          const strmS = document.getElementById('streamSenderInput');
+          if (strmS) strmS.value = activeHandle;
           renderSnapshot();
           if (typeof window.refreshBridgeQuote === 'function') window.refreshBridgeQuote();
         });
@@ -2310,6 +2606,12 @@
           ? `Revoked Allowance for <strong>${b.data.merchantHandle}</strong> (Total spent: ${b.data.totalSpentVlr || 0} ◈)`
           : b.type === 'SUBSCRIPTION_PULL'
           ? `Subscription Pull of <strong>${b.data.amountVlr} ◈</strong> by <strong>${b.data.merchantHandle}</strong> ("${b.data.memo || ''}")`
+          : b.type === 'STREAM_CREATE'
+          ? `Opened Real-Time Stream of <strong>${b.data.totalAmountVlr} ◈</strong> to <strong>${b.data.recipientHandle}</strong> (${b.data.rateVlrPerSec} ◈/sec) — "${b.data.memo || ''}"`
+          : b.type === 'STREAM_CLAIM'
+          ? `Claimed <strong>${b.data.claimAmountVlr} ◈</strong> accrued from stream <code>${b.data.streamId}</code>`
+          : b.type === 'STREAM_CANCEL'
+          ? `Cancelled stream <code>${b.data.streamId}</code> (Refunded: ${b.data.unaccruedRefundVlr || 0} ◈ to sender)`
           : b.type === 'POUW_MINT'
           ? `Minted <strong>+${b.data.rewardVlr} ◈</strong> via Proof-of-Useful-Work (${b.data.taskLabel})`
           : b.type === 'BRIDGE_MINT'
@@ -2438,6 +2740,71 @@
             ${actions}
           `;
           subContainer.appendChild(div);
+        });
+      }
+
+      // Render Real-Time Money Streams
+      const streamCountBadge = document.getElementById('activeStreamsCountBadge');
+      const activeStreams = (snap.streams || []).filter((s) => s.status === 'ACTIVE');
+      if (streamCountBadge) streamCountBadge.textContent = `${activeStreams.length} Active`;
+      const streamTotalBadge = document.getElementById('totalStreamedVlrBadge');
+      if (streamTotalBadge) {
+        const totalClaimed = (snap.streams || []).reduce((sum, s) => sum + (s.claimedVlr || 0), 0);
+        streamTotalBadge.textContent = `${totalClaimed.toFixed(2)} ◈ Claimed`;
+      }
+      const streamContainer = document.getElementById('streamsListContainer');
+      if (streamContainer) {
+        streamContainer.innerHTML = '';
+        (snap.streams || []).forEach((s) => {
+          const div = document.createElement('div');
+          div.className = 'stream-card';
+          const isActive = s.status === 'ACTIVE';
+          const isCompleted = s.status === 'COMPLETED';
+          const nowMs = Date.now();
+          const elapsedMs = Math.max(0, Math.min(nowMs - s.startTimeMs, s.durationSeconds * 1000));
+          const ratio = s.durationSeconds > 0 ? elapsedMs / (s.durationSeconds * 1000) : 1;
+          const accrued = Math.min(s.totalAmountVlr, s.totalAmountVlr * ratio);
+          const claimable = Math.max(0, accrued - s.claimedVlr);
+          const pct = (ratio * 100).toFixed(1);
+
+          const actions = isActive
+            ? `<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+                 <button class="btn btn-emerald" style="padding:6px 12px;min-height:36px;font-size:0.76rem;" onclick="window.claimStream('${s.id}')">⚡ Claim Accrued (<span data-stream-btn-claim-id="${s.id}">${claimable.toFixed(2)}</span> ◈)</button>
+                 <button class="btn btn-rose" style="padding:6px 12px;min-height:36px;font-size:0.76rem;" onclick="window.cancelStream('${s.id}')">✕ Cancel &amp; Refund Unused</button>
+               </div>`
+            : `<div style="margin-top:8px;font-family:var(--font-mono);font-size:0.72rem;color:${isCompleted ? '#34d399' : '#fda4af'};">
+                 ${isCompleted ? '✅ Stream Fully Completed &amp; Settled' : `🔒 Stream Cancelled • Refunded: ${s.refundedVlr ? Number(s.refundedVlr).toFixed(2) : '0.00'} ◈`}
+               </div>`;
+
+          div.innerHTML = `
+            <div class="tx-top" style="margin-bottom:8px;">
+              <span><span class="tx-type ${isActive ? 'STREAM_CREATE' : isCompleted ? 'POUW_MINT' : 'ESCROW_REFUND'}">${s.status}</span> <strong>${s.senderHandle} → ${s.recipientHandle}</strong></span>
+              <span style="color:#22d3ee;font-family:var(--font-mono);font-size:0.8rem;font-weight:700;">${Number(s.rateVlrPerSec).toFixed(4)} ◈/sec</span>
+            </div>
+            <div style="color:#e2e8f0;margin-bottom:10px;font-size:0.84rem;">${s.memo || 'Real-Time Payment Stream'}</div>
+            
+            <div style="background:rgba(0,0,0,0.3);padding:10px 14px;border-radius:8px;border:1px solid rgba(34,211,238,0.15);">
+              <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;">
+                <span style="font-size:0.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;">Accrued Balance</span>
+                <span style="font-size:0.75rem;color:var(--muted);font-family:var(--font-mono);">${Number(s.totalAmountVlr).toFixed(2)} ◈ Total</span>
+              </div>
+              <div class="stream-ticker" data-stream-accrued-id="${s.id}">${accrued.toFixed(4)} ◈</div>
+              <div class="stream-progress-track">
+                <div class="stream-progress-fill" data-stream-progress-id="${s.id}" style="width:${pct}%;"></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:var(--muted);font-family:var(--font-mono);">
+                <span>Progress: <strong style="color:#22d3ee;" data-stream-pct-id="${s.id}">${pct}%</strong></span>
+                <span>Claimed: <strong style="color:#34d399;">${Number(s.claimedVlr).toFixed(2)} ◈</strong></span>
+                <span>Claimable: <strong style="color:#f5c542;" data-stream-claimable-id="${s.id}">${claimable.toFixed(4)} ◈</strong></span>
+              </div>
+            </div>
+
+            <div style="font-family:var(--font-mono);font-size:0.68rem;color:#64748b;margin-top:8px;">
+              ID: ${s.id} • Feeless Real-Time Money Stream
+            </div>
+            ${actions}
+          `;
+          streamContainer.appendChild(div);
         });
       }
 
@@ -2645,6 +3012,83 @@
         invoiceId: inv.id
       });
     };
+
+    window.claimStream = async function(streamId) {
+      const banner = document.getElementById('streamFeedbackBanner');
+      try {
+        const res = await apiCall(`/api/streams/${streamId}/claim`, 'POST', {});
+        animatedArcs.push({ fromIdx: 0, toIdx: 3, color: '#10b981', progress: 0 });
+        if (banner) {
+          banner.style.display = 'block';
+          banner.style.background = 'rgba(16,185,129,0.16)';
+          banner.style.border = '1px solid rgba(16,185,129,0.4)';
+          banner.style.color = '#6ee7b7';
+          banner.textContent = `✅ Successfully claimed ${res.claimAmountVlr ? res.claimAmountVlr.toFixed(4) : ''} ◈ VLR from stream ${streamId}!`;
+        }
+        renderSnapshot();
+      } catch (err) {
+        if (banner) {
+          banner.style.display = 'block';
+          banner.style.background = 'rgba(244,63,94,0.16)';
+          banner.style.border = '1px solid rgba(244,63,94,0.4)';
+          banner.style.color = '#fda4af';
+          banner.textContent = `⚠️ Claim Error: ${err.message}`;
+        }
+      }
+    };
+
+    window.cancelStream = async function(streamId) {
+      const banner = document.getElementById('streamFeedbackBanner');
+      try {
+        const res = await apiCall(`/api/streams/${streamId}/cancel`, 'POST', { caller: activeHandle });
+        animatedArcs.push({ fromIdx: 0, toIdx: 1, color: '#f43f5e', progress: 0 });
+        if (banner) {
+          banner.style.display = 'block';
+          banner.style.background = 'rgba(244,63,94,0.16)';
+          banner.style.border = '1px solid rgba(244,63,94,0.4)';
+          banner.style.color = '#fda4af';
+          banner.textContent = `🛑 Stream ${streamId} cancelled. Refunded ${res.refundedVlr ? res.refundedVlr.toFixed(4) : ''} ◈ VLR to sender.`;
+        }
+        renderSnapshot();
+      } catch (err) {
+        if (banner) {
+          banner.style.display = 'block';
+          banner.style.background = 'rgba(244,63,94,0.16)';
+          banner.style.border = '1px solid rgba(244,63,94,0.4)';
+          banner.style.color = '#fda4af';
+          banner.textContent = `⚠️ Cancel Error: ${err.message}`;
+        }
+      }
+    };
+
+    function tickStreams() {
+      if (!networkSnapshot || !networkSnapshot.streams) return;
+      const nowMs = Date.now();
+      networkSnapshot.streams.forEach((s) => {
+        if (s.status !== 'ACTIVE') return;
+        const elapsedMs = Math.max(0, Math.min(nowMs - s.startTimeMs, s.durationSeconds * 1000));
+        const ratio = s.durationSeconds > 0 ? elapsedMs / (s.durationSeconds * 1000) : 1;
+        const accrued = Math.min(s.totalAmountVlr, s.totalAmountVlr * ratio);
+        const claimable = Math.max(0, accrued - s.claimedVlr);
+        const pct = (ratio * 100).toFixed(1);
+
+        const accruedEl = document.querySelector(`[data-stream-accrued-id="${s.id}"]`);
+        if (accruedEl) accruedEl.textContent = `${accrued.toFixed(4)} ◈`;
+
+        const progEl = document.querySelector(`[data-stream-progress-id="${s.id}"]`);
+        if (progEl) progEl.style.width = `${pct}%`;
+
+        const pctEl = document.querySelector(`[data-stream-pct-id="${s.id}"]`);
+        if (pctEl) pctEl.textContent = `${pct}%`;
+
+        const claimableEl = document.querySelector(`[data-stream-claimable-id="${s.id}"]`);
+        if (claimableEl) claimableEl.textContent = `${claimable.toFixed(4)} ◈`;
+
+        const btnClaimEl = document.querySelector(`[data-stream-btn-claim-id="${s.id}"]`);
+        if (btnClaimEl) btnClaimEl.textContent = claimable.toFixed(2);
+      });
+    }
+    setInterval(tickStreams, 60);
 
     // Interactive Kinetic DAG Canvas Renderer
     function startDagCanvasAnimation() {
@@ -2876,6 +3320,64 @@
           banner.textContent = `⚠️ ${err.message}`;
         }
       });
+
+      // Create Real-Time Money Stream Form & Live Rate Calculation
+      const streamAmtInput = document.getElementById('streamTotalAmountInput');
+      const streamDurInput = document.getElementById('streamDurationInput');
+      const streamDurUnit = document.getElementById('streamDurationUnit');
+
+      function updateStreamRateCalc() {
+        const amt = parseFloat(streamAmtInput ? streamAmtInput.value : 0) || 0;
+        const durVal = parseFloat(streamDurInput ? streamDurInput.value : 1) || 1;
+        const durUnitVal = parseFloat(streamDurUnit ? streamDurUnit.value : 3600) || 3600;
+        const totalSec = durVal * durUnitVal;
+        const rate = totalSec > 0 ? amt / totalSec : 0;
+        const el = document.getElementById('streamCalculatedRate');
+        if (el) el.textContent = `${rate.toFixed(4)} ◈ VLR/sec`;
+      }
+
+      if (streamAmtInput) streamAmtInput.addEventListener('input', updateStreamRateCalc);
+      if (streamDurInput) streamDurInput.addEventListener('input', updateStreamRateCalc);
+      if (streamDurUnit) streamDurUnit.addEventListener('change', updateStreamRateCalc);
+      updateStreamRateCalc();
+
+      const createStreamForm = document.getElementById('createStreamForm');
+      if (createStreamForm) {
+        createStreamForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const sender = document.getElementById('streamSenderInput').value.trim() || activeHandle;
+          const recipient = document.getElementById('streamRecipientInput').value.trim();
+          const totalAmountVlr = parseFloat(streamAmtInput.value);
+          const durVal = parseFloat(streamDurInput.value);
+          const durUnitVal = parseFloat(streamDurUnit.value);
+          const durationSeconds = Math.round(durVal * durUnitVal);
+          const memo = document.getElementById('streamMemoInput').value.trim();
+          const banner = document.getElementById('streamFeedbackBanner');
+
+          try {
+            const res = await apiCall('/api/streams', 'POST', {
+              sender,
+              recipient,
+              totalAmountVlr,
+              durationSeconds,
+              memo
+            });
+            banner.style.display = 'block';
+            banner.style.background = 'rgba(34,211,238,0.16)';
+            banner.style.border = '1px solid rgba(34,211,238,0.4)';
+            banner.style.color = '#67e8f9';
+            banner.textContent = `🌊 Feeless Money Stream Created! ID: ${res.stream ? res.stream.id : 'strm_ok'} (${totalAmountVlr} ◈ streamed over ${durationSeconds}s @ ${(totalAmountVlr / durationSeconds).toFixed(4)} ◈/sec). Zero Gas.`;
+            animatedArcs.push({ fromIdx: 0, toIdx: 3, color: '#22d3ee', progress: 0 });
+            renderSnapshot();
+          } catch (err) {
+            banner.style.display = 'block';
+            banner.style.background = 'rgba(244,63,94,0.16)';
+            banner.style.border = '1px solid rgba(244,63,94,0.4)';
+            banner.style.color = '#fda4af';
+            banner.textContent = `⚠️ Stream Error: ${err.message}`;
+          }
+        });
+      }
 
       // Cross-Chain Bridge Workstation Logic
       let currentBridgeQuote = null;

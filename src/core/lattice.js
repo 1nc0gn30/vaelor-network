@@ -120,6 +120,7 @@ class VaelorLatticeNode {
       subscriptions: {},  // allowanceId -> { id, subscriberAddress, subscriberHandle, merchantAddress, merchantHandle, amountCapVlr, period, memo, status, ... }
       bridgeQuotes: {},   // quoteId -> { id, accountHandle, fromAsset, toAsset, fromAmount, toAmount, effectiveRate, status, ... }
       bridgeSwaps: {},    // swapId -> { id, quoteId, accountHandle, fromAsset, toAsset, fromAmount, toAmount, usdValue, blockHash, status, ... }
+      streams: {},        // streamId -> { id, senderAddress, recipientAddress, totalAmountVlr, durationSeconds, ratePerSecondVlr, status, ... }
       pouwReceipts: [],   // recent verified Proof-of-Useful-Work receipts
       recentBlocks: []    // global DAG index of latest 150 blocks across all account chains
     };
@@ -193,6 +194,25 @@ class VaelorLatticeNode {
             try {
               const q = this.createBridgeQuote({ fromAsset: 'USD', toAsset: 'VLR', amount: 100, accountHandle: '@citizen' });
               this.executeBridgeSwap({ quoteId: q.id, accountHandle: '@citizen', depositTxHash: 'pi_stripe_3N9xK2e9871fa002' });
+            } catch (e) {}
+          }
+          if (!this.state.streams) this.state.streams = {};
+          if (Object.keys(this.state.streams).length === 0) {
+            try {
+              this.createStream({
+                sender: '@neal',
+                recipient: '@zoth',
+                totalAmount: 3600,
+                durationSeconds: 3600,
+                memo: 'AI Agent Compute & Inference Stream'
+              });
+              this.createStream({
+                sender: '@treasury',
+                recipient: '@sprig',
+                totalAmount: 720,
+                durationSeconds: 7200,
+                memo: 'Merchant Community Grant Stream'
+              });
             } catch (e) {}
           }
           this._save();
@@ -292,6 +312,23 @@ class VaelorLatticeNode {
       accountHandle: '@citizen',
       depositTxHash: 'pi_stripe_3N9xK2e9871fa002'
     });
+
+    try {
+      this.createStream({
+        sender: '@neal',
+        recipient: '@zoth',
+        totalAmount: 3600,
+        durationSeconds: 3600,
+        memo: 'AI Agent Compute & Inference Stream'
+      });
+      this.createStream({
+        sender: '@treasury',
+        recipient: '@sprig',
+        totalAmount: 720,
+        durationSeconds: 7200,
+        memo: 'Merchant Community Grant Stream'
+      });
+    } catch (e) {}
 
     this._save();
   }
@@ -1384,6 +1421,278 @@ class VaelorLatticeNode {
     };
   }
 
+  // =========================================================================
+  // Feature #6: Feeless Real-Time Money Streaming Engine (◈ VLR/sec)
+  // Zero-gas continuous payment streams for per-second compute, metering & payroll
+  // =========================================================================
+
+  createStream({ sender, recipient, totalAmount, totalAmountVlr, durationSeconds, memo = '' }) {
+    const normSender = this.normalizeHandle(sender);
+    const normRecipient = this.normalizeHandle(recipient);
+    if (!normSender) throw new Error('Sender @handle is required');
+    if (!normRecipient) throw new Error('Recipient @handle is required');
+    if (normSender === normRecipient) throw new Error('Sender and recipient cannot be the same account');
+
+    const senderAcc = this.resolveAccount(normSender);
+    if (!senderAcc) throw new Error(`Sender account '${sender}' not found`);
+
+    let recAcc = this.resolveAccount(normRecipient);
+    if (!recAcc) {
+      if (normRecipient.startsWith('@')) {
+        recAcc = this.registerAccount({ handle: normRecipient, displayName: normRecipient, initialGrantVlr: 0 });
+      } else {
+        throw new Error(`Recipient account '${recipient}' not found`);
+      }
+    }
+
+    const amt = Number(totalAmount !== undefined ? totalAmount : totalAmountVlr);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      throw new Error('Total stream amount must be greater than 0 VLR');
+    }
+
+    const dur = Math.round(Number(durationSeconds));
+    if (!Number.isFinite(dur) || dur < 1) {
+      throw new Error('Stream duration must be at least 1 second');
+    }
+
+    const totalVael = Math.round(amt * VAEL_PER_VLR);
+    if (senderAcc.balanceVael < totalVael) {
+      throw new Error(`Insufficient VLR balance: ${senderAcc.handle} has ${(senderAcc.balanceVael / VAEL_PER_VLR).toFixed(2)} VLR available`);
+    }
+
+    // Lock deposit from sender's liquid balance
+    senderAcc.balanceVael -= totalVael;
+
+    const ratePerSec = +(amt / dur).toFixed(6);
+    const createdAt = new Date();
+    const startTime = createdAt.toISOString();
+    const endTime = new Date(createdAt.getTime() + dur * 1000).toISOString();
+    const streamId = 'strm_' + sha256Hex(`${senderAcc.address}:${recAcc.address}:${startTime}:${Math.random()}`).slice(0, 16);
+
+    const createBlock = this._appendAccountBlock(senderAcc, 'STREAM_CREATE', {
+      streamId,
+      recipientAddress: recAcc.address,
+      recipientHandle: recAcc.handle,
+      totalAmountVlr: +amt.toFixed(4),
+      durationSeconds: dur,
+      ratePerSecondVlr: ratePerSec,
+      startTime,
+      endTime,
+      memo: String(memo || '').slice(0, 240)
+    });
+
+    const stream = {
+      id: streamId,
+      senderAddress: senderAcc.address,
+      senderHandle: senderAcc.handle,
+      recipientAddress: recAcc.address,
+      recipientHandle: recAcc.handle,
+      totalAmountVlr: +amt.toFixed(4),
+      totalAmountVael: totalVael,
+      durationSeconds: dur,
+      durationMs: dur * 1000,
+      ratePerSecondVlr: ratePerSec,
+      memo: String(memo || '').slice(0, 240),
+      status: 'ACTIVE', // ACTIVE | COMPLETED | CANCELLED
+      createdAt: startTime,
+      startTime,
+      endTime,
+      claimedVlr: 0,
+      claimedVael: 0,
+      createBlockHash: createBlock.hash,
+      history: [
+        { type: 'STREAM_CREATE', at: startTime, amountVlr: +amt.toFixed(4), blockHash: createBlock.hash }
+      ]
+    };
+
+    if (!this.state.streams) this.state.streams = {};
+    this.state.streams[streamId] = stream;
+    this._save();
+
+    return { stream: this.serializeStream(stream), createBlock };
+  }
+
+  claimStream({ streamId, atTimestamp = null }) {
+    if (!this.state.streams) this.state.streams = {};
+    const stream = this.state.streams[streamId];
+    if (!stream) throw new Error(`Stream '${streamId}' not found`);
+
+    if (stream.status === 'CANCELLED') {
+      throw new Error(`Stream '${streamId}' has already been cancelled`);
+    }
+
+    const recAcc = this.state.accounts[stream.recipientAddress];
+    if (!recAcc) throw new Error('Stream recipient account missing on lattice');
+
+    const nowMs = atTimestamp ? new Date(atTimestamp).getTime() : Date.now();
+    const startMs = new Date(stream.startTime).getTime();
+    const endMs = new Date(stream.endTime).getTime();
+    const durationMs = Math.max(1, endMs - startMs);
+    const elapsedMs = Math.max(0, Math.min(nowMs - startMs, durationMs));
+    const progressRatio = elapsedMs / durationMs;
+
+    const accruedVael = stream.status === 'COMPLETED'
+      ? stream.totalAmountVael
+      : Math.min(stream.totalAmountVael, Math.floor(stream.totalAmountVael * progressRatio));
+
+    const claimableVael = Math.max(0, accruedVael - (stream.claimedVael || 0));
+    if (claimableVael <= 0) {
+      return {
+        stream: this.serializeStream(stream, nowMs),
+        claimedVlr: 0,
+        message: 'No accrued unclaimable funds at this time'
+      };
+    }
+
+    recAcc.balanceVael += claimableVael;
+    stream.claimedVael += claimableVael;
+    stream.claimedVlr = +(stream.claimedVael / VAEL_PER_VLR).toFixed(4);
+
+    if (stream.claimedVael >= stream.totalAmountVael || nowMs >= endMs) {
+      stream.status = 'COMPLETED';
+    }
+
+    const claimBlock = this._appendAccountBlock(recAcc, 'STREAM_CLAIM', {
+      streamId: stream.id,
+      senderAddress: stream.senderAddress,
+      senderHandle: stream.senderHandle,
+      claimedVlr: +(claimableVael / VAEL_PER_VLR).toFixed(4),
+      totalClaimedVlr: stream.claimedVlr,
+      totalAmountVlr: stream.totalAmountVlr
+    });
+
+    stream.history.push({
+      type: 'STREAM_CLAIM',
+      at: new Date(nowMs).toISOString(),
+      amountVlr: +(claimableVael / VAEL_PER_VLR).toFixed(4),
+      blockHash: claimBlock.hash
+    });
+
+    this._save();
+
+    return {
+      stream: this.serializeStream(stream, nowMs),
+      claimBlock,
+      claimedVlr: +(claimableVael / VAEL_PER_VLR).toFixed(4)
+    };
+  }
+
+  cancelStream({ streamId, caller = '', atTimestamp = null }) {
+    if (!this.state.streams) this.state.streams = {};
+    const stream = this.state.streams[streamId];
+    if (!stream) throw new Error(`Stream '${streamId}' not found`);
+
+    if (stream.status !== 'ACTIVE') {
+      throw new Error(`Stream is already ${stream.status}`);
+    }
+
+    const senderAcc = this.state.accounts[stream.senderAddress];
+    const recAcc = this.state.accounts[stream.recipientAddress];
+    if (!senderAcc || !recAcc) throw new Error('Stream accounts missing on lattice');
+
+    if (caller) {
+      const callerAcc = this.resolveAccount(caller);
+      if (!callerAcc || (callerAcc.address !== senderAcc.address && callerAcc.address !== recAcc.address)) {
+        throw new Error(`Only stream sender ${stream.senderHandle} or recipient ${stream.recipientHandle} can cancel this stream`);
+      }
+    }
+
+    const nowMs = atTimestamp ? new Date(atTimestamp).getTime() : Date.now();
+    const startMs = new Date(stream.startTime).getTime();
+    const endMs = new Date(stream.endTime).getTime();
+    const durationMs = Math.max(1, endMs - startMs);
+    const elapsedMs = Math.max(0, Math.min(nowMs - startMs, durationMs));
+    const progressRatio = elapsedMs / durationMs;
+
+    const accruedVael = Math.min(stream.totalAmountVael, Math.floor(stream.totalAmountVael * progressRatio));
+    const pendingClaimVael = Math.max(0, accruedVael - (stream.claimedVael || 0));
+    const refundVael = Math.max(0, stream.totalAmountVael - accruedVael);
+
+    // Settle pending earned accrual to recipient
+    if (pendingClaimVael > 0) {
+      recAcc.balanceVael += pendingClaimVael;
+      stream.claimedVael += pendingClaimVael;
+      stream.claimedVlr = +(stream.claimedVael / VAEL_PER_VLR).toFixed(4);
+    }
+
+    // Refund unstreamed remainder to sender
+    if (refundVael > 0) {
+      senderAcc.balanceVael += refundVael;
+    }
+
+    stream.status = 'CANCELLED';
+    stream.cancelledAt = new Date(nowMs).toISOString();
+
+    const cancelBlock = this._appendAccountBlock(senderAcc, 'STREAM_CANCEL', {
+      streamId: stream.id,
+      recipientAddress: recAcc.address,
+      recipientHandle: recAcc.handle,
+      settledToRecipientVlr: +(pendingClaimVael / VAEL_PER_VLR).toFixed(4),
+      refundedToSenderVlr: +(refundVael / VAEL_PER_VLR).toFixed(4),
+      caller: caller || stream.senderHandle,
+      cancelledAt: stream.cancelledAt
+    });
+
+    stream.history.push({
+      type: 'STREAM_CANCEL',
+      at: stream.cancelledAt,
+      settledToRecipientVlr: +(pendingClaimVael / VAEL_PER_VLR).toFixed(4),
+      refundedToSenderVlr: +(refundVael / VAEL_PER_VLR).toFixed(4),
+      blockHash: cancelBlock.hash
+    });
+
+    this._save();
+
+    return {
+      stream: this.serializeStream(stream, nowMs),
+      cancelBlock,
+      settledToRecipientVlr: +(pendingClaimVael / VAEL_PER_VLR).toFixed(4),
+      refundedToSenderVlr: +(refundVael / VAEL_PER_VLR).toFixed(4)
+    };
+  }
+
+  serializeStream(stream, nowMs = Date.now()) {
+    if (!stream) return null;
+    const startMs = new Date(stream.startTime).getTime();
+    const endMs = new Date(stream.endTime).getTime();
+    const durationMs = Math.max(1, endMs - startMs);
+    const elapsedMs = Math.max(0, Math.min(nowMs - startMs, durationMs));
+    const progressRatio = durationMs > 0 ? elapsedMs / durationMs : 1;
+
+    const accruedVael = stream.status === 'COMPLETED'
+      ? stream.totalAmountVael
+      : stream.status === 'CANCELLED'
+      ? (stream.claimedVael || 0)
+      : Math.min(stream.totalAmountVael, Math.floor(stream.totalAmountVael * progressRatio));
+
+    const accruedVlr = +(accruedVael / VAEL_PER_VLR).toFixed(6);
+    const claimableVael = Math.max(0, accruedVael - (stream.claimedVael || 0));
+    const claimableVlr = +(claimableVael / VAEL_PER_VLR).toFixed(6);
+    const unstreamedVlr = Math.max(0, +( (stream.totalAmountVael - accruedVael) / VAEL_PER_VLR ).toFixed(6));
+
+    return {
+      id: stream.id,
+      senderAddress: stream.senderAddress,
+      senderHandle: stream.senderHandle,
+      recipientAddress: stream.recipientAddress,
+      recipientHandle: stream.recipientHandle,
+      totalAmountVlr: stream.totalAmountVlr,
+      durationSeconds: stream.durationSeconds,
+      ratePerSecondVlr: stream.ratePerSecondVlr,
+      memo: stream.memo,
+      status: stream.status,
+      createdAt: stream.createdAt,
+      startTime: stream.startTime,
+      endTime: stream.endTime,
+      claimedVlr: stream.claimedVlr || 0,
+      accruedVlr,
+      claimableVlr,
+      unstreamedVlr,
+      progressPct: +(progressRatio * 100).toFixed(2),
+      createBlockHash: stream.createBlockHash
+    };
+  }
+
   serializeAccount(acc) {
     if (!acc) return null;
     return {
@@ -1412,6 +1721,7 @@ class VaelorLatticeNode {
     const invoicesList = Object.values(this.state.invoices || {}).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     const subscriptionsList = Object.values(this.state.subscriptions || {}).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     const bridgeSwapsList = Object.values(this.state.bridgeSwaps || {}).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+    const streamsList = Object.values(this.state.streams || {}).map((s) => this.serializeStream(s)).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
     return {
       protocol: this.state.protocol,
@@ -1428,6 +1738,8 @@ class VaelorLatticeNode {
       accountCount: accountsList.length,
       activeEscrowCount: escrowsList.filter((e) => e.status === 'LOCKED').length,
       activeSubscriptionCount: subscriptionsList.filter((s) => s.status === 'ACTIVE').length,
+      activeStreamCount: streamsList.filter((s) => s.status === 'ACTIVE').length,
+      totalStreamedVlr: +(streamsList.reduce((acc, s) => acc + (s.claimedVlr || 0), 0)).toFixed(4),
       totalInvoicesCount: invoicesList.length,
       bridgeSwapsCount: bridgeSwapsList.length,
       consensusSummary: {
@@ -1442,6 +1754,7 @@ class VaelorLatticeNode {
       escrows: escrowsList,
       invoices: invoicesList,
       subscriptions: subscriptionsList,
+      streams: streamsList,
       bridgeSwaps: bridgeSwapsList.slice(0, 30),
       bridgeRates: this.getBridgeAssetConfig(),
       pouwReceipts: (this.state.pouwReceipts || []).slice(0, 30),

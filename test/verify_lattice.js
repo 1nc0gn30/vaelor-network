@@ -317,5 +317,52 @@ const testSendAfterRotation = nodeReloaded.transfer({
 assert.strictEqual(testSendAfterRotation.sendBlock.signatureValid, true, 'Block signed with rotated key must be valid');
 assert(testSendAfterRotation.sendBlock.quorumCertificate, 'Send block must receive 5-validator quorum certificate');
 
+// 11. Feeless Per-Second Money Streaming (Creation, Pro-Rata Claim & Cancellation Conservation)
+const streamSender = nodeReloaded.resolveAccount('@citizen');
+const streamRecipient = nodeReloaded.resolveAccount('@sprig');
+const senderBalBefore = streamSender.balanceVael;
+const recBalBefore = streamRecipient.balanceVael;
+
+// Create 100 VLR stream over 100 seconds (1.00 VLR/sec)
+const streamRes = nodeReloaded.createStream({
+  sender: '@citizen',
+  recipient: '@sprig',
+  totalAmount: 100.0,
+  durationSeconds: 100,
+  memo: 'Per-second AI inference billing stream'
+});
+
+assert.strictEqual(streamRes.stream.ratePerSecondVlr, 1.0);
+assert.strictEqual(streamRes.stream.status, 'ACTIVE');
+assert.strictEqual(streamRes.createBlock.type, 'STREAM_CREATE');
+assert(streamRes.createBlock.quorumCertificate, 'STREAM_CREATE must have 5-validator quorum certificate');
+assert.strictEqual(streamSender.balanceVael, senderBalBefore - 100 * 1_000_000, 'Sender balance must lock 100 VLR');
+
+// Simulate pro-rata claim after 40 seconds (40 VLR accrued)
+const at40s = new Date(Date.now() + 40_000);
+const claimRes = nodeReloaded.claimStream({
+  streamId: streamRes.stream.id,
+  atTimestamp: at40s
+});
+assert.strictEqual(claimRes.claimBlock.type, 'STREAM_CLAIM');
+assert(claimRes.claimedVlr >= 39.9 && claimRes.claimedVlr <= 40.1, 'Must claim ~40 VLR after 40s');
+assert.strictEqual(streamRecipient.balanceVael, recBalBefore + Math.round(claimRes.claimedVlr * 1_000_000));
+
+// Simulate cancellation after 70 seconds (30 more VLR earned, 30 unstreamed VLR refunded)
+const at70s = new Date(Date.now() + 70_000);
+const cancelRes = nodeReloaded.cancelStream({
+  streamId: streamRes.stream.id,
+  caller: '@citizen',
+  atTimestamp: at70s
+});
+assert.strictEqual(cancelRes.stream.status, 'CANCELLED');
+assert.strictEqual(cancelRes.cancelBlock.type, 'STREAM_CANCEL');
+
+// Mathematical conservation of funds verification
+const totalSettledToRecipient = +(claimRes.claimedVlr + cancelRes.settledToRecipientVlr).toFixed(4);
+const totalRefundedToSender = cancelRes.refundedToSenderVlr;
+assert.strictEqual(+(totalSettledToRecipient + totalRefundedToSender).toFixed(2), 100.00, 'Value conservation: 100% of stream funds accounted for');
+assert.strictEqual(streamSender.balanceVael, senderBalBefore - Math.round(totalSettledToRecipient * 1_000_000), 'Sender only pays exact streamed seconds');
+
 if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge & 5-Validator Quorum + Guardian Recovery tests PASSED!');
+console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery & Money Streaming tests PASSED!');
