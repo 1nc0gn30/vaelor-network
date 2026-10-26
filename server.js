@@ -1,0 +1,209 @@
+#!/usr/bin/env node
+/**
+ * VAELOR (VLR) — Layer-1 Validator Node & Sovereign RPC Server
+ * Port: 8140 (or process.env.PORT)
+ */
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { VaelorLatticeNode } = require('./src/core/lattice');
+
+const PORT = Number(process.env.PORT || 8140);
+const HOST = process.env.HOST || '127.0.0.1';
+const PUBLIC_DIR = path.join(__dirname, 'public');
+
+const node = new VaelorLatticeNode();
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8'
+};
+
+function sendJson(res, status, payload) {
+  const body = JSON.stringify(payload);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type'
+  });
+  res.end(body);
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    req.on('data', (chunk) => {
+      raw += chunk;
+      if (raw.length > 1_000_000) reject(new Error('Payload too large'));
+    });
+    req.on('end', () => {
+      if (!raw) return resolve({});
+      try {
+        resolve(JSON.parse(raw));
+      } catch (e) {
+        reject(new Error('Invalid JSON body'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+const server = http.createServer(async (req, res) => {
+  if (req.method === 'OPTIONS') {
+    return sendJson(res, 200, { ok: true });
+  }
+
+  const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  const pathname = parsedUrl.pathname;
+
+  try {
+    if (pathname === '/api/health' && req.method === 'GET') {
+      const snap = node.getNetworkSnapshot();
+      return sendJson(res, 200, {
+        ok: true,
+        service: 'vaelor-network',
+        protocol: snap.protocol,
+        symbol: snap.symbol,
+        chainId: snap.chainId,
+        totalBlocks: snap.totalBlocks,
+        totalSupplyVlr: snap.totalSupplyVlr,
+        accountCount: snap.accountCount
+      });
+    }
+
+    if (pathname === '/api/state' && req.method === 'GET') {
+      return sendJson(res, 200, {
+        ok: true,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/accounts/register' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const acc = node.registerAccount({
+        handle: body.handle,
+        displayName: body.displayName,
+        passkeyCredentialId: body.passkeyCredentialId,
+        guardians: body.guardians,
+        initialGrantVlr: body.initialGrantVlr !== undefined ? body.initialGrantVlr : 150
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        account: node.serializeAccount(acc),
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/tx/send' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.transfer({
+        from: body.from,
+        to: body.to,
+        amountVlr: body.amountVlr,
+        memo: body.memo
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        result,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/escrow/create' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.createProtectedEscrow({
+        buyer: body.buyer,
+        merchant: body.merchant,
+        amountVlr: body.amountVlr,
+        memo: body.memo,
+        protectionHours: body.protectionHours
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        result,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/escrow/release' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.releaseEscrow({
+        escrowId: body.escrowId,
+        deliveryProof: body.deliveryProof
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        result,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/escrow/refund' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.refundEscrow({
+        escrowId: body.escrowId,
+        reason: body.reason
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        result,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/pouw/submit' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.submitUsefulWork({
+        worker: body.worker,
+        workType: body.workType,
+        taskLabel: body.taskLabel,
+        artifactPayload: body.artifactPayload
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        result,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+  } catch (err) {
+    return sendJson(res, 400, {
+      ok: false,
+      error: err.message || 'Vaelor RPC error'
+    });
+  }
+
+  // Serve static files from public/
+  let relPath = pathname === '/' ? '/index.html' : pathname;
+  let filePath = path.join(PUBLIC_DIR, path.normalize(relPath).replace(/^(\.\.[\/\\])+/, ''));
+  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+    filePath = path.join(PUBLIC_DIR, 'index.html');
+  }
+
+  if (fs.existsSync(filePath)) {
+    const ext = path.extname(filePath).toLowerCase();
+    res.writeHead(200, {
+      'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+      'X-Frame-Options': 'SAMEORIGIN',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin-when-cross-origin'
+    });
+    fs.createReadStream(filePath).pipe(res);
+  } else {
+    res.writeHead(404, { 'Content-Type': 'text/plain' });
+    res.end('Not Found');
+  }
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`⚡ Vaelor (VLR) Account-Lattice L1 Node listening on http://${HOST}:${PORT}`);
+});
