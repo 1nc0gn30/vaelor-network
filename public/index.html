@@ -511,7 +511,7 @@
       font-weight: 700;
     }
     .tx-type.SEND, .tx-type.RECEIVE { background: var(--gold-soft); color: var(--gold); }
-    .tx-type.ESCROW_LOCK, .tx-type.ESCROW_RELEASE, .tx-type.ESCROW_REFUND { background: var(--cyan-soft); color: var(--cyan); }
+    .tx-type.ESCROW_CREATE, .tx-type.ESCROW_RESOLVE, .tx-type.ESCROW_LOCK, .tx-type.ESCROW_RELEASE, .tx-type.ESCROW_REFUND { background: var(--cyan-soft); color: var(--cyan); }
     .tx-type.CREATE_ALLOWANCE, .tx-type.REVOKE_ALLOWANCE, .tx-type.SUBSCRIPTION_PULL { background: rgba(168, 85, 247, 0.16); color: #c084fc; }
     .tx-type.STREAM_CREATE, .tx-type.STREAM_CLAIM, .tx-type.STREAM_CANCEL { background: rgba(34, 211, 238, 0.18); color: #22d3ee; }
     .tx-type.SPLIT_SEND { background: rgba(234, 179, 8, 0.18); color: #facc15; }
@@ -1598,7 +1598,7 @@
       <button class="tab-btn" data-tab="consensusTab" type="button">18. 🛡️ 5-Node Quorum &amp; Recovery</button>
       <button class="tab-btn" data-tab="pouwTab" type="button">19. ⛏️ PoUW Miner</button>
       <button class="tab-btn" data-tab="sdkTab" type="button">20. 📦 Merchant POS &amp; Node Config</button>
-      <button class="tab-btn" data-tab="mcpTipJarTab" type="button">21. 🤖 12-Tool MCP, ☕ Tip Jar &amp; 💱 Merchant FX</button>
+      <button class="tab-btn" data-tab="mcpTipJarTab" type="button">21. 🤖 13-Tool MCP, ☕ Tip Jar &amp; 💱 Merchant FX</button>
     </nav>
 
     <!-- TAB 1: @HANDLE PASSKEY WALLET & SEND -->
@@ -1661,13 +1661,83 @@
 
     <!-- TAB 2: PROTECTED-PAY ESCROW & CHARGEBACK CENTER -->
     <section id="escrowTab" class="tab-panel" style="display:none;">
+      <!-- Hero Card: Zero-Penalty Protected Commerce Escrow & Instant Split-Resolution -->
+      <div class="card" id="protectedEscrowCard" style="margin-bottom:18px;border:1px solid rgba(16,185,129,0.35);background:linear-gradient(135deg,rgba(16,185,129,0.06),rgba(5,6,11,0.85));">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:8px;">
+          <h3 style="font-family:var(--font-display);font-size:1.25rem;margin:0;">
+            🛡️ Zero-Penalty Protected Commerce Escrow &amp; Instant Split-Resolution
+          </h3>
+          <span class="badge" style="background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.4);">
+            $0 Merchant Penalty • Dynamic Buyer Cashback • &lt;20ms Split
+          </span>
+        </div>
+        <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
+          Credit cards impose punitive $15–$25 chargeback fees on merchants, while raw crypto leaves buyers completely unprotected against fraud or non-delivery. Vaelor resolves both natively on Layer-1 with <strong>$0 chargeback fees</strong>, <strong>instant 2.5%–5.0% buyer cashback</strong> on delivery release, and <strong>zero-arbitration-fee amicable 50/50 dispute splits</strong>.
+        </p>
+
+        <!-- Interactive Escrow Cockpit -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
+          <div style="background:rgba(5,6,11,0.65);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:12px;">
+            <label for="escrowCockpitSelect" style="font-size:0.78rem;font-weight:700;color:var(--gold);display:block;margin-bottom:6px;">Select Active / Recent Escrow to Resolve:</label>
+            <select id="escrowCockpitSelect" class="input" style="font-size:0.82rem;margin-bottom:10px;"></select>
+
+            <div id="escrowCockpitDetails" style="font-size:0.8rem;line-height:1.5;">
+              <div style="display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.06);padding-bottom:4px;margin-bottom:4px;">
+                <span style="color:var(--muted);">Amount:</span>
+                <strong id="cockpitAmountDisplay" style="color:var(--gold);">42.50 ◈ VLR</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.06);padding-bottom:4px;margin-bottom:4px;">
+                <span style="color:var(--muted);">Parties:</span>
+                <span id="cockpitPartiesDisplay"><strong>@citizen</strong> (Buyer) → <strong>@sprig</strong> (Merchant)</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.06);padding-bottom:4px;margin-bottom:4px;">
+                <span style="color:var(--muted);">Deliverable:</span>
+                <span id="cockpitTitleDisplay" style="color:#e2e8f0;">Sprig Kitchen Harvest Bowls &amp; Cold Brew</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;">
+                <span style="color:var(--muted);">Status:</span>
+                <span id="cockpitStatusDisplay" class="tx-type ESCROW_LOCK">LOCKED</span>
+              </div>
+            </div>
+          </div>
+
+          <div style="background:rgba(5,6,11,0.65);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <div style="font-size:0.78rem;font-weight:700;color:var(--gold);margin-bottom:8px;">Instant 1-Click Settlement Rails:</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px;">
+                <button type="button" id="cockpitReleaseBtn" class="btn btn-emerald" style="font-size:0.76rem;padding:8px 6px;text-align:center;">
+                  ✅ Release + Cashback
+                </button>
+                <button type="button" id="cockpitRefundBtn" class="btn btn-rose" style="font-size:0.76rem;padding:8px 6px;text-align:center;">
+                  ↩️ Zero-Fee Refund
+                </button>
+                <button type="button" id="cockpitSplitBtn" class="btn btn-cyan" style="font-size:0.76rem;padding:8px 6px;text-align:center;">
+                  ⚖️ 50/50 Amicable Split
+                </button>
+              </div>
+
+              <!-- Custom Split Ratio Slider -->
+              <div style="margin-top:8px;">
+                <div style="display:flex;justify-content:space-between;font-size:0.73rem;margin-bottom:4px;">
+                  <span style="color:var(--muted);">Custom Dispute Split Ratio:</span>
+                  <span id="splitRatioDisplay" style="color:var(--cyan);font-weight:700;">50% Buyer / 50% Merchant</span>
+                </div>
+                <input type="range" id="splitRatioSlider" min="0" max="100" value="50" step="5" style="width:100%;accent-color:var(--cyan);" />
+              </div>
+            </div>
+
+            <div id="escrowCockpitBanner" style="display:none;margin-top:8px;padding:8px 10px;border-radius:6px;font-size:0.78rem;font-family:var(--font-mono);"></div>
+          </div>
+        </div>
+      </div>
+
       <div class="workstation-grid">
         <div class="card">
-          <h3 style="font-family:var(--font-display);font-size:1.2rem;margin-bottom:6px;">
-            🛡️ Layer-1 Protected-Pay Escrow &amp; Chargeback Center
+          <h3 style="font-family:var(--font-display);font-size:1.15rem;margin-bottom:6px;">
+            🛡️ Layer-1 Escrow Registry &amp; Attestations
           </h3>
-          <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
-            Why do consumers use Visa instead of Bitcoin? Because if a merchant never ships your order, credit cards refund you. Vaelor builds <strong>trustless time-locked escrow</strong> directly into Layer-1—buyers can 1-click release on delivery OR 1-click refund within the protection window.
+          <p style="font-size:0.82rem;color:var(--muted);margin-bottom:12px;">
+            Immutable history of locked escrows, buyer delivery confirmations, zero-fee chargebacks, and amicable pro-rata splits.
           </p>
           <div class="tx-list" id="escrowsListContainer"></div>
         </div>
@@ -1692,11 +1762,11 @@
               </div>
               <div class="form-group">
                 <label for="escHoursInput">Buyer Protection Window (Hours)</label>
-                <input class="input" id="escHoursInput" type="number" min="1" max="720" value="48" />
+                <input class="input" id="escHoursInput" type="number" min="1" max="720" value="72" />
               </div>
             </div>
             <div class="form-group">
-              <label for="escMemoInput">Purchase Description / Deliverable</label>
+              <label for="escMemoInput">Deliverable / Purchase Description</label>
               <input class="input" id="escMemoInput" type="text" value="Custom 5-Page Web Build Milestone #1 (Protected Escrow)" />
             </div>
             <button class="btn btn-emerald" type="submit">🛡️ Lock Funds in Layer-1 Protected Escrow</button>
@@ -3544,15 +3614,15 @@
         <!-- Card 1: 10-Tool MCP Live Inspector -->
         <div class="card">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
-            <h3 style="font-family:var(--font-display);font-size:1.2rem;margin:0;">🤖 10-Tool L1 MCP Live Inspector</h3>
+            <h3 style="font-family:var(--font-display);font-size:1.2rem;margin:0;">🤖 13-Tool L1 MCP Live Inspector</h3>
             <span class="badge" style="background:rgba(168,85,247,0.15);color:#c084fc;border:1px solid rgba(168,85,247,0.4);">JSON-RPC 2.0 • Claude Ready</span>
           </div>
           <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
-            Direct interface to all 12 Vaelor Layer-1 Model Context Protocol tools for Claude Desktop, Cursor, Hermes Agent, and Grok Bot. Execute real-time queries against port 8140.
+            Direct interface to all 13 Vaelor Layer-1 Model Context Protocol tools for Claude Desktop, Cursor, Hermes Agent, and Grok Bot. Execute real-time queries against port 8140.
           </p>
 
           <div class="form-group">
-            <label for="mcpToolSelect">Select MCP Tool (12 Available)</label>
+            <label for="mcpToolSelect">Select MCP Tool (13 Available)</label>
             <select class="input" id="mcpToolSelect">
               <option value="vaelor_network_status">1. vaelor_network_status — Real-time L1 Snapshot &amp; 5-Validator BFT Quorum</option>
               <option value="vaelor_account_balance">2. vaelor_account_balance — Liquid, Staked &amp; 0% APR Credit Profile</option>
@@ -3566,6 +3636,7 @@
               <option value="vaelor_send_shielded">10. vaelor_send_shielded — Confidential Pedersen Commitment Transfer</option>
               <option value="vaelor_send_creator_tip">11. vaelor_send_creator_tip — Feeless Micro-Patronage + Dynamic Cashback</option>
               <option value="vaelor_merchant_fx_checkout">12. vaelor_merchant_fx_checkout — Multi-Currency Treasury Sweep &amp; Auto-Split</option>
+              <option value="vaelor_protected_escrow">13. vaelor_protected_escrow — Zero-Penalty Protected Commerce Escrow</option>
             </select>
           </div>
 
@@ -7121,57 +7192,102 @@
         return { ok: true, repayBlock, repaidAmountVlr: repayVal, profile: { handle: acc.handle, drawnCreditVlr: acc.drawnCreditVlr }, snapshot: snap };
       }
 
-      if (endpoint === '/api/escrow/create' && body) {
-        const buyer = snap.accounts.find((a) => a.handle === body.buyer);
-        const amt = Number(body.amountVlr || 0);
+      if ((endpoint === '/api/escrows' || endpoint === '/api/escrow') && !body) {
+        return { ok: true, escrows: snap.escrows || [], snapshot: snap };
+      }
+
+      if ((endpoint === '/api/escrows/create' || endpoint === '/api/escrow/create') && body) {
+        const buyer = snap.accounts.find((a) => a.handle === (body.buyer || body.buyerHandle || body.from));
+        const amt = Number(body.amountVlr !== undefined ? body.amountVlr : body.amount || 0);
         if (!buyer || buyer.balanceVlr < amt) throw new Error('Insufficient buyer VLR balance');
         buyer.balanceVlr = +(buyer.balanceVlr - amt).toFixed(4);
         buyer.lockedEscrowVlr = +(buyer.lockedEscrowVlr + amt).toFixed(4);
         const h = await pseudoSha256(JSON.stringify(body) + Date.now());
         const esc = {
           id: 'esc_' + h.slice(0, 14),
+          escrowId: 'esc_' + h.slice(0, 14),
           buyerHandle: buyer.handle,
-          merchantHandle: body.merchant,
+          merchantHandle: body.merchant || body.merchantHandle || body.to,
           amountVlr: amt,
-          memo: body.memo,
-          protectionHours: body.protectionHours || 24,
+          itemTitle: body.itemTitle || body.title || body.memo || 'Protected Commerce Order',
+          memo: body.memo || body.itemTitle || 'Protected Commerce Order',
+          protectionHours: body.autoReleaseHours || body.protectionHours || 72,
+          autoReleaseHours: body.autoReleaseHours || body.protectionHours || 72,
           createdAt: new Date().toISOString(),
-          expiresAt: new Date(Date.now() + (body.protectionHours || 24) * 3600000).toISOString(),
-          status: 'LOCKED'
+          expiresAt: new Date(Date.now() + (body.autoReleaseHours || body.protectionHours || 72) * 3600000).toISOString(),
+          status: 'LOCKED',
+          resolutionType: null,
+          refundPct: null,
+          buyerRefundVlr: 0,
+          merchantAmountVlr: 0,
+          cashbackVlr: 0
         };
+        snap.escrows = snap.escrows || [];
         snap.escrows.unshift(esc);
         snap.recentBlocks.unshift({
           hash: '000' + h.slice(3),
           handle: buyer.handle,
-          type: 'ESCROW_LOCK',
+          type: 'ESCROW_CREATE',
           height: (buyer.blockHeight || 1) + 1,
           balanceAfterVlr: buyer.balanceVlr,
           finalityMs: 11.8,
-          data: { escrowId: esc.id, merchantHandle: esc.merchantHandle, amountVlr: amt, memo: esc.memo },
+          data: { escrowId: esc.id, merchantHandle: esc.merchantHandle, amountVlr: amt, itemTitle: esc.itemTitle, memo: esc.memo },
           timestamp: new Date().toISOString()
         });
         localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
         networkSnapshot = snap;
-        return { ok: true, result: { escrow: esc }, snapshot: snap };
+        return { ok: true, result: { escrow: esc, ok: true }, escrow: esc, snapshot: snap };
       }
 
-      if ((endpoint === '/api/escrow/release' || endpoint === '/api/escrow/refund') && body) {
-        const esc = snap.escrows.find((e) => e.id === body.escrowId);
+      if ((endpoint === '/api/escrows/resolve' || endpoint === '/api/escrow/resolve' || endpoint === '/api/escrow/release' || endpoint === '/api/escrow/refund') && body) {
+        const esc = (snap.escrows || []).find((e) => e.id === (body.escrowId || body.id));
         if (esc && esc.status === 'LOCKED') {
           const buyer = snap.accounts.find((a) => a.handle === esc.buyerHandle);
           const merch = snap.accounts.find((a) => a.handle === esc.merchantHandle);
           if (buyer) buyer.lockedEscrowVlr = Math.max(0, +(buyer.lockedEscrowVlr - esc.amountVlr).toFixed(4));
-          if (endpoint.endsWith('release')) {
+
+          const resType = String(body.resolutionType || (endpoint.endsWith('release') ? 'RELEASE' : endpoint.endsWith('refund') ? 'REFUND' : 'RELEASE')).toUpperCase();
+          const pct = body.refundPct !== undefined ? Number(body.refundPct) : (resType === 'REFUND' ? 100 : resType === 'SPLIT' ? 50 : 0);
+
+          if (resType === 'RELEASE') {
             esc.status = 'RELEASED';
+            esc.resolutionType = 'RELEASE';
+            esc.refundPct = 0;
+            esc.buyerRefundVlr = 0;
+            esc.merchantAmountVlr = esc.amountVlr;
             if (merch) merch.balanceVlr = +(merch.balanceVlr + esc.amountVlr).toFixed(4);
-          } else {
+            // Dynamic buyer cashback
+            const cbPct = 5.0;
+            const cbVlr = +(esc.amountVlr * (cbPct / 100)).toFixed(4);
+            esc.cashbackVlr = cbVlr;
+            if (buyer) buyer.balanceVlr = +(buyer.balanceVlr + cbVlr).toFixed(4);
+          } else if (resType === 'REFUND') {
             esc.status = 'REFUNDED';
+            esc.resolutionType = 'REFUND';
+            esc.refundPct = 100;
+            esc.buyerRefundVlr = esc.amountVlr;
+            esc.merchantAmountVlr = 0;
+            esc.cashbackVlr = 0;
             if (buyer) buyer.balanceVlr = +(buyer.balanceVlr + esc.amountVlr).toFixed(4);
+          } else if (resType === 'SPLIT') {
+            esc.status = 'SPLIT_SETTLED';
+            esc.resolutionType = 'SPLIT';
+            esc.refundPct = pct;
+            const buyerPortion = +(esc.amountVlr * (pct / 100)).toFixed(4);
+            const merchPortion = +(esc.amountVlr - buyerPortion).toFixed(4);
+            esc.buyerRefundVlr = buyerPortion;
+            esc.merchantAmountVlr = merchPortion;
+            if (buyer) buyer.balanceVlr = +(buyer.balanceVlr + buyerPortion).toFixed(4);
+            if (merch) merch.balanceVlr = +(merch.balanceVlr + merchPortion).toFixed(4);
+            const cbVlr = +(merchPortion * 0.05).toFixed(4);
+            esc.cashbackVlr = cbVlr;
+            if (buyer && cbVlr > 0) buyer.balanceVlr = +(buyer.balanceVlr + cbVlr).toFixed(4);
           }
+          esc.settledAt = new Date().toISOString();
           localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
         }
         networkSnapshot = snap;
-        return { ok: true, snapshot: snap };
+        return { ok: true, result: { ok: true, escrow: esc, ...esc }, escrow: esc, snapshot: snap };
       }
 
       if (endpoint === '/api/pouw/submit' && body) {
@@ -8182,6 +8298,21 @@
           const memo = toolArgs.memo || 'Multi-Currency Merchant FX Checkout via MCP';
           const fxRes = await apiCall('/api/merchant-fx/checkout', 'POST', { buyer, merchant, amount: amt, memo });
           result = fxRes;
+        } else if (toolName === 'vaelor_protected_escrow') {
+          const action = toolArgs.action || 'create';
+          if (action === 'create') {
+            const buyer = toolArgs.buyer || toolArgs.from || activeHandle;
+            const merchant = toolArgs.merchant || toolArgs.to || '@sprig';
+            const amt = Number(toolArgs.amount !== undefined ? toolArgs.amount : (toolArgs.amountVlr || 35));
+            const itemTitle = toolArgs.itemTitle || toolArgs.title || toolArgs.memo || 'Protected Commerce Order';
+            const autoReleaseHours = Number(toolArgs.autoReleaseHours || 72);
+            result = await apiCall('/api/escrows/create', 'POST', { buyer, merchant, amountVlr: amt, itemTitle, autoReleaseHours });
+          } else {
+            const escrowId = toolArgs.escrowId || toolArgs.id;
+            const resolutionType = action === 'release' ? 'RELEASE' : action === 'refund' ? 'REFUND' : 'SPLIT';
+            const refundPct = toolArgs.refundPct !== undefined ? Number(toolArgs.refundPct) : (action === 'refund' ? 100 : 50);
+            result = await apiCall('/api/escrows/resolve', 'POST', { escrowId, resolutionType, refundPct });
+          }
         } else {
           result = {
             ok: true,
@@ -8465,33 +8596,65 @@
         blocksEl.appendChild(div);
       });
 
-      // Render Escrows
+      // Render Escrows & Protected Commerce Registry
       const escEl = document.getElementById('escrowsListContainer');
-      escEl.innerHTML = '';
-      (snap.escrows || []).forEach((esc) => {
-        const div = document.createElement('div');
-        div.className = 'tx-item';
-        const actionsHtml = esc.status === 'LOCKED'
-          ? `<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
-               <button class="btn btn-emerald" style="padding:6px 12px;min-height:36px;font-size:0.76rem;" onclick="window.settleEscrow('${esc.id}', 'release')">✅ Confirm Delivery &amp; Release ${esc.amountVlr} ◈</button>
-               <button class="btn btn-rose" style="padding:6px 12px;min-height:36px;font-size:0.76rem;" onclick="window.settleEscrow('${esc.id}', 'refund')">↩️ 1-Click Buyer Refund / Chargeback</button>
-             </div>`
-          : `<div style="margin-top:6px;font-family:var(--font-mono);font-size:0.72rem;color:${esc.status === 'RELEASED' ? '#34d399' : '#fda4af'};">
-               Status: ${esc.status} ✓
-             </div>`;
-        div.innerHTML = `
-          <div class="tx-top">
-            <span><span class="tx-type ESCROW_LOCK">${esc.status}</span> <strong>${esc.buyerHandle} → ${esc.merchantHandle}</strong></span>
-            <strong style="color:var(--gold);">${esc.amountVlr} ◈ VLR</strong>
-          </div>
-          <div style="color:#e2e8f0;margin-top:4px;">${esc.memo}</div>
-          <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--muted);margin-top:4px;">
-            Escrow ID: ${esc.id} • Protection Window: ${esc.protectionHours}h
-          </div>
-          ${actionsHtml}
-        `;
-        escEl.appendChild(div);
-      });
+      if (escEl) {
+        escEl.innerHTML = '';
+        (snap.escrows || []).forEach((esc) => {
+          const div = document.createElement('div');
+          div.className = 'tx-item';
+          const isLocked = esc.status === 'LOCKED';
+          const actionsHtml = isLocked
+            ? `<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+                 <button class="btn btn-emerald" style="padding:6px 12px;min-height:36px;font-size:0.76rem;" onclick="window.settleProtectedEscrow('${esc.id}', 'RELEASE')">✅ Release + Cashback</button>
+                 <button class="btn btn-rose" style="padding:6px 12px;min-height:36px;font-size:0.76rem;" onclick="window.settleProtectedEscrow('${esc.id}', 'REFUND')">↩️ Zero-Fee Refund</button>
+                 <button class="btn btn-cyan" style="padding:6px 12px;min-height:36px;font-size:0.76rem;" onclick="window.settleProtectedEscrow('${esc.id}', 'SPLIT', 50)">⚖️ 50/50 Amicable Split</button>
+               </div>`
+            : `<div style="margin-top:6px;font-family:var(--font-mono);font-size:0.74rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                 <span style="color:${esc.status === 'RELEASED' ? '#34d399' : esc.status === 'SPLIT_SETTLED' ? '#38bdf8' : '#fda4af'};">Status: ${esc.status} ✓</span>
+                 ${esc.resolutionType ? `<span class="badge" style="background:rgba(255,255,255,0.08);color:#e2e8f0;font-size:0.68rem;">Resolved: ${esc.resolutionType}${esc.refundPct !== null && esc.refundPct !== undefined ? ` (${esc.refundPct}% Refund / ${100 - esc.refundPct}% Merchant)` : ''}</span>` : ''}
+                 ${esc.cashbackVlr > 0 ? `<span class="badge" style="background:rgba(52,211,153,0.15);color:#34d399;font-size:0.68rem;">+${esc.cashbackVlr} ◈ Dynamic Buyer Cashback</span>` : ''}
+                 <span style="color:var(--emerald);font-size:0.7rem;">$0 Chargeback Penalty Saved</span>
+               </div>`;
+
+          div.innerHTML = `
+            <div class="tx-top">
+              <span><span class="tx-type ${isLocked ? 'ESCROW_LOCK' : esc.status === 'RELEASED' ? 'POUW_MINT' : esc.status === 'SPLIT_SETTLED' ? 'SEND' : 'ESCROW_REFUND'}">${esc.status}</span> <strong>${esc.buyerHandle} → ${esc.merchantHandle}</strong></span>
+              <strong style="color:var(--gold);">${esc.amountVlr} ◈ VLR</strong>
+            </div>
+            <div style="color:#e2e8f0;margin-top:4px;">${esc.itemTitle || esc.memo || 'Protected Commerce Order'}</div>
+            <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--muted);margin-top:4px;">
+              Escrow ID: ${esc.id} • Protection Window: ${esc.autoReleaseHours || esc.protectionHours || 72}h • Zero Merchant Chargeback Penalty
+            </div>
+            ${actionsHtml}
+          `;
+          escEl.appendChild(div);
+        });
+      }
+
+      // Populate #escrowCockpitSelect in #protectedEscrowCard
+      const cockpitSel = document.getElementById('escrowCockpitSelect');
+      if (cockpitSel) {
+        const currentVal = cockpitSel.value;
+        cockpitSel.innerHTML = '';
+        const allEsc = snap.escrows || [];
+        if (allEsc.length === 0) {
+          cockpitSel.innerHTML = '<option value="">No escrows on lattice</option>';
+        } else {
+          allEsc.forEach((e) => {
+            const opt = document.createElement('option');
+            opt.value = e.id;
+            opt.textContent = `[${e.status}] ${e.id} — ${e.buyerHandle} → ${e.merchantHandle} (${e.amountVlr} ◈ VLR)`;
+            cockpitSel.appendChild(opt);
+          });
+          if (currentVal && allEsc.some((e) => e.id === currentVal)) {
+            cockpitSel.value = currentVal;
+          }
+          if (typeof updateEscrowCockpit === 'function') {
+            updateEscrowCockpit(snap);
+          }
+        }
+      }
 
       // Render Invoices
       const invCountBadge = document.getElementById('invoiceCountBadge');
@@ -9921,11 +10084,56 @@
       });
     }
 
+    window.settleProtectedEscrow = async function(escrowId, resolutionType = 'RELEASE', refundPct = 50) {
+      try {
+        const res = await apiCall('/api/escrows/resolve', 'POST', {
+          escrowId,
+          resolutionType,
+          refundPct: Number(refundPct)
+        });
+        animatedArcs.push({
+          fromIdx: 0,
+          toIdx: 2,
+          color: resolutionType === 'RELEASE' ? '#10b981' : resolutionType === 'SPLIT' ? '#38bdf8' : '#f43f5e',
+          progress: 0
+        });
+        const banner = document.getElementById('escrowCockpitBanner');
+        if (banner) {
+          banner.style.display = 'block';
+          banner.style.background = resolutionType === 'RELEASE' ? 'rgba(16,185,129,0.15)' : resolutionType === 'SPLIT' ? 'rgba(56,189,248,0.15)' : 'rgba(244,63,94,0.15)';
+          banner.style.border = `1px solid ${resolutionType === 'RELEASE' ? '#34d399' : resolutionType === 'SPLIT' ? '#38bdf8' : '#fda4af'}`;
+          banner.style.color = '#fff';
+          banner.innerHTML = `<strong>🛡️ Escrow Resolved (${resolutionType})!</strong> ID: <code>${escrowId}</code>.<br/>Zero Chargeback Penalty ($15–$25 saved vs Visa) • Dynamic Buyer Loyalty Cashback • 5/5 BFT Quorum Finalized ✓`;
+        }
+        renderSnapshot();
+      } catch (err) {
+        alert('Escrow Resolution Failed: ' + err.message);
+      }
+    };
+
     window.settleEscrow = async function(escrowId, action) {
-      const endpoint = action === 'release' ? '/api/escrow/release' : '/api/escrow/refund';
-      await apiCall(endpoint, 'POST', { escrowId });
-      animatedArcs.push({ fromIdx: 0, toIdx: 2, color: action === 'release' ? '#10b981' : '#f43f5e', progress: 0 });
-      renderSnapshot();
+      const type = action === 'release' ? 'RELEASE' : 'REFUND';
+      return window.settleProtectedEscrow(escrowId, type, type === 'REFUND' ? 100 : 0);
+    };
+
+    window.updateEscrowCockpit = function(snap) {
+      const cockpitSel = document.getElementById('escrowCockpitSelect');
+      if (!cockpitSel) return;
+      const escId = cockpitSel.value;
+      const esc = (snap.escrows || []).find((e) => e.id === escId) || (snap.escrows && snap.escrows[0]);
+      if (!esc) return;
+      const amtEl = document.getElementById('cockpitAmountDisplay');
+      const partiesEl = document.getElementById('cockpitPartiesDisplay');
+      const titleEl = document.getElementById('cockpitTitleDisplay');
+      const statusEl = document.getElementById('cockpitStatusDisplay');
+
+      if (amtEl) amtEl.textContent = `${esc.amountVlr} ◈ VLR`;
+      if (partiesEl) partiesEl.innerHTML = `<strong>${esc.buyerHandle}</strong> (Buyer) → <strong>${esc.merchantHandle}</strong> (Merchant)`;
+      if (titleEl) titleEl.textContent = esc.itemTitle || esc.memo || 'Protected Commerce Order';
+      if (statusEl) {
+        statusEl.textContent = esc.status;
+        statusEl.className = `tx-type ${esc.status === 'RELEASED' ? 'POUW_MINT' : esc.status === 'SPLIT_SETTLED' ? 'SEND' : esc.status === 'REFUNDED' ? 'ESCROW_REFUND' : 'ESCROW_LOCK'}`;
+      }
     };
 
     window.payInvoice = async function(invoiceId) {
@@ -10235,14 +10443,59 @@
         }
       });
 
+      // Escrow Cockpit Event Listeners
+      const cockpitSel = document.getElementById('escrowCockpitSelect');
+      const cockpitReleaseBtn = document.getElementById('cockpitReleaseBtn');
+      const cockpitRefundBtn = document.getElementById('cockpitRefundBtn');
+      const cockpitSplitBtn = document.getElementById('cockpitSplitBtn');
+      const splitSlider = document.getElementById('splitRatioSlider');
+      const splitDisplay = document.getElementById('splitRatioDisplay');
+
+      if (cockpitSel) {
+        cockpitSel.addEventListener('change', () => {
+          if (networkSnapshot && typeof window.updateEscrowCockpit === 'function') window.updateEscrowCockpit(networkSnapshot);
+        });
+      }
+
+      if (splitSlider && splitDisplay) {
+        splitSlider.addEventListener('input', () => {
+          const val = splitSlider.value;
+          splitDisplay.textContent = `${val}% Buyer / ${100 - val}% Merchant`;
+        });
+      }
+
+      if (cockpitReleaseBtn && cockpitSel) {
+        cockpitReleaseBtn.addEventListener('click', () => {
+          const escId = cockpitSel.value;
+          if (escId) window.settleProtectedEscrow(escId, 'RELEASE');
+        });
+      }
+
+      if (cockpitRefundBtn && cockpitSel) {
+        cockpitRefundBtn.addEventListener('click', () => {
+          const escId = cockpitSel.value;
+          if (escId) window.settleProtectedEscrow(escId, 'REFUND');
+        });
+      }
+
+      if (cockpitSplitBtn && cockpitSel) {
+        cockpitSplitBtn.addEventListener('click', () => {
+          const escId = cockpitSel.value;
+          const pct = splitSlider ? Number(splitSlider.value) : 50;
+          if (escId) window.settleProtectedEscrow(escId, 'SPLIT', pct);
+        });
+      }
+
       // Quick Escrow Form
       document.getElementById('quickEscrowForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        await apiCall('/api/escrow/create', 'POST', {
+        await apiCall('/api/escrows/create', 'POST', {
           buyer: document.getElementById('escBuyerInput').value.trim(),
           merchant: document.getElementById('escMerchantInput').value.trim(),
           amountVlr: parseFloat(document.getElementById('escAmountInput').value),
           protectionHours: parseInt(document.getElementById('escHoursInput').value, 10),
+          autoReleaseHours: parseInt(document.getElementById('escHoursInput').value, 10),
+          itemTitle: document.getElementById('escMemoInput').value.trim(),
           memo: document.getElementById('escMemoInput').value.trim()
         });
         renderSnapshot();
@@ -12365,6 +12618,28 @@
                 memo: { type: 'string', description: 'Order memo or invoice description' }
               },
               required: ['buyer', 'merchant', 'amount']
+            }
+          }
+        },
+        vaelor_protected_escrow: {
+          cli: 'vaelor-cli escrow release esc_53ac04ff8fff0fd7',
+          args: '{\n  "action": "create",\n  "buyer": "@citizen",\n  "merchant": "@sprig",\n  "amount": 35.0,\n  "itemTitle": "Organic Espresso Beans Batch #757",\n  "autoReleaseHours": 72\n}',
+          schema: {
+            name: 'vaelor_protected_escrow',
+            description: 'Manage zero-penalty protected commerce escrows on Vaelor L1. Actions: "create", "release" (100% payout to merchant + buyer cashback), "refund" (100% refund to buyer with $0 merchant penalty), or "split" (fair pro-rata split resolution with $0 dispute fee).',
+            parameters: {
+              type: 'object',
+              properties: {
+                action: { type: 'string', enum: ['create', 'release', 'refund', 'split'] },
+                buyer: { type: 'string', description: 'Buyer @handle' },
+                merchant: { type: 'string', description: 'Merchant @handle' },
+                amount: { type: 'number', description: 'Amount in ◈ VLR' },
+                escrowId: { type: 'string', description: 'Escrow ID to resolve' },
+                refundPct: { type: 'number', description: 'Buyer refund percentage for split (0-100)' },
+                itemTitle: { type: 'string', description: 'Deliverable item title' },
+                autoReleaseHours: { type: 'number', description: 'Protection window duration in hours' }
+              },
+              required: ['action']
             }
           }
         }

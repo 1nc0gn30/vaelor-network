@@ -1681,7 +1681,7 @@ assert(snapAfterCredit.totalCreditRepayCount >= 1, 'Snapshot must report totalCr
 
   // 1. MCP Tools Schema & Registration Verification
   assert(Array.isArray(VAELOR_TOOLS), 'VAELOR_TOOLS must be an array');
-  assert(VAELOR_TOOLS.length >= 12, 'Must expose at least 12 Vaelor Layer-1 MCP tools');
+  assert(VAELOR_TOOLS.length >= 13, 'Must expose at least 13 Vaelor Layer-1 MCP tools');
 
   const toolNames = VAELOR_TOOLS.map((t) => t.name);
   const expectedTools = [
@@ -1696,7 +1696,8 @@ assert(snapAfterCredit.totalCreditRepayCount >= 1, 'Snapshot must report totalCr
     'vaelor_post_agent_bounty',
     'vaelor_send_shielded',
     'vaelor_send_creator_tip',
-    'vaelor_merchant_fx_checkout'
+    'vaelor_merchant_fx_checkout',
+    'vaelor_protected_escrow'
   ];
   for (const name of expectedTools) {
     assert(toolNames.includes(name), `MCP tool '${name}' must be registered`);
@@ -2231,8 +2232,155 @@ assert(snapAfterCredit.totalCreditRepayCount >= 1, 'Snapshot must report totalCr
   const reloadedSettlements = nodeFxReloaded.getMerchantFxSettlements('@sprig');
   assert(reloadedSettlements.length >= 2, 'Settlement history for @sprig must persist across reload');
 
+  // ==========================================
+  // FEATURE 28: Zero-Penalty Protected Commerce Escrow & Instant Split-Resolution
+  // ==========================================
+  console.log('\n--- Running Feature 28: Zero-Penalty Protected Commerce Escrow & Instant Split-Resolution ---');
+
+  // Fund @citizen with 500 VLR from @neal for testing
+  nodeFxReloaded.transfer({ from: '@neal', to: '@citizen', amountVlr: 500.0, memo: 'Fund @citizen for protected escrow testing' });
+
+  // 1. Create Protected Escrow (Positional and Object Arguments)
+  const pe1 = nodeFxReloaded.createProtectedEscrow('@citizen', '@sprig', 50.0, 'Hardware Order #1', 72);
+  assert.strictEqual(pe1.ok, true);
+  assert.strictEqual(pe1.buyer, '@citizen');
+  assert.strictEqual(pe1.merchant, '@sprig');
+  assert.strictEqual(pe1.amountVlr, 50.0);
+  assert.strictEqual(pe1.itemTitle, 'Hardware Order #1');
+  assert.strictEqual(pe1.autoReleaseHours, 72);
+  assert.strictEqual(pe1.status, 'LOCKED');
+  assert.strictEqual(pe1.block.type, 'ESCROW_CREATE');
+  assert.strictEqual(pe1.block.signatureValid, true);
+  assert.strictEqual(pe1.block.quorumCertificate.status, 'FINALIZED_BFT');
+  assert.strictEqual(pe1.block.quorumCertificate.approvals, 5);
+
+  const pe2 = nodeFxReloaded.createProtectedEscrow({
+    buyer: '@citizen',
+    merchant: '@zoth',
+    amountVlr: 60.0,
+    itemTitle: 'Edge Server 1U Compute Cluster',
+    autoReleaseHours: 48
+  });
+  assert.strictEqual(pe2.ok, true);
+  assert.strictEqual(pe2.status, 'LOCKED');
+
+  const pe3 = nodeFxReloaded.createProtectedEscrow('@citizen', '@sprig', 40.0, 'Artisan Espresso Catering Batch', 72);
+  assert.strictEqual(pe3.ok, true);
+  assert.strictEqual(pe3.status, 'LOCKED');
+
+  // 2. Resolve Protected Escrow with RELEASE (100% to merchant + dynamic loyalty cashback)
+  const citBalBeforeRel = nodeFxReloaded.resolveAccount('@citizen').balanceVael;
+  const sprigBalBeforeRel = nodeFxReloaded.resolveAccount('@sprig').balanceVael;
+
+  const relRes = nodeFxReloaded.resolveProtectedEscrow(pe1.escrowId, 'RELEASE');
+  assert.strictEqual(relRes.ok, true);
+  assert.strictEqual(relRes.resolutionType, 'RELEASE');
+  assert.strictEqual(relRes.status, 'RELEASED');
+  assert.strictEqual(relRes.merchantAmountVlr, 50.0);
+  assert.strictEqual(relRes.buyerRefundVlr, 0);
+
+  // Merchant received 100% of 50.0 VLR ($0 fee)
+  const sprigBalAfterRel = nodeFxReloaded.resolveAccount('@sprig').balanceVael;
+  assert.strictEqual(sprigBalAfterRel, sprigBalBeforeRel + 50_000_000);
+
+  // Buyer earned dynamic loyalty cashback (Citizen is Sovereign Diamond 5.0% -> 2.5 VLR)
+  assert.strictEqual(relRes.cashbackVlr, 2.5);
+  const citBalAfterRel = nodeFxReloaded.resolveAccount('@citizen').balanceVael;
+  assert.strictEqual(citBalAfterRel, citBalBeforeRel + 2_500_000);
+
+  // Attested with 5-validator BFT quorum
+  assert.strictEqual(relRes.block.type, 'ESCROW_RESOLVE');
+  assert.strictEqual(relRes.block.quorumCertificate.approvals, 5);
+
+  // 3. Resolve Protected Escrow with REFUND (100% to buyer with $0 merchant penalty)
+  const citBalBeforeRef = nodeFxReloaded.resolveAccount('@citizen').balanceVael;
+  const zothBalBeforeRef = nodeFxReloaded.resolveAccount('@zoth').balanceVael;
+
+  const refRes = nodeFxReloaded.resolveProtectedEscrow(pe2.escrowId, 'REFUND');
+  assert.strictEqual(refRes.ok, true);
+  assert.strictEqual(refRes.resolutionType, 'REFUND');
+  assert.strictEqual(refRes.status, 'REFUNDED');
+  assert.strictEqual(refRes.buyerRefundVlr, 60.0);
+  assert.strictEqual(refRes.merchantAmountVlr, 0);
+
+  // Buyer balance restored
+  const citBalAfterRef = nodeFxReloaded.resolveAccount('@citizen').balanceVael;
+  assert.strictEqual(citBalAfterRef, citBalBeforeRef + 60_000_000);
+
+  // Merchant charged $0 chargeback penalty
+  const zothBalAfterRef = nodeFxReloaded.resolveAccount('@zoth').balanceVael;
+  assert.strictEqual(zothBalAfterRef, zothBalBeforeRef);
+  assert.strictEqual(refRes.block.data.chargebackPenaltyUsd, 0);
+  assert.strictEqual(refRes.block.quorumCertificate.approvals, 5);
+
+  // 4. Resolve Protected Escrow with SPLIT (50/50 fair resolution in <20ms with $0 dispute fee)
+  const citBalBeforeSplit = nodeFxReloaded.resolveAccount('@citizen').balanceVael;
+  const sprigBalBeforeSplit = nodeFxReloaded.resolveAccount('@sprig').balanceVael;
+
+  const splitRes = nodeFxReloaded.resolveProtectedEscrow(pe3.escrowId, 'SPLIT', 50);
+  assert.strictEqual(splitRes.ok, true);
+  assert.strictEqual(splitRes.resolutionType, 'SPLIT');
+  assert.strictEqual(splitRes.status, 'SPLIT_SETTLED');
+  assert.strictEqual(splitRes.refundPct, 50);
+  assert.strictEqual(splitRes.buyerRefundVlr, 20.0);
+  assert.strictEqual(splitRes.merchantAmountVlr, 20.0);
+
+  // Buyer got 20 VLR refund + dynamic cashback on merchant's 20 VLR portion (5% of 20 = 1.0 VLR)
+  const citBalAfterSplit = nodeFxReloaded.resolveAccount('@citizen').balanceVael;
+  assert.strictEqual(citBalAfterSplit, citBalBeforeSplit + 20_000_000 + 1_000_000);
+
+  // Merchant received 20.0 VLR
+  const sprigBalAfterSplit = nodeFxReloaded.resolveAccount('@sprig').balanceVael;
+  assert.strictEqual(sprigBalAfterSplit, sprigBalBeforeSplit + 20_000_000);
+  assert.strictEqual(splitRes.block.data.disputeFeeUsd, 0);
+  assert.strictEqual(splitRes.block.quorumCertificate.approvals, 5);
+
+  // 5. Test MCP Tool #13: vaelor_protected_escrow
+  const mcpEscCreate = executeTool(nodeFxReloaded, 'vaelor_protected_escrow', {
+    action: 'create',
+    buyer: '@citizen',
+    merchant: '@sprig',
+    amount: 30.0,
+    itemTitle: 'MCP Hardware Prototype Order',
+    autoReleaseHours: 72
+  });
+  assert.strictEqual(mcpEscCreate.ok, true);
+  assert.strictEqual(mcpEscCreate.action, 'create');
+  assert.strictEqual(mcpEscCreate.amountVlr, 30.0);
+
+  const mcpEscRel = executeTool(nodeFxReloaded, 'vaelor_protected_escrow', {
+    action: 'release',
+    escrowId: mcpEscCreate.escrowId
+  });
+  assert.strictEqual(mcpEscRel.ok, true);
+  assert.strictEqual(mcpEscRel.resolutionType, 'RELEASE');
+  assert.strictEqual(mcpEscRel.merchantAmountVlr, 30.0);
+  assert(mcpEscRel.cashbackVlr > 0, 'MCP release must disburse buyer loyalty cashback');
+
+  // 6. Test CLI Subcommand: vaelor-cli escrow
+  const cliEscRaw = execSync(`node "${cliBin}" --offline --json escrow create @citizen @sprig 15.0 "CLI protected order" 72`, execOpts).toString();
+  const cliEsc = JSON.parse(cliEscRaw);
+  assert.strictEqual(cliEsc.ok, true);
+  assert.strictEqual(cliEsc.amountVlr, 15.0);
+
+  const cliSplitRaw = execSync(`node "${cliBin}" --offline --json escrow split ${cliEsc.escrowId} 50`, execOpts).toString();
+  const cliSplit = JSON.parse(cliSplitRaw);
+  assert.strictEqual(cliSplit.ok, true);
+  assert.strictEqual(cliSplit.status, 'SPLIT_SETTLED');
+  assert.strictEqual(cliSplit.buyerRefundVlr, 7.5);
+
+  const cliHelpEsc = execSync(`node "${cliBin}" help`, execOpts).toString().replace(/\x1b\[[0-9;]*m/g, '');
+  assert(cliHelpEsc.includes('escrow <create|release|refund|split|list>'), 'CLI help must include escrow command');
+
+  // 7. State Persistence across Save & Reload
+  const nodeEscrowReloaded = new VaelorLatticeNode(tmpFile);
+  const reloadedEscrows = nodeEscrowReloaded.getProtectedEscrows();
+  assert(reloadedEscrows.length >= 3, 'Must persist protected escrows across state reload');
+  const reloadedPe1 = nodeEscrowReloaded.getProtectedEscrow(pe1.escrowId);
+  assert.strictEqual(reloadedPe1.status, 'RELEASED', 'Settled escrow status must persist');
+
   if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-  console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 12-Tool MCP Server, vaelor-cli, Creator Feeless Tip Jars, Loyalty Multiplier Tiers & Multi-Currency Merchant FX Auto-Sweep tests PASSED (27/27)!');
+  console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 13-Tool MCP Server, vaelor-cli, Creator Feeless Tip Jars, Loyalty Multiplier Tiers, Multi-Currency Merchant FX & Zero-Penalty Protected Escrows tests PASSED (28/28)!');
 })().catch((err) => {
   console.error('Test Suite Failed:', err);
   if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);

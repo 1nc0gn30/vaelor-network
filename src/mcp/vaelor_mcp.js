@@ -335,6 +335,53 @@ const VAELOR_TOOLS = [
       },
       required: ['buyer', 'merchant']
     }
+  },
+  {
+    name: 'vaelor_protected_escrow',
+    description: 'Manage zero-penalty protected commerce escrows on Vaelor L1. Actions: "create" (lock funds in escrow), "release" (100% payout to merchant + dynamic buyer loyalty cashback), "refund" (100% refund to buyer with $0 merchant penalty), or "split" (fair pro-rata split resolution with $0 dispute fee).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['create', 'release', 'refund', 'split'],
+          description: 'Escrow action to perform: "create", "release", "refund", or "split"'
+        },
+        buyer: {
+          type: 'string',
+          description: 'Buyer @handle (e.g. "@citizen") for create'
+        },
+        merchant: {
+          type: 'string',
+          description: 'Merchant @handle (e.g. "@sprig", "@zoth") for create'
+        },
+        amount: {
+          type: 'number',
+          description: 'Escrow amount in ◈ VLR'
+        },
+        amountVlr: {
+          type: 'number',
+          description: 'Alias for escrow amount in ◈ VLR'
+        },
+        escrowId: {
+          type: 'string',
+          description: 'Unique escrow ID (e.g. "esc_..." or "escrow_...") for release/refund/split'
+        },
+        refundPct: {
+          type: 'number',
+          description: 'Buyer refund percentage for "split" action (0 - 100, default: 50)'
+        },
+        itemTitle: {
+          type: 'string',
+          description: 'Title of goods, services, or milestone deliverable'
+        },
+        autoReleaseHours: {
+          type: 'number',
+          description: 'Protection window duration in hours (default: 72)'
+        }
+      },
+      required: ['action']
+    }
   }
 ];
 
@@ -669,6 +716,109 @@ function executeTool(node, toolName, args = {}) {
         fxBlockHash: res.fxBlock.hash,
         finalityMs: '<20ms'
       };
+    }
+
+    case 'vaelor_protected_escrow': {
+      const action = String(args.action || 'create').toLowerCase().trim();
+
+      if (action === 'create') {
+        const buyer = String(args.buyer || args.from || '').trim();
+        const merchant = String(args.merchant || args.to || '').trim();
+        const amount = Number(args.amount !== undefined ? args.amount : args.amountVlr);
+        if (!buyer || !merchant || !Number.isFinite(amount) || amount <= 0) {
+          throw new Error('Valid "buyer", "merchant", and positive "amount" are required for escrow create');
+        }
+
+        const res = node.createProtectedEscrow(
+          buyer,
+          merchant,
+          amount,
+          args.itemTitle || args.title || args.memo || 'Protected Commerce Order',
+          args.autoReleaseHours || args.protectionHours || 72
+        );
+
+        return {
+          ok: true,
+          action: 'create',
+          escrowId: res.escrow.id,
+          escrow: res.escrow,
+          buyer: res.escrow.buyerHandle,
+          merchant: res.escrow.merchantHandle,
+          amountVlr: res.escrow.amountVlr,
+          itemTitle: res.escrow.itemTitle,
+          autoReleaseHours: res.escrow.autoReleaseHours,
+          status: res.escrow.status,
+          lockBlockHash: res.lockBlock ? res.lockBlock.hash : null,
+          finalityMs: '<20ms'
+        };
+      } else if (action === 'release') {
+        const escrowId = String(args.escrowId || args.id || '').trim();
+        if (!escrowId) throw new Error('"escrowId" is required for escrow release');
+
+        const res = node.resolveProtectedEscrow(escrowId, 'RELEASE', 0);
+        return {
+          ok: true,
+          action: 'release',
+          escrowId: res.escrowId,
+          resolutionType: 'RELEASE',
+          buyer: res.buyer,
+          merchant: res.merchant,
+          amountVlr: res.amountVlr,
+          merchantAmountVlr: res.merchantAmountVlr,
+          cashbackVlr: res.cashbackVlr,
+          status: res.status,
+          blockHash: res.block ? res.block.hash : null,
+          gasFeeUsd: '$0.00 Gas',
+          finalityMs: '<20ms'
+        };
+      } else if (action === 'refund') {
+        const escrowId = String(args.escrowId || args.id || '').trim();
+        if (!escrowId) throw new Error('"escrowId" is required for escrow refund');
+
+        const res = node.resolveProtectedEscrow(escrowId, 'REFUND', 100);
+        return {
+          ok: true,
+          action: 'refund',
+          escrowId: res.escrowId,
+          resolutionType: 'REFUND',
+          buyer: res.buyer,
+          merchant: res.merchant,
+          amountVlr: res.amountVlr,
+          buyerRefundVlr: res.buyerRefundVlr,
+          chargebackPenaltyUsd: 0,
+          status: res.status,
+          blockHash: res.block ? res.block.hash : null,
+          gasFeeUsd: '$0.00 Gas',
+          finalityMs: '<20ms'
+        };
+      } else if (action === 'split') {
+        const escrowId = String(args.escrowId || args.id || '').trim();
+        if (!escrowId) throw new Error('"escrowId" is required for escrow split');
+        const refundPct = args.refundPct !== undefined ? Number(args.refundPct) : 50;
+
+        const res = node.resolveProtectedEscrow(escrowId, 'SPLIT', refundPct);
+        return {
+          ok: true,
+          action: 'split',
+          escrowId: res.escrowId,
+          resolutionType: 'SPLIT',
+          refundPct: res.refundPct,
+          buyer: res.buyer,
+          merchant: res.merchant,
+          amountVlr: res.amountVlr,
+          buyerRefundVlr: res.buyerRefundVlr,
+          merchantAmountVlr: res.merchantAmountVlr,
+          cashbackVlr: res.cashbackVlr,
+          arbitrationFeeUsd: 0,
+          chargebackPenaltyUsd: 0,
+          status: res.status,
+          blockHash: res.block ? res.block.hash : null,
+          gasFeeUsd: '$0.00 Gas',
+          finalityMs: '<20ms'
+        };
+      } else {
+        throw new Error(`Unsupported escrow action '${action}': must be 'create', 'release', 'refund', or 'split'`);
+      }
     }
 
     default:

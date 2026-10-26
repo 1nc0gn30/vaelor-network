@@ -166,18 +166,45 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    if (pathname === '/api/escrow/create' && req.method === 'POST') {
+    if ((pathname === '/api/escrows' || pathname === '/api/escrow') && req.method === 'GET') {
+      const handle = parsedUrl.searchParams.get('handle') || parsedUrl.searchParams.get('user');
+      const escrows = node.getProtectedEscrows(handle);
+      return sendJson(res, 200, {
+        ok: true,
+        escrows,
+        count: escrows.length,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if ((pathname === '/api/escrows/create' || pathname === '/api/escrow/create') && req.method === 'POST') {
       const body = await readJsonBody(req);
       const result = node.createProtectedEscrow({
-        buyer: body.buyer,
-        merchant: body.merchant,
-        amountVlr: body.amountVlr,
-        memo: body.memo,
-        protectionHours: body.protectionHours
+        buyer: body.buyer || body.buyerHandle || body.from,
+        merchant: body.merchant || body.merchantHandle || body.to,
+        amountVlr: body.amountVlr !== undefined ? body.amountVlr : body.amount,
+        itemTitle: body.itemTitle || body.title || body.memo || 'Hardware Order',
+        autoReleaseHours: body.autoReleaseHours || body.protectionHours || 72
       });
       return sendJson(res, 200, {
         ok: true,
         result,
+        escrow: result.escrow,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if ((pathname === '/api/escrows/resolve' || pathname === '/api/escrow/resolve') && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.resolveProtectedEscrow(
+        body.escrowId || body.id,
+        body.resolutionType || body.action || body.type || 'RELEASE',
+        body.refundPct !== undefined ? body.refundPct : (body.buyerRefundPct || 0)
+      );
+      return sendJson(res, 200, {
+        ok: true,
+        result,
+        escrow: result.escrow,
         snapshot: node.getNetworkSnapshot()
       });
     }
@@ -191,6 +218,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         ok: true,
         result,
+        escrow: result.escrow,
         snapshot: node.getNetworkSnapshot()
       });
     }
@@ -204,6 +232,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         ok: true,
         result,
+        escrow: result.escrow,
         snapshot: node.getNetworkSnapshot()
       });
     }

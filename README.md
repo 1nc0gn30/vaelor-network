@@ -251,7 +251,9 @@ The Vaelor daemon exposes a high-performance, JSON-over-HTTP REST RPC interface:
 | `GET` | `/api/account/:handle` | Balance, recent blocks, escrow locks, staking summary | URL param `:handle` (`@neal`) |
 | `POST` | `/api/register` | Register new `@handle` with Ed25519 public key | `{ handle, displayName, initialGrantVlr }` |
 | `POST` | `/api/transfer` | Execute sub-20ms feeless transfer ($0 gas) | `{ from, to, amountVlr, memo }` |
-| `POST` | `/api/escrows` | Create protected-pay escrow with dispute window | `{ buyer, merchant, amountVlr, protectionHours, memo }` |
+| `GET` | `/api/escrows` | List active & settled zero-penalty protected escrows | Optional query `?handle=@citizen` |
+| `POST` | `/api/escrows/create` | Lock funds in zero-penalty protected commerce escrow | `{ buyer, merchant, amountVlr, itemTitle, autoReleaseHours }` |
+| `POST` | `/api/escrows/resolve` | Instant resolution (`RELEASE`, `REFUND`, `SPLIT`) with $0 merchant penalty | `{ escrowId, resolutionType, refundPct }` |
 | `POST` | `/api/escrows/release` | Buyer releases escrowed funds to merchant | `{ escrowId, caller }` |
 | `POST` | `/api/escrows/refund` | Buyer triggers 1-click refund prior to delivery | `{ escrowId, reason }` |
 | `POST` | `/api/pouw/mint` | Submit computational proof artifact to mint VLR | `{ worker, workType, taskLabel, artifactPayload }` |
@@ -296,7 +298,7 @@ The Vaelor daemon exposes a high-performance, JSON-over-HTTP REST RPC interface:
 | `GET` | `/api/merchant-fx/:handle`| Fetch merchant FX auto-sweep split rules & history | URL param `:handle` |
 | `POST` | `/api/merchant-fx/config` | Configure merchant FX split rule ($usd\% + vault\% + liquid\% = 100\%$) | `{ merchant, usdPct, vaultStakePct, liquidVlrPct }` |
 | `POST` | `/api/merchant-fx/checkout`| Execute feeless merchant FX checkout with dynamic split & buyer cashback | `{ buyer, merchant, amountVlr, memo }` |
-| `GET` | `/api/mcp/tools` | List all 12 Vaelor Layer-1 MCP tools & schemas | None |
+| `GET` | `/api/mcp/tools` | List all 13 Vaelor Layer-1 MCP tools & schemas | None |
 | `POST` | `/api/mcp/call` | Call Vaelor MCP tool (supports REST & JSON-RPC 2.0) | `{ tool, arguments }` or JSON-RPC format |
 
 ---
@@ -405,9 +407,26 @@ When a buyer checks out with a merchant:
 
 ---
 
-## 🤖 12-Tool Model Context Protocol (MCP) Server & CLI
+## 🛡️ Zero-Penalty Protected Commerce Escrow & Instant Split-Resolution (`ESCROW_CREATE` / `ESCROW_RESOLVE`)
 
-Vaelor exposes an official 12-tool Model Context Protocol server enabling Cursor, Claude Code, Windsurf, Hermes, and autonomous AI agents to interact with the Account-Lattice:
+Credit card networks impose predatory **$15–$25 chargeback fees** directly onto merchants, while raw Bitcoin and Solana leave buyers completely vulnerable to fraud and non-delivery. Vaelor resolves both simultaneously directly on Layer-1:
+
+### Three Zero-Interchange Dispute & Resolution Rails:
+1. **`RELEASE` (100% Payout + Loyalty Rebate)**:
+   - 100% of escrowed `amountVlr` is settled directly to the merchant's personal DAG chain with **$0.00 gas and zero merchant interchange fees**.
+   - The buyer automatically earns an instant **2.50% to 5.00% dynamic loyalty cashback rebate** (`CASHBACK_REBATE`) based on their active Sovereign Tier (`BRONZE` to `SOVEREIGN_DIAMOND`).
+2. **`REFUND` (Zero-Penalty 100% Buyer Return)**:
+   - 100% of escrowed `amountVlr` is returned immediately to the buyer.
+   - The merchant pays strictly **$0.00 chargeback penalty** (saving $15–$25 per disputed transaction compared to Visa or Stripe).
+3. **`SPLIT` (Sub-20ms Amicable Pro-Rata Settlement)**:
+   - Supports any custom percentage split ($refundPct\% \text{ to buyer} \parallel (100 - refundPct)\% \text{ to merchant}$) settled atomically in under 20ms with strictly **$0.00 dispute arbitration fees**.
+   - Both parties receive cryptographically signed `ESCROW_RESOLVE` micro-blocks certified by 5-validator BFT quorum.
+
+---
+
+## 🤖 13-Tool Model Context Protocol (MCP) Server & CLI
+
+Vaelor exposes an official 13-tool Model Context Protocol server enabling Cursor, Claude Code, Windsurf, Hermes, and autonomous AI agents to interact with the Account-Lattice:
 
 1. `vaelor_network_status`: Circulating supply, 5-validator BFT quorum status, savings TVL, gas saved.
 2. `vaelor_account_balance`: Liquid balance, staked savings, credit score, recent blocks.
@@ -421,8 +440,9 @@ Vaelor exposes an official 12-tool Model Context Protocol server enabling Cursor
 10. `vaelor_send_shielded`: Confidential transfer using Pedersen commitments.
 11. `vaelor_send_creator_tip`: Feeless micro-patronage with dynamic loyalty cashback rebate.
 12. `vaelor_merchant_fx_checkout`: Multi-currency merchant FX auto-split checkout with buyer loyalty rebate.
+13. `vaelor_protected_escrow`: Zero-penalty protected commerce escrow (create, release + cashback, refund, split).
 
-### Sovereign CLI: `vaelor-cli tip` & `vaelor-cli fx`
+### Sovereign CLI: `vaelor-cli tip`, `vaelor-cli fx` & `vaelor-cli escrow`
 ```bash
 # Send feeless tip with dynamic cashback rebate
 vaelor-cli tip @citizen @sprig 25.0 "Patronage for artisan cold brew"
@@ -430,8 +450,20 @@ vaelor-cli tip @citizen @sprig 25.0 "Patronage for artisan cold brew"
 # Execute multi-currency merchant FX auto-split checkout
 vaelor-cli fx @citizen @sprig 50.0 "Catering deposit with 70% USD / 20% Vault / 10% Liquid split"
 
-# Machine-readable JSON output
-vaelor-cli --json fx @citizen @sprig 50.0 "Catering deposit"
+# Create a 72-hour zero-penalty protected commerce escrow
+vaelor-cli escrow create @citizen @sprig 35.0 "Artisan Espresso Beans Batch #757" 72
+
+# Release escrow with 100% payout to merchant and dynamic cashback to buyer
+vaelor-cli escrow release esc_4e8f1672e8933c88
+
+# 1-click zero-fee refund with $0 penalty to merchant
+vaelor-cli escrow refund esc_4e8f1672e8933c88
+
+# Instant 50/50 amicable dispute split
+vaelor-cli escrow split esc_4a5563cd58aa1910 50
+
+# List active and settled protected escrows
+vaelor-cli escrow list @citizen
 ```
 
 ---
@@ -440,7 +472,7 @@ vaelor-cli --json fx @citizen @sprig 50.0 "Catering deposit"
 
 ### 1. Run the Cryptographic & DAG Verification Suite
 
-The comprehensive automated test suite validates all 27 features, including Ed25519 signatures, Pedersen commitments, 5-Validator BFT Quorum certificates, credit line underwriting, drop-in SDK, 12 MCP tools, `vaelor-cli`, creator feeless tip jars, dynamic loyalty cashback tiers, and multi-currency merchant FX treasury auto-sweep:
+The comprehensive automated test suite validates all 28 features, including Ed25519 signatures, Pedersen commitments, 5-Validator BFT Quorum certificates, credit line underwriting, drop-in SDK, 13 MCP tools, `vaelor-cli`, creator feeless tip jars, dynamic loyalty cashback tiers, multi-currency merchant FX treasury auto-sweep, and zero-penalty protected commerce escrows:
 
 ```bash
 cd /home/zoth/NullAITech/vaelor-network
@@ -467,7 +499,9 @@ Testing Feature 24: 10-Tool Vaelor L1 MCP Server & Sovereign Terminal CLI...
 --- Running Feature 26: Sovereign Consumer Loyalty & Multiplier Tiers ---
 
 --- Running Feature 27: Programmable Merchant FX Auto-Conversion ---
-✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 12-Tool MCP Server, vaelor-cli, Creator Feeless Tip Jars, Loyalty Multiplier Tiers & Multi-Currency Merchant FX Auto-Sweep tests PASSED (27/27)!
+
+--- Running Feature 28: Zero-Penalty Protected Commerce Escrow & Instant Split-Resolution ---
+✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 13-Tool MCP Server, vaelor-cli, Creator Feeless Tip Jars, Loyalty Multiplier Tiers, Multi-Currency Merchant FX & Zero-Penalty Protected Escrows tests PASSED (28/28)!
 ```
 
 ### 2. Launch the Vaelor Sovereign Node & Explorer

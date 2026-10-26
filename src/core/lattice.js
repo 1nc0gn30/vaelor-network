@@ -459,6 +459,10 @@ class VaelorLatticeNode {
             this._seedMerchantFxRules();
           }
 
+          if (!this.state.escrows || Object.keys(this.state.escrows).length === 0) {
+            this._seedProtectedEscrows();
+          }
+
           this._save();
           return;
         }
@@ -715,7 +719,26 @@ class VaelorLatticeNode {
       this._seedMerchantFxRules();
     }
 
+    if (!this.state.escrows || Object.keys(this.state.escrows).length === 0) {
+      this._seedProtectedEscrows();
+    }
+
     this._save();
+  }
+
+  _seedProtectedEscrows() {
+    this.state.escrows = this.state.escrows || {};
+    if (Object.keys(this.state.escrows).length === 0) {
+      try {
+        this.createProtectedEscrow(
+          '@citizen',
+          '@sprig',
+          42.5,
+          'Sprig Kitchen Farm-to-Table Harvest Order #757-884',
+          72
+        );
+      } catch (e) {}
+    }
   }
 
   _seedMerchantDirectory() {
@@ -1215,23 +1238,41 @@ class VaelorLatticeNode {
   }
 
   /**
-   * Feature #1: Native Layer-1 Protected-Pay Escrow & Chargeback Window
-   * Gives buyers credit-card grade protection with $0 merchant interchange fees.
+   * Feature #1 & #28: Zero-Penalty Protected Commerce Escrow & Instant Split-Resolution
+   * Solves merchant chargeback penalties ($15-$25 fees) and buyer non-delivery risks natively on Layer-1.
+   * Supports RELEASE (100% to merchant + dynamic buyer loyalty cashback),
+   * REFUND (100% to buyer with $0 chargeback penalty to merchant),
+   * and SPLIT (custom fair split in <20ms with $0 dispute fee).
    */
-  createProtectedEscrow({ buyer, merchant, amountVlr, memo = '', protectionHours = 24 }) {
+  createProtectedEscrow(buyerInput, merchantInput, amountVlr, itemTitle = 'Hardware Order', autoReleaseHours = 72) {
+    let buyer = buyerInput;
+    let merchant = merchantInput;
+    let amt = amountVlr;
+    let title = itemTitle;
+    let hours = autoReleaseHours;
+
+    if (buyerInput && typeof buyerInput === 'object' && !Array.isArray(buyerInput)) {
+      buyer = buyerInput.buyer || buyerInput.buyerHandle || buyerInput.from;
+      merchant = buyerInput.merchant || buyerInput.merchantHandle || buyerInput.to;
+      amt = buyerInput.amountVlr !== undefined ? buyerInput.amountVlr : buyerInput.amount;
+      title = buyerInput.itemTitle || buyerInput.title || buyerInput.memo || 'Hardware Order';
+      hours = buyerInput.autoReleaseHours || buyerInput.protectionHours || 72;
+    }
+
     const buyerAcc = this.resolveAccount(buyer);
-    if (!buyerAcc) throw new Error(`Buyer account '${buyer}' not found`);
+    if (!buyerAcc) throw new Error(`Buyer account '${buyer}' not found on lattice`);
+
     let merchantAcc = this.resolveAccount(merchant);
     if (!merchantAcc) {
       const normM = this.normalizeHandle(merchant);
       if (normM.startsWith('@')) {
         merchantAcc = this.registerAccount({ handle: normM, displayName: normM, initialGrantVlr: 0 });
       } else {
-        throw new Error(`Merchant account '${merchant}' not found`);
+        throw new Error(`Merchant account '${merchant}' not found on lattice`);
       }
     }
 
-    const amountNum = Number(amountVlr);
+    const amountNum = Number(amt);
     if (!Number.isFinite(amountNum) || amountNum <= 0) {
       throw new Error('Escrow amount must be > 0 VLR');
     }
@@ -1240,103 +1281,281 @@ class VaelorLatticeNode {
       throw new Error(`Insufficient balance: ${buyerAcc.handle} has ${(buyerAcc.balanceVael / VAEL_PER_VLR).toFixed(2)} VLR`);
     }
 
-    const hrs = Math.max(1, Math.min(720, Number(protectionHours) || 24));
+    const hrs = Math.max(1, Math.min(720, Number(hours) || 72));
     const createdAt = new Date();
     const expiresAt = new Date(createdAt.getTime() + hrs * 3600 * 1000);
     const escrowId = 'esc_' + sha256Hex(`${buyerAcc.address}:${merchantAcc.address}:${Date.now()}:${Math.random()}`).slice(0, 16);
 
     buyerAcc.balanceVael -= amountVael;
-    buyerAcc.lockedEscrowVael += amountVael;
+    buyerAcc.lockedEscrowVael = (buyerAcc.lockedEscrowVael || 0) + amountVael;
 
-    const lockBlock = this._appendAccountBlock(buyerAcc, 'ESCROW_LOCK', {
+    const lockBlock = this._appendAccountBlock(buyerAcc, 'ESCROW_CREATE', {
       escrowId,
+      buyerHandle: buyerAcc.handle,
       merchantAddress: merchantAcc.address,
       merchantHandle: merchantAcc.handle,
       amountVlr: +(amountVael / VAEL_PER_VLR).toFixed(6),
+      itemTitle: String(title || 'Hardware Order').slice(0, 240),
+      memo: String(title || 'Hardware Order').slice(0, 240),
       protectionHours: hrs,
-      expiresAt: expiresAt.toISOString(),
-      memo: String(memo || '').slice(0, 240)
+      autoReleaseHours: hrs,
+      expiresAt: expiresAt.toISOString()
     });
 
     const escrowRecord = {
       id: escrowId,
+      escrowId,
       buyerAddress: buyerAcc.address,
       buyerHandle: buyerAcc.handle,
       merchantAddress: merchantAcc.address,
       merchantHandle: merchantAcc.handle,
       amountVael,
       amountVlr: +(amountVael / VAEL_PER_VLR).toFixed(6),
-      memo: String(memo || '').slice(0, 240),
+      itemTitle: String(title || 'Hardware Order').slice(0, 240),
+      memo: String(title || 'Hardware Order').slice(0, 240),
       protectionHours: hrs,
+      autoReleaseHours: hrs,
       createdAt: createdAt.toISOString(),
       expiresAt: expiresAt.toISOString(),
       status: 'LOCKED',
       lockBlockHash: lockBlock.hash,
       deliveryProofHash: null,
+      resolutionType: null,
+      refundPct: null,
+      buyerRefundVlr: 0,
+      merchantAmountVlr: 0,
+      cashbackVlr: 0,
       settledAt: null,
       settlementBlockHash: null
     };
 
+    this.state.escrows = this.state.escrows || {};
     this.state.escrows[escrowId] = escrowRecord;
     this._save();
-    return { escrow: escrowRecord, lockBlock };
+
+    return {
+      ok: true,
+      escrowId,
+      escrow: escrowRecord,
+      lockBlock,
+      block: lockBlock,
+      buyer: buyerAcc.handle,
+      merchant: merchantAcc.handle,
+      amountVlr: escrowRecord.amountVlr,
+      itemTitle: escrowRecord.itemTitle,
+      autoReleaseHours: hrs,
+      status: 'LOCKED'
+    };
   }
 
-  releaseEscrow({ escrowId, deliveryProof = '' }) {
+  resolveProtectedEscrow(escrowIdInput, resolutionType = 'RELEASE', refundPct = 0) {
+    let escrowId = escrowIdInput;
+    let resType = resolutionType;
+    let pct = refundPct;
+
+    if (escrowIdInput && typeof escrowIdInput === 'object' && !Array.isArray(escrowIdInput)) {
+      escrowId = escrowIdInput.escrowId || escrowIdInput.id;
+      resType = escrowIdInput.resolutionType || escrowIdInput.action || escrowIdInput.type || 'RELEASE';
+      pct = escrowIdInput.refundPct !== undefined ? escrowIdInput.refundPct : 0;
+    }
+
+    this.state.escrows = this.state.escrows || {};
     const esc = this.state.escrows[escrowId];
-    if (!esc) throw new Error(`Escrow '${escrowId}' not found`);
-    if (esc.status !== 'LOCKED') throw new Error(`Escrow is already ${esc.status}`);
+    if (!esc) throw new Error(`Escrow '${escrowId}' not found on lattice`);
+    if (esc.status !== 'LOCKED') throw new Error(`Escrow '${escrowId}' is already ${esc.status}`);
 
-    const buyerAcc = this.state.accounts[esc.buyerAddress];
-    const merchantAcc = this.state.accounts[esc.merchantAddress];
-    if (!buyerAcc || !merchantAcc) throw new Error('Escrow accounts missing');
+    const buyerAcc = this.state.accounts[esc.buyerAddress] || this.resolveAccount(esc.buyerHandle);
+    const merchantAcc = this.state.accounts[esc.merchantAddress] || this.resolveAccount(esc.merchantHandle);
+    if (!buyerAcc || !merchantAcc) throw new Error('Escrow buyer or merchant account missing on lattice');
 
-    buyerAcc.lockedEscrowVael = Math.max(0, buyerAcc.lockedEscrowVael - esc.amountVael);
-    merchantAcc.balanceVael += esc.amountVael;
+    const normType = String(resType || 'RELEASE').toUpperCase().trim();
+    buyerAcc.lockedEscrowVael = Math.max(0, (buyerAcc.lockedEscrowVael || 0) - esc.amountVael);
 
-    const proofHash = deliveryProof ? sha256Hex(deliveryProof) : sha256Hex(`buyer-approved:${escrowId}:${Date.now()}`);
-    const settleBlock = this._appendAccountBlock(merchantAcc, 'ESCROW_RELEASE', {
-      escrowId,
-      buyerHandle: esc.buyerHandle,
-      amountVlr: esc.amountVlr,
-      deliveryProofHash: proofHash,
-      memo: esc.memo
-    });
+    let resolveBlock = null;
+    let cashbackBlock = null;
+    let cashbackVlr = 0;
+    let buyerRefundVlr = 0;
+    let merchantAmountVlr = 0;
 
-    esc.status = 'RELEASED';
-    esc.deliveryProofHash = proofHash;
-    esc.settledAt = new Date().toISOString();
-    esc.settlementBlockHash = settleBlock.hash;
+    if (normType === 'RELEASE') {
+      merchantAcc.balanceVael = (merchantAcc.balanceVael || 0) + esc.amountVael;
+      merchantAmountVlr = esc.amountVlr;
+      buyerRefundVlr = 0;
+
+      // Dynamic Loyalty Cashback (2.5% to 5.0%)
+      const loyalty = this.getLoyaltyProfile(buyerAcc.handle);
+      const cashbackBps = loyalty.cashbackBps || 250;
+      const cashbackVael = Math.floor((esc.amountVael * cashbackBps) / 10000);
+      cashbackVlr = +(cashbackVael / VAEL_PER_VLR).toFixed(4);
+
+      if (cashbackVael > 0) {
+        buyerAcc.balanceVael = (buyerAcc.balanceVael || 0) + cashbackVael;
+        buyerAcc.totalCashbackEarnedVael = (buyerAcc.totalCashbackEarnedVael || 0) + cashbackVael;
+        this.state.totalCashbackDistributedVael = (this.state.totalCashbackDistributedVael || 0) + cashbackVael;
+
+        cashbackBlock = this._appendAccountBlock(buyerAcc, 'CASHBACK_REBATE', {
+          escrowId: esc.id,
+          merchantHandle: esc.merchantHandle,
+          cashbackVlr,
+          cashbackBps,
+          cashbackPct: +(cashbackBps / 100).toFixed(2),
+          loyaltyTier: loyalty.tier,
+          memo: `Protected Escrow Release Loyalty Cashback (${loyalty.tier} ${(cashbackBps / 100).toFixed(2)}%)`
+        });
+      }
+
+      resolveBlock = this._appendAccountBlock(merchantAcc, 'ESCROW_RESOLVE', {
+        escrowId: esc.id,
+        resolutionType: 'RELEASE',
+        buyerHandle: esc.buyerHandle,
+        merchantHandle: esc.merchantHandle,
+        amountVlr: esc.amountVlr,
+        merchantAmountVlr: esc.amountVlr,
+        buyerRefundVlr: 0,
+        refundPct: 0,
+        chargebackPenaltyUsd: 0,
+        disputeFeeUsd: 0,
+        itemTitle: esc.itemTitle || esc.memo,
+        memo: `Protected Escrow 100% Release to ${esc.merchantHandle} ($0.00 fee)`
+      });
+
+      esc.status = 'RELEASED';
+      esc.resolutionType = 'RELEASE';
+      esc.refundPct = 0;
+      esc.buyerRefundVlr = 0;
+      esc.merchantAmountVlr = esc.amountVlr;
+      esc.cashbackVlr = cashbackVlr;
+      esc.settledAt = new Date().toISOString();
+      esc.settlementBlockHash = resolveBlock.hash;
+
+    } else if (normType === 'REFUND') {
+      buyerAcc.balanceVael = (buyerAcc.balanceVael || 0) + esc.amountVael;
+      buyerRefundVlr = esc.amountVlr;
+      merchantAmountVlr = 0;
+
+      resolveBlock = this._appendAccountBlock(buyerAcc, 'ESCROW_RESOLVE', {
+        escrowId: esc.id,
+        resolutionType: 'REFUND',
+        buyerHandle: esc.buyerHandle,
+        merchantHandle: esc.merchantHandle,
+        amountVlr: esc.amountVlr,
+        buyerRefundVlr: esc.amountVlr,
+        merchantAmountVlr: 0,
+        refundPct: 100,
+        chargebackPenaltyUsd: 0, // $0 chargeback penalty to merchant vs $15-$25 on credit cards!
+        disputeFeeUsd: 0,
+        itemTitle: esc.itemTitle || esc.memo,
+        memo: `Zero-Penalty Protected Refund: 100% returned to ${esc.buyerHandle} ($0 penalty to ${esc.merchantHandle})`
+      });
+
+      esc.status = 'REFUNDED';
+      esc.resolutionType = 'REFUND';
+      esc.refundPct = 100;
+      esc.buyerRefundVlr = esc.amountVlr;
+      esc.merchantAmountVlr = 0;
+      esc.cashbackVlr = 0;
+      esc.settledAt = new Date().toISOString();
+      esc.settlementBlockHash = resolveBlock.hash;
+
+    } else if (normType === 'SPLIT') {
+      const splitPct = Math.max(0, Math.min(100, Number(pct !== undefined ? pct : 50)));
+      const buyerVael = Math.round((esc.amountVael * splitPct) / 100);
+      const merchantVael = esc.amountVael - buyerVael;
+      buyerRefundVlr = +(buyerVael / VAEL_PER_VLR).toFixed(6);
+      merchantAmountVlr = +(merchantVael / VAEL_PER_VLR).toFixed(6);
+
+      buyerAcc.balanceVael = (buyerAcc.balanceVael || 0) + buyerVael;
+      merchantAcc.balanceVael = (merchantAcc.balanceVael || 0) + merchantVael;
+
+      if (merchantVael > 0) {
+        const loyalty = this.getLoyaltyProfile(buyerAcc.handle);
+        const cashbackBps = loyalty.cashbackBps || 250;
+        const cashbackVael = Math.floor((merchantVael * cashbackBps) / 10000);
+        cashbackVlr = +(cashbackVael / VAEL_PER_VLR).toFixed(4);
+        if (cashbackVael > 0) {
+          buyerAcc.balanceVael = (buyerAcc.balanceVael || 0) + cashbackVael;
+          buyerAcc.totalCashbackEarnedVael = (buyerAcc.totalCashbackEarnedVael || 0) + cashbackVael;
+          this.state.totalCashbackDistributedVael = (this.state.totalCashbackDistributedVael || 0) + cashbackVael;
+
+          cashbackBlock = this._appendAccountBlock(buyerAcc, 'CASHBACK_REBATE', {
+            escrowId: esc.id,
+            merchantHandle: esc.merchantHandle,
+            cashbackVlr,
+            cashbackBps,
+            memo: `Fair-Split Escrow Dynamic Cashback (${(cashbackBps / 100).toFixed(2)}%)`
+          });
+        }
+      }
+
+      resolveBlock = this._appendAccountBlock(merchantAcc, 'ESCROW_RESOLVE', {
+        escrowId: esc.id,
+        resolutionType: 'SPLIT',
+        buyerHandle: esc.buyerHandle,
+        merchantHandle: esc.merchantHandle,
+        amountVlr: esc.amountVlr,
+        buyerRefundVlr,
+        merchantAmountVlr,
+        refundPct: splitPct,
+        merchantPct: +(100 - splitPct).toFixed(2),
+        chargebackPenaltyUsd: 0,
+        disputeFeeUsd: 0,
+        itemTitle: esc.itemTitle || esc.memo,
+        memo: `Instant Amicable Split Resolution: ${splitPct}% (${buyerRefundVlr} ◈) refunded to buyer, ${(100 - splitPct).toFixed(0)}% (${merchantAmountVlr} ◈) released to merchant ($0 fee)`
+      });
+
+      esc.status = 'SPLIT_SETTLED';
+      esc.resolutionType = 'SPLIT';
+      esc.refundPct = splitPct;
+      esc.buyerRefundVlr = buyerRefundVlr;
+      esc.merchantAmountVlr = merchantAmountVlr;
+      esc.cashbackVlr = cashbackVlr;
+      esc.settledAt = new Date().toISOString();
+      esc.settlementBlockHash = resolveBlock.hash;
+
+    } else {
+      throw new Error(`Unsupported resolution type '${resType}': must be 'RELEASE', 'REFUND', or 'SPLIT'`);
+    }
 
     this._save();
-    return { escrow: esc, settleBlock };
+    return {
+      ok: true,
+      escrowId: esc.id,
+      escrow: esc,
+      resolutionType: esc.resolutionType,
+      refundPct: esc.refundPct,
+      buyer: esc.buyerHandle,
+      merchant: esc.merchantHandle,
+      amountVlr: esc.amountVlr,
+      buyerRefundVlr,
+      merchantAmountVlr,
+      cashbackVlr,
+      block: resolveBlock,
+      cashbackBlock,
+      status: esc.status
+    };
   }
 
-  refundEscrow({ escrowId, reason = 'Buyer invoked Protected-Pay chargeback within window' }) {
-    const esc = this.state.escrows[escrowId];
-    if (!esc) throw new Error(`Escrow '${escrowId}' not found`);
-    if (esc.status !== 'LOCKED') throw new Error(`Escrow is already ${esc.status}`);
+  releaseEscrow(input) {
+    const id = (input && typeof input === 'object') ? input.escrowId : input;
+    return this.resolveProtectedEscrow(id, 'RELEASE', 0);
+  }
 
-    const buyerAcc = this.state.accounts[esc.buyerAddress];
-    if (!buyerAcc) throw new Error('Buyer account missing');
+  refundEscrow(input) {
+    const id = (input && typeof input === 'object') ? input.escrowId : input;
+    return this.resolveProtectedEscrow(id, 'REFUND', 100);
+  }
 
-    buyerAcc.lockedEscrowVael = Math.max(0, buyerAcc.lockedEscrowVael - esc.amountVael);
-    buyerAcc.balanceVael += esc.amountVael;
+  getProtectedEscrows(handle = null) {
+    this.state.escrows = this.state.escrows || {};
+    const list = Object.values(this.state.escrows).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    if (!handle) return list;
+    const norm = this.normalizeHandle(handle);
+    return list.filter((e) => e.buyerHandle === norm || e.merchantHandle === norm);
+  }
 
-    const refundBlock = this._appendAccountBlock(buyerAcc, 'ESCROW_REFUND', {
-      escrowId,
-      merchantHandle: esc.merchantHandle,
-      amountVlr: esc.amountVlr,
-      reason: String(reason).slice(0, 240)
-    });
-
-    esc.status = 'REFUNDED';
-    esc.settledAt = new Date().toISOString();
-    esc.settlementBlockHash = refundBlock.hash;
-    esc.refundReason = reason;
-
-    this._save();
-    return { escrow: esc, refundBlock };
+  getProtectedEscrow(escrowId) {
+    this.state.escrows = this.state.escrows || {};
+    return this.state.escrows[escrowId] || null;
   }
 
   // =========================================================================
