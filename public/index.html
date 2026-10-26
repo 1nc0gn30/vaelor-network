@@ -522,6 +522,7 @@
     .tx-type.STAKE_DEPOSIT { background: rgba(99, 102, 241, 0.2); color: #818cf8; font-weight: 700; }
     .tx-type.STAKE_HARVEST { background: rgba(16, 185, 129, 0.22); color: #34d399; font-weight: 800; }
     .tx-type.STAKE_WITHDRAW { background: rgba(245, 158, 11, 0.2); color: #fbbf24; font-weight: 700; }
+    .tx-type.SMART_RECEIPT { background: rgba(14, 165, 233, 0.22); color: #38bdf8; font-weight: 800; }
     .tx-type.POUW_MINT { background: var(--emerald-soft); color: #34d399; }
     .tx-type.BRIDGE_MINT, .tx-type.BRIDGE_BURN, .tx-type.BRIDGE_SWAP { background: rgba(59, 130, 246, 0.18); color: #60a5fa; }
     .tx-type.KEY_ROTATE, .tx-type.SET_GUARDIANS { background: rgba(236, 72, 153, 0.18); color: #f472b6; }
@@ -707,6 +708,64 @@
       font-weight: 700;
       color: #fff;
       font-family: var(--font-mono);
+    }
+
+    /* Smart Receipts & Bookkeeping Hub UI */
+    .receipt-paper {
+      background: linear-gradient(180deg, rgba(20, 27, 45, 0.95) 0%, rgba(13, 17, 28, 0.98) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5);
+      position: relative;
+      margin-bottom: 16px;
+    }
+    .receipt-paper::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, #38bdf8, #818cf8, #34d399);
+      border-radius: 14px 14px 0 0;
+    }
+    .receipt-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 0.8rem;
+    }
+    .receipt-table th {
+      text-align: left;
+      padding: 6px 8px;
+      color: var(--muted);
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 0.67rem;
+      letter-spacing: 0.05em;
+    }
+    .receipt-table td {
+      padding: 7px 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      color: #e2e8f0;
+    }
+    .receipt-badge-warranty {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+    .receipt-line-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
     }
 
     .val-card {
@@ -988,10 +1047,11 @@
       <button class="tab-btn" data-tab="splitTab" type="button">6. 🎁 Instant Cashback &amp; Split-Pay</button>
       <button class="tab-btn" data-tab="voucherTab" type="button">7. 📲 Offline Tap-to-Pay &amp; Vouchers</button>
       <button class="tab-btn" data-tab="vaultTab" type="button">8. 🏦 Zero-Lockup Savings Vault (8.5% APY)</button>
-      <button class="tab-btn" data-tab="bridgeTab" type="button">9. 🌉 Cross-Chain Bridge</button>
-      <button class="tab-btn" data-tab="consensusTab" type="button">10. 🛡️ 5-Node Quorum &amp; Recovery</button>
-      <button class="tab-btn" data-tab="pouwTab" type="button">11. ⛏️ PoUW Miner</button>
-      <button class="tab-btn" data-tab="sdkTab" type="button">12. 📦 Merchant POS &amp; Node Config</button>
+      <button class="tab-btn" data-tab="receiptsTab" type="button">9. 🧾 Smart Receipts &amp; Tax Export</button>
+      <button class="tab-btn" data-tab="bridgeTab" type="button">10. 🌉 Cross-Chain Bridge</button>
+      <button class="tab-btn" data-tab="consensusTab" type="button">11. 🛡️ 5-Node Quorum &amp; Recovery</button>
+      <button class="tab-btn" data-tab="pouwTab" type="button">12. ⛏️ PoUW Miner</button>
+      <button class="tab-btn" data-tab="sdkTab" type="button">13. 📦 Merchant POS &amp; Node Config</button>
     </nav>
 
     <!-- TAB 1: @HANDLE PASSKEY WALLET & SEND -->
@@ -1682,7 +1742,146 @@
       </div>
     </section>
 
-    <!-- TAB 9: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
+    <!-- TAB 9: CRYPTOGRAPHIC ITEMIZED SMART RECEIPTS & 1-CLICK TAX/ACCOUNTING CSV EXPORT -->
+    <section id="receiptsTab" class="tab-panel" style="display:none;">
+      <div class="workstation-grid">
+        <!-- Left: Itemized Smart Receipt Checkout Builder -->
+        <div class="card">
+          <h3 style="font-family:var(--font-display);font-size:1.2rem;margin-bottom:6px;">
+            🧾 Itemized Smart Receipt Checkout Builder
+          </h3>
+          <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
+            Solve the core flaw of legacy crypto (opaque hex hashes with zero bookkeeping data). Mint verifiable on-lattice smart receipts with itemized lines, tax/business categories, digital warranty stamps, and <strong>instant 2.5% buyer cashback</strong>.
+          </p>
+
+          <form id="smartReceiptForm">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="receiptBuyerInput">Buyer Wallet (@Handle)</label>
+                <input class="input" id="receiptBuyerInput" type="text" value="@citizen" readonly />
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="receiptMerchantInput">Merchant (@Handle)</label>
+                <input class="input" id="receiptMerchantInput" type="text" value="@sprig" placeholder="@merchant" required />
+              </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="receiptCategorySelect">Tax &amp; Accounting Category</label>
+                <select class="input" id="receiptCategorySelect">
+                  <option value="Food &amp; Dining">🍽️ Food &amp; Dining / Hospitality</option>
+                  <option value="SaaS &amp; AI Tools" selected>🤖 SaaS &amp; Sovereign AI Tools</option>
+                  <option value="Cloud &amp; Infrastructure">🌐 Cloud &amp; Compute Infrastructure</option>
+                  <option value="Electronics &amp; Hardware">💻 Electronics &amp; Hardware</option>
+                  <option value="Professional Services">⚖️ Professional &amp; Dev Services</option>
+                  <option value="Retail &amp; Goods">🛍️ Retail &amp; Consumer Goods</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="receiptWarrantySelect">Digital Warranty Duration</label>
+                <select class="input" id="receiptWarrantySelect">
+                  <option value="365" selected>🛡️ 365 Days (1-Year Standard)</option>
+                  <option value="730">🛡️ 730 Days (2-Year Extended)</option>
+                  <option value="180">🛡️ 180 Days (6 Months)</option>
+                  <option value="30">🛡️ 30 Days (Consumable / Fresh)</option>
+                  <option value="0">✕ None (As-Is / Final Sale)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Line Items Header & Dynamic List -->
+            <div style="margin-bottom:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <label style="font-weight:700;font-size:0.83rem;color:#e2e8f0;margin:0;">Itemized Line Items</label>
+                <button type="button" id="addReceiptItemBtn" class="btn btn-outline" style="padding:4px 10px;font-size:0.75rem;min-height:28px;">
+                  + Add Line Item
+                </button>
+              </div>
+
+              <div id="receiptItemsInputContainer">
+                <!-- Pre-populated line items rendered by JS -->
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="receiptMemoInput">Order Reference / Invoice Memo</label>
+              <input class="input" id="receiptMemoInput" type="text" value="Farm-to-Table Lunch Order #757-992" placeholder="e.g. Order #757-992 or License Key Ref" />
+            </div>
+
+            <!-- Live Calculation Breakdown -->
+            <div style="background:rgba(0,0,0,0.3);border:1px solid rgba(56,189,248,0.2);border-radius:10px;padding:12px 14px;margin-bottom:16px;">
+              <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:var(--muted);margin-bottom:4px;">
+                <span>Gross Line Items:</span>
+                <strong id="receiptCalcGross" style="color:#fff;font-family:var(--font-mono);">0.00 ◈ VLR</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:#f472b6;margin-bottom:4px;">
+                <span>🎁 Instant Buyer Cashback (2.5%):</span>
+                <strong id="receiptCalcCashback" style="font-family:var(--font-mono);">-0.00 ◈ VLR</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:0.9rem;font-weight:700;color:var(--gold);border-top:1px solid rgba(255,255,255,0.08);padding-top:6px;margin-top:6px;">
+                <span>Net Charged to Wallet:</span>
+                <strong id="receiptCalcNet" style="font-family:var(--font-mono);">0.00 ◈ VLR</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:#34d399;font-family:var(--font-mono);margin-top:4px;">
+                <span>Protocol Transaction Fee:</span>
+                <span>$0.00 (Zero Gas Forever)</span>
+              </div>
+            </div>
+
+            <div id="receiptFeedbackBanner" style="display:none;padding:10px 14px;border-radius:10px;font-size:0.83rem;margin-bottom:14px;"></div>
+
+            <button class="btn btn-gold" id="mintReceiptSubmitBtn" type="submit" style="width:100%;font-size:0.9rem;padding:12px;font-weight:700;">
+              🧾 Mint Itemized Smart Receipt &amp; Pay (Instant 2.5% Cashback)
+            </button>
+          </form>
+        </div>
+
+        <!-- Right: Verifiable On-Chain Receipts Hub & Reconciliation Statement -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+            <div>
+              <h3 style="font-family:var(--font-display);font-size:1.2rem;margin-bottom:2px;">
+                📋 Receipts Hub &amp; Tax Reconciliation
+              </h3>
+              <p style="font-size:0.8rem;color:var(--muted);margin:0;">
+                Personal DAG proof, digital warranties &amp; 1-click accounting CSV statements.
+              </p>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button class="btn btn-emerald" id="exportReceiptsCsvBtn" type="button" style="padding:6px 12px;font-size:0.76rem;min-height:32px;">
+                📥 Export CSV Statement
+              </button>
+              <button class="btn btn-outline" id="copyReceiptsJsonBtn" type="button" style="padding:6px 12px;font-size:0.76rem;min-height:32px;">
+                📋 Copy JSON Audit
+              </button>
+            </div>
+          </div>
+
+          <!-- Badges Bar -->
+          <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+            <span id="receiptsTotalCountBadge" class="badge" style="background:rgba(56,189,248,0.18);color:#38bdf8;border:1px solid rgba(56,189,248,0.35);">3 Receipts</span>
+            <span id="receiptsTotalVolumeBadge" class="badge" style="background:rgba(234,179,8,0.18);color:#facc15;border:1px solid rgba(234,179,8,0.35);">134.50 ◈ Volume</span>
+            <span id="receiptsActiveWarrantiesBadge" class="badge" style="background:rgba(16,185,129,0.18);color:#34d399;border:1px solid rgba(16,185,129,0.35);">3 Active Warranties</span>
+          </div>
+
+          <!-- Active Inspected Receipt View -->
+          <div id="activeReceiptCardBox">
+            <!-- Rendered by JavaScript -->
+          </div>
+
+          <!-- Receipts Stream List -->
+          <h4 style="font-size:0.85rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;margin:12px 0 8px 0;">
+            Recent On-Lattice Smart Receipts
+          </h4>
+          <div id="receiptsListContainer" class="tx-list">
+            <!-- Dynamic receipts rendered here -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 10: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
     <section id="bridgeTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -2228,6 +2427,10 @@
           const parsed = JSON.parse(raw);
           if (parsed && parsed.accounts) {
             if (!parsed.vouchers) parsed.vouchers = [];
+            if (!parsed.receipts) parsed.receipts = [];
+            if (parsed.totalReceiptsCount === undefined) parsed.totalReceiptsCount = 3;
+            if (parsed.totalReceiptsVolumeVlr === undefined) parsed.totalReceiptsVolumeVlr = 134.5;
+            if (parsed.activeWarrantiesCount === undefined) parsed.activeWarrantiesCount = 3;
             if (parsed.totalStakedVlr === undefined) parsed.totalStakedVlr = 40000;
             if (parsed.totalYieldPaidVlr === undefined) parsed.totalYieldPaidVlr = 0;
             if (parsed.activeStakersCount === undefined) parsed.activeStakersCount = 2;
@@ -2276,6 +2479,9 @@
         totalSplitTransactionsCount: 1,
         totalVouchersCount: 2,
         activeVouchersCount: 2,
+        totalReceiptsCount: 3,
+        totalReceiptsVolumeVlr: 134.50,
+        activeWarrantiesCount: 3,
         totalStakedVlr: 40000,
         totalYieldPaidVlr: 0,
         activeStakersCount: 2,
@@ -2395,6 +2601,81 @@
             createdAt: new Date().toISOString(),
             expiresAt: new Date(Date.now() + 86400000 * 14).toISOString(),
             issueBlockHash: '000marketgift25'
+          }
+        ],
+        receipts: [
+          {
+            id: 'rcp_98a7b6c5d4e3f2a1',
+            buyerHandle: '@neal',
+            buyerAddress: 'vlr1_1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d',
+            merchantHandle: '@zoth',
+            merchantAddress: 'vlr1_3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b',
+            category: 'SaaS & AI Tools',
+            memo: 'Zoth Studio Sovereign AI Pro Tier Lifetime Key',
+            items: [
+              { name: 'Zoth Studio Pro Lifetime License', qty: 1, unitPrice: 79.0, total: 79.0 }
+            ],
+            grossVlr: 79.0,
+            cashbackBps: 250,
+            cashbackVlr: 1.975,
+            netVlr: 77.025,
+            warrantyDays: 365,
+            warrantyExpiresAt: new Date(Date.now() + 86400000 * 365).toISOString(),
+            isWarrantyActive: true,
+            blockHash: '00098a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f',
+            blockHeight: 3,
+            quorumStatus: 'FINALIZED_BFT',
+            quorumApprovals: 5,
+            createdAt: new Date().toISOString()
+          },
+          {
+            id: 'rcp_757matchabowl22',
+            buyerHandle: '@citizen',
+            buyerAddress: 'vlr1_9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c',
+            merchantHandle: '@sprig',
+            merchantAddress: 'vlr1_7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f',
+            category: 'Food & Dining',
+            memo: 'Sprig Kitchen Breakfast & Bakery Order #757-418',
+            items: [
+              { name: 'Artisan Matcha Bowl', qty: 1, unitPrice: 8.50, total: 8.50 },
+              { name: 'Artisan Sourdough Country Loaf', qty: 1, unitPrice: 12.00, total: 12.00 }
+            ],
+            grossVlr: 20.50,
+            cashbackBps: 250,
+            cashbackVlr: 0.5125,
+            netVlr: 19.9875,
+            warrantyDays: 30,
+            warrantyExpiresAt: new Date(Date.now() + 86400000 * 30).toISOString(),
+            isWarrantyActive: true,
+            blockHash: '000757matchabowl2289c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1',
+            blockHeight: 4,
+            quorumStatus: 'FINALIZED_BFT',
+            quorumApprovals: 5,
+            createdAt: new Date(Date.now() - 3600000).toISOString()
+          },
+          {
+            id: 'rcp_nullaicloud10m',
+            buyerHandle: '@citizen',
+            buyerAddress: 'vlr1_9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c',
+            merchantHandle: '@zoth',
+            merchantAddress: 'vlr1_3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b',
+            category: 'Cloud & Infrastructure',
+            memo: 'High-Throughput PoUW Inference API Quota',
+            items: [
+              { name: 'NullAI Edge LLM Token Cluster (10M Tokens)', qty: 1, unitPrice: 35.00, total: 35.00 }
+            ],
+            grossVlr: 35.00,
+            cashbackBps: 250,
+            cashbackVlr: 0.875,
+            netVlr: 34.125,
+            warrantyDays: 180,
+            warrantyExpiresAt: new Date(Date.now() + 86400000 * 180).toISOString(),
+            isWarrantyActive: true,
+            blockHash: '000nullaicloud10m5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2',
+            blockHeight: 5,
+            quorumStatus: 'FINALIZED_BFT',
+            quorumApprovals: 5,
+            createdAt: new Date(Date.now() - 7200000).toISOString()
           }
         ],
         pouwReceipts: [
@@ -2919,6 +3200,147 @@
         localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
         networkSnapshot = snap;
         return { ok: true, withdrawnPrincipalVlr: withdrawAmt, autoHarvestedYieldVlr: yieldAmt, remainingStakedVlr: acc.stakedBalanceVlr, newBalanceVlr: acc.balanceVlr, block: blk, snapshot: snap };
+      }
+
+      // Cryptographic Itemized Smart Receipts & Bookkeeping Client Fallback
+      if (endpoint.startsWith('/api/receipts') && !endpoint.includes('/export') && method === 'GET') {
+        const urlParams = new URLSearchParams(endpoint.split('?')[1] || '');
+        const targetHandle = urlParams.get('handle');
+        const all = snap.receipts || [];
+        const now = Date.now();
+        const list = (!targetHandle || targetHandle === '@all' || targetHandle === 'all')
+          ? all
+          : all.filter((r) => r.buyerHandle === targetHandle || r.merchantHandle === targetHandle);
+        return {
+          ok: true,
+          receipts: list.map((r) => ({
+            ...r,
+            isWarrantyActive: r.warrantyExpiresAt ? new Date(r.warrantyExpiresAt).getTime() > now : false
+          })),
+          totalCount: list.length,
+          snapshot: snap
+        };
+      }
+
+      if (endpoint === '/api/receipts' && method === 'POST' && body) {
+        const buyer = snap.accounts.find((a) => a.handle === (body.buyer || activeHandle));
+        const merchant = snap.accounts.find((a) => a.handle === body.merchant);
+        if (!buyer) throw new Error('Buyer account not found');
+        if (!merchant) throw new Error(`Merchant account '${body.merchant}' not found`);
+        if (buyer.handle === merchant.handle) throw new Error('Buyer and merchant accounts cannot be the same');
+
+        const items = Array.isArray(body.items) && body.items.length > 0 ? body.items : [];
+        if (items.length === 0) throw new Error('Receipt must contain at least one line item');
+
+        const cleanItems = items.map((it, idx) => {
+          const name = String(it.name || it.description || `Item #${idx + 1}`).trim();
+          const qty = Math.max(1, parseInt(it.qty || 1, 10));
+          const unitPrice = parseFloat(it.unitPrice || 0);
+          return { name, qty, unitPrice, total: +(qty * unitPrice).toFixed(4) };
+        });
+
+        const grossVlr = +(cleanItems.reduce((sum, it) => sum + it.total, 0)).toFixed(4);
+        if (grossVlr <= 0) throw new Error('Receipt gross total must be greater than 0');
+        if (buyer.balanceVlr < grossVlr) throw new Error(`Insufficient buyer balance: has ${buyer.balanceVlr} VLR, required ${grossVlr} VLR`);
+
+        const cbBps = Math.max(0, Math.min(5000, parseInt(body.cashbackBps !== undefined ? body.cashbackBps : 250, 10)));
+        const cashbackVlr = +(grossVlr * (cbBps / 10000)).toFixed(4);
+        const netVlr = +(grossVlr - cashbackVlr).toFixed(4);
+
+        buyer.balanceVlr = +(buyer.balanceVlr - grossVlr + cashbackVlr).toFixed(4);
+        merchant.balanceVlr = +(merchant.balanceVlr + grossVlr).toFixed(4);
+        buyer.totalCashbackEarnedVlr = +((buyer.totalCashbackEarnedVlr || 0) + cashbackVlr).toFixed(4);
+        snap.totalCashbackDistributedVlr = +((snap.totalCashbackDistributedVlr || 0) + cashbackVlr).toFixed(4);
+
+        const wDays = parseInt(body.warrantyDays !== undefined ? body.warrantyDays : 365, 10);
+        const now = Date.now();
+        const nowIso = new Date(now).toISOString();
+        const warrantyExpiresAt = wDays > 0 ? new Date(now + wDays * 86400000).toISOString() : null;
+
+        const h = await pseudoSha256(JSON.stringify(body) + Date.now());
+        const receiptId = 'rcp_' + h.slice(0, 16);
+
+        const receiptRecord = {
+          id: receiptId,
+          buyerHandle: buyer.handle,
+          buyerAddress: buyer.address,
+          merchantHandle: merchant.handle,
+          merchantAddress: merchant.address,
+          category: body.category || 'SaaS & AI Tools',
+          memo: body.memo || '',
+          items: cleanItems,
+          grossVlr,
+          cashbackBps: cbBps,
+          cashbackVlr,
+          netVlr,
+          warrantyDays: wDays,
+          warrantyExpiresAt,
+          isWarrantyActive: wDays > 0 ? new Date(warrantyExpiresAt).getTime() > now : false,
+          blockHash: '000' + h.slice(3),
+          blockHeight: (buyer.blockHeight || 1) + 1,
+          quorumStatus: 'FINALIZED_BFT',
+          quorumApprovals: 5,
+          createdAt: nowIso
+        };
+
+        if (!snap.receipts) snap.receipts = [];
+        snap.receipts.unshift(receiptRecord);
+
+        const blk = {
+          hash: receiptRecord.blockHash,
+          handle: buyer.handle,
+          type: 'SMART_RECEIPT',
+          height: (buyer.blockHeight || 1) + 1,
+          balanceAfterVlr: buyer.balanceVlr,
+          finalityMs: 8.8,
+          data: {
+            receiptId,
+            merchantHandle: merchant.handle,
+            grossVlr,
+            cashbackVlr,
+            netChargedVlr: netVlr,
+            category: receiptRecord.category,
+            itemCount: cleanItems.length,
+            warrantyDays: wDays,
+            memo: receiptRecord.memo
+          },
+          timestamp: nowIso
+        };
+        snap.recentBlocks.unshift(blk);
+        snap.totalBlocks += 1;
+        snap.totalReceiptsCount = snap.receipts.length;
+        snap.totalReceiptsVolumeVlr = +(snap.receipts.reduce((s, r) => s + r.grossVlr, 0)).toFixed(2);
+        snap.activeWarrantiesCount = snap.receipts.filter((r) => r.isWarrantyActive).length;
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, receipt: receiptRecord, receiptBlock: blk, snapshot: snap };
+      }
+
+      if (endpoint.startsWith('/api/receipts/export') && method === 'GET') {
+        const urlParams = new URLSearchParams(endpoint.split('?')[1] || '');
+        const targetHandle = urlParams.get('handle');
+        const all = snap.receipts || [];
+        const list = (!targetHandle || targetHandle === '@all' || targetHandle === 'all')
+          ? all
+          : all.filter((r) => r.buyerHandle === targetHandle || r.merchantHandle === targetHandle);
+
+        const headers = ['Receipt ID','Date','Buyer','Merchant','Category','Gross VLR','Cashback VLR','Net VLR','Warranty Until','Block Hash','Quorum Status'];
+        const rows = list.map((r) => [
+          r.id,
+          r.createdAt ? r.createdAt.split('T')[0] : '',
+          r.buyerHandle,
+          r.merchantHandle,
+          `"${(r.category || '').replace(/"/g, '""')}"`,
+          r.grossVlr.toFixed(2),
+          r.cashbackVlr.toFixed(2),
+          r.netVlr.toFixed(2),
+          r.warrantyExpiresAt ? r.warrantyExpiresAt.split('T')[0] : 'None',
+          r.blockHash,
+          r.quorumStatus || 'FINALIZED_BFT'
+        ]);
+        const csv = [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');
+        return { ok: true, csv, totalCount: list.length, snapshot: snap };
       }
 
       if (endpoint === '/api/escrow/create' && body) {
@@ -3582,6 +4004,8 @@
           if (splP) splP.value = activeHandle;
           const vchIss = document.getElementById('voucherIssuerInput');
           if (vchIss) vchIss.value = activeHandle;
+          const rcpB = document.getElementById('receiptBuyerInput');
+          if (rcpB) rcpB.value = activeHandle;
           renderSnapshot();
           if (typeof window.refreshBridgeQuote === 'function') window.refreshBridgeQuote();
         });
@@ -3635,6 +4059,8 @@
           };
           vNodeVal.textContent = currentAcc.stakedValidatorId ? (vMap[currentAcc.stakedValidatorId] || currentAcc.stakedValidatorId) : 'None (Ready to delegate)';
         }
+        const rcpB = document.getElementById('receiptBuyerInput');
+        if (rcpB) rcpB.value = currentAcc.handle;
       }
 
       // Render Recent Blocks
@@ -3689,6 +4115,8 @@
           ? `Harvested <strong>+${Number(b.data.harvestedYieldVlr).toFixed(6)} ◈</strong> real-yield from 8.5% compute vault (Total claimed: ${Number(b.data.totalHarvestedVlr || b.data.harvestedYieldVlr).toFixed(4)} ◈)`
           : b.type === 'STAKE_WITHDRAW'
           ? `Instant Unstake: Withdrew <strong>${b.data.principalWithdrawnVlr} ◈</strong> principal ${b.data.autoHarvestedYieldVlr ? `+ auto-harvested <strong>+${Number(b.data.autoHarvestedYieldVlr).toFixed(6)} ◈</strong>` : ''} ($0.00 gas, 0 lockup days)`
+          : b.type === 'SMART_RECEIPT'
+          ? `Itemized Smart Receipt: Paid <strong>${b.data.grossVlr} ◈</strong> to <strong>${b.data.merchantHandle}</strong> (${b.data.itemCount || 1} items, category: <em>${b.data.category}</em>) — Earned <strong>+${b.data.cashbackVlr} ◈</strong> Instant Cashback (${b.data.warrantyDays}d Warranty)`
           : `Account Chain Event (${b.type}) on ${b.handle}`;
 
         div.innerHTML = `
@@ -4035,6 +4463,148 @@
               </div>
             `;
             vaultStakersContainer.appendChild(div);
+          });
+        }
+      }
+
+      // Render Cryptographic Itemized Smart Receipts & Bookkeeping Hub
+      const rcpList = snap.receipts || [];
+      const totalRcpBadge = document.getElementById('receiptsTotalCountBadge');
+      const totalVolBadge = document.getElementById('receiptsTotalVolumeBadge');
+      const activeWarBadge = document.getElementById('receiptsActiveWarrantiesBadge');
+      if (totalRcpBadge) totalRcpBadge.textContent = `${snap.totalReceiptsCount || rcpList.length} Receipts`;
+      if (totalVolBadge) {
+        const vol = snap.totalReceiptsVolumeVlr !== undefined ? snap.totalReceiptsVolumeVlr : rcpList.reduce((s, r) => s + (r.grossVlr || 0), 0);
+        totalVolBadge.textContent = `${Number(vol).toFixed(2)} ◈ Gross Vol`;
+      }
+      if (activeWarBadge) {
+        const now = Date.now();
+        const activeWar = snap.activeWarrantiesCount !== undefined ? snap.activeWarrantiesCount : rcpList.filter((r) => r.warrantyExpiresAt && new Date(r.warrantyExpiresAt).getTime() > now).length;
+        activeWarBadge.textContent = `${activeWar} Active Warranties`;
+      }
+
+      // Render Active Inspected Receipt Card
+      const activeReceiptBox = document.getElementById('activeReceiptCardBox');
+      if (activeReceiptBox && rcpList.length > 0) {
+        const activeRcpId = activeReceiptBox.getAttribute('data-active-rcp-id');
+        const rcp = rcpList.find((r) => r.id === activeRcpId) || rcpList[0];
+        if (rcp) {
+          activeReceiptBox.setAttribute('data-active-rcp-id', rcp.id);
+          const isWarActive = rcp.warrantyExpiresAt && new Date(rcp.warrantyExpiresAt).getTime() > Date.now();
+          const linesHtml = (rcp.items || []).map((it) => `
+            <tr>
+              <td><strong>${it.name}</strong></td>
+              <td style="text-align:center;">${it.qty}</td>
+              <td style="text-align:right;font-family:var(--font-mono);">${Number(it.unitPrice).toFixed(2)} ◈</td>
+              <td style="text-align:right;font-family:var(--font-mono);font-weight:700;color:var(--gold);">${Number(it.total || (it.qty * it.unitPrice)).toFixed(2)} ◈</td>
+            </tr>
+          `).join('');
+
+          activeReceiptBox.innerHTML = `
+            <div class="receipt-paper">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+                <div>
+                  <div style="font-family:var(--font-display);font-size:1.1rem;font-weight:800;color:#38bdf8;">
+                    VAELOR CRYPTOGRAPHIC ON-LATTICE RECEIPT
+                  </div>
+                  <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--muted);">
+                    ID: <code>${rcp.id}</code> • Category: <span class="badge" style="font-size:0.68rem;background:rgba(56,189,248,0.15);color:#38bdf8;">${rcp.category}</span>
+                  </div>
+                </div>
+                <div style="text-align:right;">
+                  <span class="badge" style="background:rgba(16,185,129,0.18);color:#34d399;border:1px solid rgba(16,185,129,0.35);font-size:0.72rem;">
+                    ✓ 5/5 BFT QUORUM FINALIZED
+                  </span>
+                  <div style="font-family:var(--font-mono);font-size:0.68rem;color:var(--muted);margin-top:2px;">
+                    ${rcp.createdAt ? new Date(rcp.createdAt).toLocaleString() : 'Live'}
+                  </div>
+                </div>
+              </div>
+
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;background:rgba(0,0,0,0.25);padding:8px 12px;border-radius:8px;font-size:0.78rem;margin-bottom:10px;">
+                <div>Buyer: <strong style="color:#e2e8f0;">${rcp.buyerHandle}</strong> <span style="font-family:var(--font-mono);font-size:0.68rem;color:var(--muted);">(${rcp.buyerAddress ? rcp.buyerAddress.slice(0, 14) + '...' : 'Verified'})</span></div>
+                <div>Merchant: <strong style="color:#e2e8f0;">${rcp.merchantHandle}</strong> <span style="font-family:var(--font-mono);font-size:0.68rem;color:var(--muted);">(${rcp.merchantAddress ? rcp.merchantAddress.slice(0, 14) + '...' : 'Verified'})</span></div>
+              </div>
+
+              ${rcp.memo ? `<div style="font-size:0.8rem;color:#cbd5e1;margin-bottom:8px;font-style:italic;">"${rcp.memo}"</div>` : ''}
+
+              <table class="receipt-table">
+                <thead>
+                  <tr>
+                    <th>Item Description</th>
+                    <th style="text-align:center;">Qty</th>
+                    <th style="text-align:right;">Unit Price</th>
+                    <th style="text-align:right;">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${linesHtml}
+                </tbody>
+              </table>
+
+              <div style="background:rgba(0,0,0,0.35);padding:10px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);margin-bottom:10px;">
+                <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:var(--muted);margin-bottom:3px;">
+                  <span>Gross Total:</span>
+                  <strong style="color:#fff;font-family:var(--font-mono);">${Number(rcp.grossVlr).toFixed(2)} ◈ VLR</strong>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:#f472b6;margin-bottom:3px;">
+                  <span>🎁 Instant Buyer Cashback (2.5%):</span>
+                  <strong style="font-family:var(--font-mono);">+${Number(rcp.cashbackVlr).toFixed(4)} ◈ VLR</strong>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:0.92rem;font-weight:700;color:var(--gold);border-top:1px solid rgba(255,255,255,0.08);padding-top:6px;margin-top:4px;">
+                  <span>Net Charged to Buyer:</span>
+                  <strong style="font-family:var(--font-mono);">${Number(rcp.netVlr).toFixed(2)} ◈ VLR</strong>
+                </div>
+              </div>
+
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:0.75rem;">
+                <div>
+                  ${isWarActive
+                    ? `<span class="receipt-badge-warranty">✓ ${rcp.warrantyDays}d Warranty Active (Until ${new Date(rcp.warrantyExpiresAt).toLocaleDateString()})</span>`
+                    : '<span style="color:var(--muted);font-size:0.7rem;">No Active Warranty</span>'}
+                </div>
+                <div style="font-family:var(--font-mono);font-size:0.68rem;color:var(--muted);">
+                  Block: <code>${(rcp.blockHash || '').slice(0, 24)}...</code> • $0.00 Gas
+                </div>
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      // Render Receipts Stream List
+      const receiptsContainer = document.getElementById('receiptsListContainer');
+      if (receiptsContainer) {
+        receiptsContainer.innerHTML = '';
+        if (rcpList.length === 0) {
+          receiptsContainer.innerHTML = '<div style="padding:16px;text-align:center;color:var(--muted);font-size:0.82rem;">No smart receipts issued yet. Mint your first itemized receipt on the left!</div>';
+        } else {
+          rcpList.forEach((r) => {
+            const div = document.createElement('div');
+            div.className = 'tx-item';
+            div.style.cursor = 'pointer';
+            div.onclick = () => {
+              if (activeReceiptBox) {
+                activeReceiptBox.setAttribute('data-active-rcp-id', r.id);
+                renderSnapshot();
+              }
+            };
+            const isWar = r.warrantyExpiresAt && new Date(r.warrantyExpiresAt).getTime() > Date.now();
+            div.innerHTML = `
+              <div class="tx-top">
+                <span><span class="tx-type SMART_RECEIPT">RECEIPT</span> <strong>${r.buyerHandle} → ${r.merchantHandle}</strong></span>
+                <strong style="color:var(--gold);font-family:var(--font-mono);">${Number(r.grossVlr).toFixed(2)} ◈ VLR</strong>
+              </div>
+              <div style="color:#e2e8f0;margin:3px 0;font-size:0.82rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+                <span>${r.items ? r.items.length : 1} items (${r.category})</span>
+                <span style="color:#38bdf8;font-size:0.75rem;">Net: ${Number(r.netVlr).toFixed(2)} ◈ (+${Number(r.cashbackVlr).toFixed(2)} ◈ back)</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;font-family:var(--font-mono);font-size:0.69rem;color:var(--muted);">
+                <span>ID: <code>${r.id}</code></span>
+                <span>${isWar ? '<strong style="color:#34d399;">🛡️ Warranty Active</strong>' : 'Settled'}</span>
+              </div>
+            `;
+            receiptsContainer.appendChild(div);
           });
         }
       }
@@ -5015,6 +5585,182 @@
           const curAcc = (networkSnapshot && networkSnapshot.accounts ? networkSnapshot.accounts.find((a) => a.handle === activeHandle) : null);
           const input = document.getElementById('vaultWithdrawAmountInput');
           if (input && curAcc) input.value = curAcc.stakedBalanceVlr || '';
+        });
+      }
+
+      // Cryptographic Itemized Smart Receipts Workstation
+      let receiptLineItems = [
+        { name: 'Organic Cold-Pressed Green Juice', qty: 2, unitPrice: 7.50 },
+        { name: 'Avocado Toast with Heirloom Tomatoes', qty: 1, unitPrice: 14.00 }
+      ];
+
+      function renderReceiptItemsInput() {
+        const container = document.getElementById('receiptItemsInputContainer');
+        if (!container) return;
+        container.innerHTML = '';
+        receiptLineItems.forEach((it, idx) => {
+          const row = document.createElement('div');
+          row.className = 'receipt-line-row';
+          row.innerHTML = `
+            <input class="input rcp-item-name" style="flex:3;" type="text" value="${it.name}" placeholder="Item description" required />
+            <input class="input rcp-item-qty" style="flex:1;min-width:60px;" type="number" min="1" step="1" value="${it.qty}" placeholder="Qty" required />
+            <input class="input rcp-item-price" style="flex:1.5;min-width:80px;" type="number" min="0" step="0.01" value="${Number(it.unitPrice).toFixed(2)}" placeholder="Price (◈)" required />
+            <button type="button" class="btn btn-rose rcp-item-remove" style="padding:4px 8px;min-height:36px;font-size:0.75rem;" title="Remove Item">✕</button>
+          `;
+
+          const nameInp = row.querySelector('.rcp-item-name');
+          const qtyInp = row.querySelector('.rcp-item-qty');
+          const priceInp = row.querySelector('.rcp-item-price');
+          const removeBtn = row.querySelector('.rcp-item-remove');
+
+          nameInp.addEventListener('input', (e) => {
+            receiptLineItems[idx].name = e.target.value;
+          });
+          qtyInp.addEventListener('input', (e) => {
+            receiptLineItems[idx].qty = Math.max(1, parseInt(e.target.value, 10) || 1);
+            updateReceiptCalculations();
+          });
+          priceInp.addEventListener('input', (e) => {
+            receiptLineItems[idx].unitPrice = Math.max(0, parseFloat(e.target.value) || 0);
+            updateReceiptCalculations();
+          });
+          removeBtn.addEventListener('click', () => {
+            if (receiptLineItems.length <= 1) {
+              alert('Receipt must have at least one line item');
+              return;
+            }
+            receiptLineItems.splice(idx, 1);
+            renderReceiptItemsInput();
+            updateReceiptCalculations();
+          });
+
+          container.appendChild(row);
+        });
+        updateReceiptCalculations();
+      }
+
+      function updateReceiptCalculations() {
+        const gross = receiptLineItems.reduce((sum, it) => sum + (it.qty * it.unitPrice), 0);
+        const cashback = gross * 0.025;
+        const net = Math.max(0, gross - cashback);
+
+        const grossEl = document.getElementById('receiptCalcGross');
+        const cbEl = document.getElementById('receiptCalcCashback');
+        const netEl = document.getElementById('receiptCalcNet');
+
+        if (grossEl) grossEl.textContent = `${gross.toFixed(2)} ◈ VLR`;
+        if (cbEl) cbEl.textContent = `-${cashback.toFixed(4)} ◈ VLR`;
+        if (netEl) netEl.textContent = `${net.toFixed(2)} ◈ VLR`;
+      }
+
+      const addItemBtn = document.getElementById('addReceiptItemBtn');
+      if (addItemBtn) {
+        addItemBtn.addEventListener('click', () => {
+          receiptLineItems.push({ name: 'New Item', qty: 1, unitPrice: 10.00 });
+          renderReceiptItemsInput();
+        });
+      }
+      renderReceiptItemsInput();
+
+      const smartReceiptForm = document.getElementById('smartReceiptForm');
+      if (smartReceiptForm) {
+        smartReceiptForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const buyer = (document.getElementById('receiptBuyerInput').value || activeHandle).trim();
+          const merchant = document.getElementById('receiptMerchantInput').value.trim();
+          const category = document.getElementById('receiptCategorySelect').value;
+          const warrantyDays = parseInt(document.getElementById('receiptWarrantySelect').value, 10);
+          const memo = document.getElementById('receiptMemoInput').value.trim();
+          const banner = document.getElementById('receiptFeedbackBanner');
+
+          try {
+            const res = await apiCall('/api/receipts', 'POST', {
+              buyer,
+              merchant,
+              items: receiptLineItems,
+              category,
+              warrantyDays,
+              cashbackBps: 250,
+              memo
+            });
+
+            if (res && res.ok) {
+              if (banner) {
+                banner.style.display = 'block';
+                banner.style.background = 'rgba(14,165,233,0.16)';
+                banner.style.border = '1px solid rgba(14,165,233,0.4)';
+                banner.style.color = '#38bdf8';
+                banner.innerHTML = `🧾 <strong>Itemized Smart Receipt Minted!</strong> ID: <code>${res.receipt.id}</code>. Net charged: <strong>${res.receipt.netVlr} ◈</strong> (Earned <strong>+${res.receipt.cashbackVlr} ◈</strong> instant cashback). BFT Attested ✓`;
+              }
+              const activeReceiptBox = document.getElementById('activeReceiptCardBox');
+              if (activeReceiptBox) activeReceiptBox.setAttribute('data-active-rcp-id', res.receipt.id);
+              animatedArcs.push({ fromIdx: 0, toIdx: 2, color: '#38bdf8', progress: 0 });
+              renderSnapshot();
+            }
+          } catch (err) {
+            if (banner) {
+              banner.style.display = 'block';
+              banner.style.background = 'rgba(244,63,94,0.16)';
+              banner.style.border = '1px solid rgba(244,63,94,0.4)';
+              banner.style.color = '#fda4af';
+              banner.textContent = `Smart Receipt error: ${err.message}`;
+            }
+          }
+        });
+      }
+
+      // 1-Click CSV Statement Export
+      const exportCsvBtn = document.getElementById('exportReceiptsCsvBtn');
+      if (exportCsvBtn) {
+        exportCsvBtn.addEventListener('click', async () => {
+          try {
+            let csvContent = '';
+            const res = await fetch(`/api/receipts/export?handle=${encodeURIComponent(activeHandle)}&format=csv`);
+            if (res.ok) {
+              csvContent = await res.text();
+            } else {
+              const snap = networkSnapshot || getOrInitBrowserFallback();
+              const receipts = snap.receipts || [];
+              const headers = ['Receipt ID','Date','Buyer','Merchant','Category','Gross VLR','Cashback VLR','Net VLR','Warranty Until','Block Hash','Quorum Status'];
+              const rows = receipts.map((r) => [
+                r.id,
+                r.createdAt ? r.createdAt.split('T')[0] : '',
+                r.buyerHandle,
+                r.merchantHandle,
+                `"${(r.category || '').replace(/"/g, '""')}"`,
+                Number(r.grossVlr).toFixed(2),
+                Number(r.cashbackVlr).toFixed(2),
+                Number(r.netVlr).toFixed(2),
+                r.warrantyExpiresAt ? r.warrantyExpiresAt.split('T')[0] : 'None',
+                r.blockHash || 'Verified',
+                r.quorumStatus || 'FINALIZED_BFT'
+              ]);
+              csvContent = [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');
+            }
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `vaelor_smart_receipts_${activeHandle.replace('@', '')}_${Date.now()}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+          } catch (err) {
+            alert(`CSV Export error: ${err.message}`);
+          }
+        });
+      }
+
+      // Copy JSON Audit Log
+      const copyJsonBtn = document.getElementById('copyReceiptsJsonBtn');
+      if (copyJsonBtn) {
+        copyJsonBtn.addEventListener('click', () => {
+          const receipts = (networkSnapshot && networkSnapshot.receipts) || [];
+          navigator.clipboard.writeText(JSON.stringify(receipts, null, 2));
+          copyJsonBtn.textContent = '✅ Copied JSON!';
+          setTimeout(() => { copyJsonBtn.textContent = '📋 Copy JSON Audit'; }, 2000);
         });
       }
 

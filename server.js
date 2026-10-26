@@ -621,6 +621,63 @@ const server = http.createServer(async (req, res) => {
         snapshot: node.getNetworkSnapshot()
       });
     }
+
+    // Cryptographic Itemized Smart Receipts & Bookkeeping
+    if (pathname === '/api/receipts' && req.method === 'GET') {
+      const parsedUrl = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
+      const handle = parsedUrl.searchParams.get('handle');
+      const receipts = node.getReceiptsForHandle(handle);
+      return sendJson(res, 200, {
+        ok: true,
+        receipts,
+        totalCount: receipts.length,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/receipts' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.createSmartReceipt({
+        buyer: body.buyer || body.handle,
+        merchant: body.merchant,
+        items: body.items,
+        cashbackBps: body.cashbackBps,
+        category: body.category,
+        warrantyDays: body.warrantyDays,
+        memo: body.memo
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        receipt: result.receipt,
+        receiptBlock: result.receiptBlock,
+        receiveBlock: result.receiveBlock,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/receipts/export' && req.method === 'GET') {
+      const parsedUrl = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
+      const handle = parsedUrl.searchParams.get('handle');
+      const format = (parsedUrl.searchParams.get('format') || 'csv').toLowerCase();
+      if (format === 'csv') {
+        const csv = node.exportReceiptsCsv(handle);
+        const filename = `vaelor_receipts_${handle ? handle.replace(/^@+/, '') : 'all'}_${Date.now()}.csv`;
+        res.writeHead(200, {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': `attachment; filename="${filename}"`,
+          'X-Frame-Options': 'SAMEORIGIN',
+          'X-Content-Type-Options': 'nosniff'
+        });
+        return res.end(csv);
+      } else {
+        const receipts = node.getReceiptsForHandle(handle);
+        return sendJson(res, 200, {
+          ok: true,
+          receipts,
+          totalCount: receipts.length
+        });
+      }
+    }
   } catch (err) {
     return sendJson(res, 400, {
       ok: false,

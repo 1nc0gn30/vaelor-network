@@ -124,6 +124,7 @@ class VaelorLatticeNode {
       bridgeSwaps: {},    // swapId -> { id, quoteId, accountHandle, fromAsset, toAsset, fromAmount, toAmount, usdValue, blockHash, status, ... }
       streams: {},        // streamId -> { id, senderAddress, recipientAddress, totalAmountVlr, durationSeconds, ratePerSecondVlr, status, ... }
       vouchers: {},       // voucherId -> { id, issuerAddress, issuerHandle, recipientHandle, amountVlr, secretHash, uri, memo, status, ... }
+      receipts: {},       // receiptId -> { id, buyerHandle, merchantHandle, category, items, grossVlr, cashbackVlr, netVlr, warrantyExpiresAt, ... }
       pouwReceipts: [],   // recent verified Proof-of-Useful-Work receipts
       recentBlocks: []    // global DAG index of latest 150 blocks across all account chains
     };
@@ -283,6 +284,43 @@ class VaelorLatticeNode {
             try { this.stakeDeposit({ handle: '@zoth', amount: 15000.0, validatorId: 'val-epsilon-nullai-core' }); } catch (e) {}
           }
 
+          if (!this.state.receipts) this.state.receipts = {};
+          if (Object.keys(this.state.receipts).length === 0) {
+            try {
+              this.createSmartReceipt({
+                buyer: '@neal',
+                merchant: '@zoth',
+                items: [
+                  { name: 'Zoth Studio Pro Lifetime License', qty: 1, unitPrice: 79.00 }
+                ],
+                category: 'SaaS & AI Tools',
+                warrantyDays: 365,
+                memo: 'Zoth Studio Sovereign AI Pro Tier Lifetime Key'
+              });
+              this.createSmartReceipt({
+                buyer: '@citizen',
+                merchant: '@sprig',
+                items: [
+                  { name: 'Artisan Matcha Bowl', qty: 1, unitPrice: 8.50 },
+                  { name: 'Artisan Sourdough Country Loaf', qty: 1, unitPrice: 12.00 }
+                ],
+                category: 'Food & Dining',
+                warrantyDays: 30,
+                memo: 'Sprig Kitchen Breakfast & Bakery Order #757-418'
+              });
+              this.createSmartReceipt({
+                buyer: '@citizen',
+                merchant: '@zoth',
+                items: [
+                  { name: 'NullAI Edge LLM Token Cluster (10M Tokens)', qty: 1, unitPrice: 35.00 }
+                ],
+                category: 'Cloud & Infrastructure',
+                warrantyDays: 180,
+                memo: 'High-Throughput PoUW Inference API Quota'
+              });
+            } catch (e) {}
+          }
+
           this._save();
           return;
         }
@@ -429,6 +467,40 @@ class VaelorLatticeNode {
     try {
       this.stakeDeposit({ handle: '@neal', amount: 25000.0, validatorId: 'val-delta-zothos-local' });
       this.stakeDeposit({ handle: '@zoth', amount: 15000.0, validatorId: 'val-epsilon-nullai-core' });
+    } catch (e) {}
+
+    try {
+      this.createSmartReceipt({
+        buyer: '@neal',
+        merchant: '@zoth',
+        items: [
+          { name: 'Zoth Studio Pro Lifetime License', qty: 1, unitPrice: 79.00 }
+        ],
+        category: 'SaaS & AI Tools',
+        warrantyDays: 365,
+        memo: 'Zoth Studio Sovereign AI Pro Tier Lifetime Key'
+      });
+      this.createSmartReceipt({
+        buyer: '@citizen',
+        merchant: '@sprig',
+        items: [
+          { name: 'Artisan Matcha Bowl', qty: 1, unitPrice: 8.50 },
+          { name: 'Artisan Sourdough Country Loaf', qty: 1, unitPrice: 12.00 }
+        ],
+        category: 'Food & Dining',
+        warrantyDays: 30,
+        memo: 'Sprig Kitchen Breakfast & Bakery Order #757-418'
+      });
+      this.createSmartReceipt({
+        buyer: '@citizen',
+        merchant: '@zoth',
+        items: [
+          { name: 'NullAI Edge LLM Token Cluster (10M Tokens)', qty: 1, unitPrice: 35.00 }
+        ],
+        category: 'Cloud & Infrastructure',
+        warrantyDays: 180,
+        memo: 'High-Throughput PoUW Inference API Quota'
+      });
     } catch (e) {}
 
     this._save();
@@ -2371,6 +2443,175 @@ class VaelorLatticeNode {
     };
   }
 
+  createSmartReceipt({ buyer, merchant, items, cashbackBps = 250, category = 'SaaS & AI Tools', warrantyDays = 365, memo = '' }) {
+    if (!buyer) throw new Error('Buyer handle or address is required');
+    if (!merchant) throw new Error('Merchant handle or address is required');
+    const buyerAcc = this.resolveAccount(buyer);
+    if (!buyerAcc) throw new Error(`Buyer account '${buyer}' not found`);
+    const merchantAcc = this.resolveAccount(merchant);
+    if (!merchantAcc) throw new Error(`Merchant account '${merchant}' not found`);
+
+    if (buyerAcc.address === merchantAcc.address) {
+      throw new Error('Buyer and merchant accounts cannot be the same');
+    }
+
+    if (!Array.isArray(items) || items.length === 0) {
+      throw new Error('Receipt must contain at least one line item');
+    }
+
+    const cleanItems = items.map((it, idx) => {
+      const name = String(it.name || it.description || `Item #${idx + 1}`).trim();
+      if (!name) throw new Error(`Item #${idx + 1} must have a non-empty name`);
+      const qty = Math.max(1, parseInt(it.qty || it.quantity || 1, 10));
+      const unitPrice = Number(it.unitPrice !== undefined ? it.unitPrice : (it.price !== undefined ? it.price : 0));
+      if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+        throw new Error(`Item '${name}' must have a valid non-negative unit price`);
+      }
+      const total = +(qty * unitPrice).toFixed(4);
+      return { name, qty, unitPrice, total };
+    });
+
+    const grossVlr = +(cleanItems.reduce((sum, it) => sum + it.total, 0)).toFixed(4);
+    if (grossVlr <= 0) {
+      throw new Error('Receipt total gross amount must be greater than 0 VLR');
+    }
+    const grossVael = Math.round(grossVlr * VAEL_PER_VLR);
+    if (buyerAcc.balanceVael < grossVael) {
+      throw new Error(`Insufficient buyer balance: ${buyerAcc.handle} has ${(buyerAcc.balanceVael / VAEL_PER_VLR).toFixed(2)} VLR, required gross is ${grossVlr.toFixed(2)} VLR`);
+    }
+
+    const cbBps = Math.max(0, Math.min(5000, parseInt(cashbackBps !== undefined ? cashbackBps : 250, 10)));
+    const cashbackVael = Math.round(grossVael * (cbBps / 10000));
+    const cashbackVlr = +(cashbackVael / VAEL_PER_VLR).toFixed(4);
+    const netVlr = +(grossVlr - cashbackVlr).toFixed(4);
+
+    const wDays = Math.max(0, parseInt(warrantyDays !== undefined ? warrantyDays : 365, 10));
+    const now = Date.now();
+    const nowIso = new Date(now).toISOString();
+    const warrantyExpiresAt = wDays > 0 ? new Date(now + wDays * 86400000).toISOString() : null;
+    const categoryStr = String(category || 'SaaS & AI Tools').trim().slice(0, 60);
+
+    // Deduct gross from buyer, credit gross to merchant
+    buyerAcc.balanceVael -= grossVael;
+    merchantAcc.balanceVael += grossVael;
+
+    // Instant buyer cashback rebate
+    if (cashbackVael > 0) {
+      buyerAcc.balanceVael += cashbackVael;
+      buyerAcc.totalCashbackEarnedVael = (buyerAcc.totalCashbackEarnedVael || 0) + cashbackVael;
+      this.state.totalCashbackDistributedVael = (this.state.totalCashbackDistributedVael || 0) + cashbackVael;
+    }
+
+    const receiptSeed = `${buyerAcc.handle}:${merchantAcc.handle}:${grossVlr}:${now}:${Math.random()}`;
+    const receiptId = 'rcp_' + sha256Hex(receiptSeed).slice(0, 16);
+
+    const receiptBlock = this._appendAccountBlock(buyerAcc, 'SMART_RECEIPT', {
+      receiptId,
+      merchantAddress: merchantAcc.address,
+      merchantHandle: merchantAcc.handle,
+      category: categoryStr,
+      itemCount: cleanItems.length,
+      items: cleanItems,
+      grossVlr,
+      cashbackBps: cbBps,
+      cashbackVlr,
+      netChargedVlr: netVlr,
+      warrantyDays: wDays,
+      warrantyExpiresAt,
+      memo: String(memo || '').slice(0, 240)
+    });
+
+    const receiveBlock = this._appendAccountBlock(merchantAcc, 'RECEIVE', {
+      fromAddress: buyerAcc.address,
+      fromHandle: buyerAcc.handle,
+      sourceReceiptBlockHash: receiptBlock.hash,
+      receiptId,
+      amountVlr: grossVlr,
+      memo: `Smart Receipt payment from ${buyerAcc.handle}: ${memo || categoryStr}`
+    });
+
+    if (!this.state.receipts) this.state.receipts = {};
+
+    const receiptRecord = {
+      id: receiptId,
+      buyerHandle: buyerAcc.handle,
+      buyerAddress: buyerAcc.address,
+      merchantHandle: merchantAcc.handle,
+      merchantAddress: merchantAcc.address,
+      category: categoryStr,
+      memo: String(memo || '').slice(0, 240),
+      items: cleanItems,
+      grossVlr,
+      cashbackBps: cbBps,
+      cashbackVlr,
+      netVlr,
+      warrantyDays: wDays,
+      warrantyExpiresAt,
+      isWarrantyActive: wDays > 0 ? new Date(warrantyExpiresAt).getTime() > now : false,
+      blockHash: receiptBlock.hash,
+      blockHeight: receiptBlock.height,
+      quorumStatus: receiptBlock.quorumCertificate ? receiptBlock.quorumCertificate.status : 'FINALIZED_BFT',
+      quorumApprovals: receiptBlock.quorumCertificate ? receiptBlock.quorumCertificate.approvals : 5,
+      createdAt: nowIso
+    };
+
+    this.state.receipts[receiptId] = receiptRecord;
+    this._save();
+
+    return {
+      ok: true,
+      receipt: receiptRecord,
+      receiptBlock,
+      receiveBlock
+    };
+  }
+
+  getReceiptsForHandle(rawHandle = null) {
+    const norm = rawHandle ? this.normalizeHandle(rawHandle) : null;
+    const all = Object.values(this.state.receipts || {});
+    const now = Date.now();
+    const list = (!norm || norm === '@all' || norm === 'all')
+      ? all
+      : all.filter((r) => r.buyerHandle === norm || r.merchantHandle === norm);
+
+    return list.map((r) => ({
+      ...r,
+      isWarrantyActive: r.warrantyExpiresAt ? new Date(r.warrantyExpiresAt).getTime() > now : false
+    })).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  }
+
+  exportReceiptsCsv(rawHandle = null) {
+    const receipts = this.getReceiptsForHandle(rawHandle);
+    const headers = [
+      'Receipt ID',
+      'Date',
+      'Buyer',
+      'Merchant',
+      'Category',
+      'Gross VLR',
+      'Cashback VLR',
+      'Net VLR',
+      'Warranty Until',
+      'Block Hash',
+      'Quorum Status'
+    ];
+    const rows = receipts.map((r) => [
+      r.id,
+      r.createdAt ? r.createdAt.split('T')[0] : '',
+      r.buyerHandle,
+      r.merchantHandle,
+      `"${(r.category || '').replace(/"/g, '""')}"`,
+      r.grossVlr.toFixed(2),
+      r.cashbackVlr.toFixed(2),
+      r.netVlr.toFixed(2),
+      r.warrantyExpiresAt ? r.warrantyExpiresAt.split('T')[0] : 'None',
+      r.blockHash,
+      r.quorumStatus || 'FINALIZED_BFT'
+    ]);
+
+    return [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');
+  }
+
   serializeAccount(acc) {
     if (!acc) return null;
     return {
@@ -2408,6 +2649,9 @@ class VaelorLatticeNode {
     const bridgeSwapsList = Object.values(this.state.bridgeSwaps || {}).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
     const streamsList = Object.values(this.state.streams || {}).map((s) => this.serializeStream(s)).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     const vouchersList = Object.values(this.state.vouchers || {}).map((v) => this.serializeVoucher(v)).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    const receiptsList = this.getReceiptsForHandle('@all');
+    const totalReceiptsVolumeVlr = +(receiptsList.reduce((sum, r) => sum + r.grossVlr, 0)).toFixed(2);
+    const activeWarrantiesCount = receiptsList.filter((r) => r.isWarrantyActive).length;
 
     const totalStakedVael = accountsList.reduce((sum, a) => sum + Math.round((a.stakedBalanceVlr || 0) * VAEL_PER_VLR), 0);
     const totalYieldPaidVael = accountsList.reduce((sum, a) => sum + Math.round((a.totalYieldHarvestedVlr || 0) * VAEL_PER_VLR), 0);
@@ -2435,6 +2679,9 @@ class VaelorLatticeNode {
       totalInvoicesCount: invoicesList.length,
       totalVouchersCount: vouchersList.length,
       activeVouchersCount: vouchersList.filter((v) => v.status === 'ACTIVE').length,
+      totalReceiptsCount: receiptsList.length,
+      totalReceiptsVolumeVlr,
+      activeWarrantiesCount,
       totalStakedVlr: +(totalStakedVael / VAEL_PER_VLR).toFixed(4),
       totalYieldPaidVlr: +(totalYieldPaidVael / VAEL_PER_VLR).toFixed(4),
       activeStakersCount: activeStakers.length,
@@ -2470,6 +2717,7 @@ class VaelorLatticeNode {
       subscriptions: subscriptionsList,
       streams: streamsList,
       vouchers: vouchersList,
+      receipts: receiptsList.slice(0, 50),
       bridgeSwaps: bridgeSwapsList.slice(0, 30),
       bridgeRates: this.getBridgeAssetConfig(),
       pouwReceipts: (this.state.pouwReceipts || []).slice(0, 30),

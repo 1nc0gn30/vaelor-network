@@ -603,5 +603,107 @@ assert.strictEqual(overview.apyPct, 8.5);
 assert.strictEqual(overview.userStake.handle, '@neal');
 assert.strictEqual(overview.userStake.stakedBalanceVlr, 25000.0);
 
+// ==========================================
+// FEATURE 15: Cryptographic Itemized Smart Receipts, Digital Warranties & 1-Click Accounting CSV Export
+// ==========================================
+console.log('Testing Cryptographic Itemized Smart Receipts & Accounting CSV Export...');
+
+// 1. Verify default seed receipts on boot
+const seedReceipts = nodeReloaded.getReceiptsForHandle('@all');
+assert(seedReceipts.length >= 3, 'Must have at least 3 seeded smart receipts');
+const zothProReceipt = seedReceipts.find((r) => r.memo && r.memo.includes('Zoth Studio Sovereign AI Pro Tier'));
+assert(zothProReceipt, 'Zoth Studio Pro lifetime license receipt must exist');
+assert.strictEqual(zothProReceipt.buyerHandle, '@neal');
+assert.strictEqual(zothProReceipt.merchantHandle, '@zoth');
+assert.strictEqual(zothProReceipt.category, 'SaaS & AI Tools');
+assert.strictEqual(zothProReceipt.items.length, 1);
+assert.strictEqual(zothProReceipt.items[0].unitPrice, 79.0);
+assert.strictEqual(zothProReceipt.grossVlr, 79.0);
+assert.strictEqual(zothProReceipt.isWarrantyActive, true);
+assert.strictEqual(zothProReceipt.quorumStatus, 'FINALIZED_BFT');
+
+// 2. Create a new itemized smart receipt from @citizen to @sprig with multiple line items
+const citizenBeforeRcp = nodeReloaded.resolveAccount('@citizen');
+const sprigBeforeRcp = nodeReloaded.resolveAccount('@sprig');
+const rcpCitizenBalBefore = citizenBeforeRcp.balanceVael;
+const rcpSprigBalBefore = sprigBeforeRcp.balanceVael;
+
+const rcpRes = nodeReloaded.createSmartReceipt({
+  buyer: '@citizen',
+  merchant: '@sprig',
+  items: [
+    { name: 'Organic Cold-Pressed Green Juice', qty: 2, unitPrice: 7.50 },
+    { name: 'Avocado Toast with Heirloom Tomatoes', qty: 1, unitPrice: 14.00 }
+  ],
+  category: 'Food & Dining',
+  cashbackBps: 250, // 2.5% instant buyer rebate
+  warrantyDays: 60,
+  memo: 'Farm-to-Table Lunch Order #757-992'
+});
+
+assert.strictEqual(rcpRes.ok, true);
+assert(rcpRes.receipt.id.startsWith('rcp_'));
+assert.strictEqual(rcpRes.receipt.grossVlr, 29.00); // (2 * 7.50) + 14.00 = 29.00
+assert.strictEqual(rcpRes.receipt.cashbackVlr, 0.725); // 29.00 * 0.025 = 0.725
+assert.strictEqual(rcpRes.receipt.netVlr, 28.275); // 29.00 - 0.725 = 28.275
+assert.strictEqual(rcpRes.receipt.items.length, 2);
+assert.strictEqual(rcpRes.receipt.isWarrantyActive, true);
+assert.strictEqual(rcpRes.receiptBlock.type, 'SMART_RECEIPT');
+assert.strictEqual(rcpRes.receiptBlock.signatureValid, true);
+assert(rcpRes.receiptBlock.quorumCertificate, 'SMART_RECEIPT block must have BFT Quorum Certificate');
+assert.strictEqual(rcpRes.receiptBlock.quorumCertificate.status, 'FINALIZED_BFT');
+assert.strictEqual(rcpRes.receiveBlock.type, 'RECEIVE');
+assert.strictEqual(rcpRes.receiveBlock.signatureValid, true);
+
+// Verify exact balance accounting:
+// Sprig gets gross (29.00 VLR), Citizen pays net (28.275 VLR after 2.5% cashback rebate)
+const citizenAfterRcp = nodeReloaded.resolveAccount('@citizen');
+const sprigAfterRcp = nodeReloaded.resolveAccount('@sprig');
+assert.strictEqual(sprigAfterRcp.balanceVael, rcpSprigBalBefore + 29 * 1_000_000);
+assert.strictEqual(citizenAfterRcp.balanceVael, rcpCitizenBalBefore - Math.round(28.275 * 1_000_000));
+
+// 3. Query receipts for @citizen and @sprig
+const citizenReceipts = nodeReloaded.getReceiptsForHandle('@citizen');
+assert(citizenReceipts.some((r) => r.id === rcpRes.receipt.id), 'Citizen receipts must include the new receipt');
+const sprigReceipts = nodeReloaded.getReceiptsForHandle('@sprig');
+assert(sprigReceipts.some((r) => r.id === rcpRes.receipt.id), 'Sprig receipts must include the new receipt');
+
+// 4. Test 1-click accounting CSV reconciliation statement export
+const csvAll = nodeReloaded.exportReceiptsCsv('@all');
+assert(csvAll.includes('Receipt ID,Date,Buyer,Merchant,Category,Gross VLR,Cashback VLR,Net VLR,Warranty Until,Block Hash,Quorum Status'), 'CSV must include header row');
+assert(csvAll.includes(rcpRes.receipt.id), 'CSV must contain new receipt ID');
+assert(csvAll.includes('"Food & Dining"'), 'CSV must contain escaped category');
+assert(csvAll.includes('29.00'), 'CSV must contain gross amount');
+assert(csvAll.includes('0.73') || csvAll.includes('0.72'), 'CSV must contain cashback');
+
+const csvSprig = nodeReloaded.exportReceiptsCsv('@sprig');
+const csvSprigLines = csvSprig.trim().split('\n');
+assert(csvSprigLines.length >= 3, 'Sprig CSV must have header + at least 2 receipt rows');
+
+// 5. Test validation & error handling
+assert.throws(() => {
+  nodeReloaded.createSmartReceipt({
+    buyer: '@citizen',
+    merchant: '@citizen',
+    items: [{ name: 'Test', qty: 1, unitPrice: 10 }]
+  });
+}, /same/, 'Self-checkout receipt must be rejected');
+
+assert.throws(() => {
+  nodeReloaded.createSmartReceipt({
+    buyer: '@citizen',
+    merchant: '@sprig',
+    items: []
+  });
+}, /at least one line item/, 'Empty line items must be rejected');
+
+assert.throws(() => {
+  nodeReloaded.createSmartReceipt({
+    buyer: '@citizen',
+    merchant: '@sprig',
+    items: [{ name: 'Overpriced item', qty: 1, unitPrice: 99999999 }]
+  });
+}, /Insufficient/, 'Insufficient buyer balance must be rejected');
+
 if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers & PoUW Savings Vault (8.5% APY) tests PASSED!');
+console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY) & Itemized Smart Receipts tests PASSED!');
