@@ -170,6 +170,9 @@ class VaelorLatticeNode {
       shieldedTransfers: {}, // shieldedId -> { id, commitment, fromHandle, toHandle, amountVlr, amountVael, memo, blindingFactor, viewKey, viewKeyHash, ... }
       groupTabs: {},      // tabId -> { id, title, organizer, merchant, totalAmountVlr, totalVael, cashbackBps, status, participants, ... }
       inheritancePlans: {}, // planId -> { id, owner, memo, inactivityDays, lastActiveAt, unlocksAt, status, beneficiaries, ... }
+      totalCreditDrawsCount: 0,
+      totalCreditRepayCount: 0,
+      totalCreditVolumeVael: 0,
       pouwReceipts: [],   // recent verified Proof-of-Useful-Work receipts
       recentBlocks: []    // global DAG index of latest 150 blocks across all account chains
     };
@@ -424,6 +427,10 @@ class VaelorLatticeNode {
             this._seedInheritancePlans();
           }
 
+          if (this.state.totalCreditDrawsCount === undefined) {
+            this._seedCreditLines();
+          }
+
           this._save();
           return;
         }
@@ -659,6 +666,10 @@ class VaelorLatticeNode {
 
     if (!this.state.inheritancePlans || Object.keys(this.state.inheritancePlans).length === 0) {
       this._seedInheritancePlans();
+    }
+
+    if (this.state.totalCreditDrawsCount === undefined) {
+      this._seedCreditLines();
     }
 
     this._save();
@@ -916,6 +927,9 @@ class VaelorLatticeNode {
       stakedAt: null,
       lastYieldHarvestAt: null,
       totalYieldHarvestedVael: 0,
+      drawnCreditVael: 0,
+      totalCreditDrawnVael: 0,
+      repaidCreditCount: 0,
       pouwScore: 0,
       pouwBlocksMinted: 0,
       createdAt: wallet.createdAt,
@@ -4621,6 +4635,241 @@ class VaelorLatticeNode {
     return list.map((p) => this.serializeInheritancePlan(p));
   }
 
+  _seedCreditLines() {
+    this.state.totalCreditDrawsCount = this.state.totalCreditDrawsCount || 0;
+    this.state.totalCreditRepayCount = this.state.totalCreditRepayCount || 0;
+    this.state.totalCreditVolumeVael = this.state.totalCreditVolumeVael || 0;
+
+    const citizen = this.resolveAccount('@citizen');
+    const sprig = this.resolveAccount('@sprig');
+    if (citizen && sprig && this.state.totalCreditDrawsCount === 0) {
+      try {
+        this.drawCredit({
+          handle: '@citizen',
+          amount: 150.0,
+          recipient: '@sprig',
+          memo: 'Sprig Kitchen Farm-to-Table Artisan Matcha & Sourdough (30-Day 0% APR BNPL)'
+        });
+        if (citizen.balanceVael >= 50 * VAEL_PER_VLR) {
+          this.repayCredit({
+            handle: '@citizen',
+            amount: 50.0
+          });
+        }
+      } catch (e) {}
+    }
+  }
+
+  getCreditProfile(handle) {
+    const norm = this.normalizeHandle(handle);
+    const acc = this.resolveAccount(norm);
+    if (!acc) throw new Error(`Account '${handle}' not found`);
+
+    if (acc.drawnCreditVael === undefined) acc.drawnCreditVael = 0;
+    if (acc.totalCreditDrawnVael === undefined) acc.totalCreditDrawnVael = 0;
+    if (acc.repaidCreditCount === undefined) acc.repaidCreditCount = 0;
+
+    const stakedVlr = +((acc.stakedBalanceVael || 0) / VAEL_PER_VLR).toFixed(4);
+    const pouwScore = acc.pouwScore || 0;
+    const repaidCount = acc.repaidCreditCount || 0;
+    const drawnCreditVlr = +(acc.drawnCreditVael / VAEL_PER_VLR).toFixed(4);
+
+    // Underwriting Formula:
+    // Base trust tier floor: 500.00 VLR
+    // + 80% of active Staked Savings Vault balance
+    // + 25.00 VLR per verified PoUW compute reputation point
+    const baseTrustFloorVlr = 500.0;
+    const stakedCollateralCreditVlr = +(stakedVlr * 0.8).toFixed(4);
+    const pouwReputationCreditVlr = +(pouwScore * 25.0).toFixed(4);
+    const creditLimitVlr = +(baseTrustFloorVlr + stakedCollateralCreditVlr + pouwReputationCreditVlr).toFixed(4);
+    const creditLimitVael = Math.round(creditLimitVlr * VAEL_PER_VLR);
+
+    const availableCreditVlr = Math.max(0, +(creditLimitVlr - drawnCreditVlr).toFixed(4));
+    const availableCreditVael = Math.max(0, creditLimitVael - acc.drawnCreditVael);
+    const utilizationPct = creditLimitVlr > 0 ? +((drawnCreditVlr / creditLimitVlr) * 100).toFixed(1) : 0;
+
+    // Credit Score Calculation (680 to 850 range):
+    // Base: 700
+    // + Staking bonus: up to +60 pts (1 pt per 25 VLR staked)
+    // + PoUW reputation: up to +40 pts (4 pts per pouwScore)
+    // + Repayment history: up to +50 pts (15 pts per on-time repayment)
+    // - High utilization penalty: if utilization > 70%, -15 pts
+    let score = 700;
+    score += Math.min(60, Math.floor(stakedVlr / 25));
+    score += Math.min(40, pouwScore * 4);
+    score += Math.min(50, repaidCount * 15);
+    if (utilizationPct > 70) score -= 15;
+    score = Math.max(680, Math.min(850, score));
+
+    let creditTier = 'TIER-1 STANDARD';
+    if (score >= 800) creditTier = 'SOVEREIGN PRIME';
+    else if (score >= 740) creditTier = 'EXCELLENT';
+    else if (score >= 700) creditTier = 'PRIME';
+
+    const history = (acc.chain || [])
+      .filter((b) => b.type === 'CREDIT_DRAW' || b.type === 'CREDIT_REPAY')
+      .map((b) => ({
+        hash: b.hash,
+        type: b.type,
+        amountVlr: b.data.amountVlr,
+        memo: b.data.memo || '',
+        recipient: b.data.recipient || null,
+        isBnpl: !!b.data.isBnpl,
+        timestamp: b.timestamp,
+        finalityMs: b.finalityMs || 8.8
+      }))
+      .reverse();
+
+    return {
+      handle: acc.handle,
+      displayName: acc.displayName,
+      address: acc.address,
+      creditScore: score,
+      creditTier,
+      creditLimitVlr,
+      creditLimitVael,
+      drawnCreditVlr,
+      drawnCreditVael: acc.drawnCreditVael,
+      availableCreditVlr,
+      availableCreditVael,
+      gracePeriodDays: 30,
+      aprPct: 0.0,
+      utilizationPct,
+      stakedCollateralVlr: stakedVlr,
+      pouwScore,
+      repaidCreditCount: repaidCount,
+      totalCreditDrawnVlr: +(acc.totalCreditDrawnVael / VAEL_PER_VLR).toFixed(4),
+      underwritingBreakdown: {
+        baseTrustFloorVlr,
+        stakedCollateralCreditVlr,
+        pouwReputationCreditVlr
+      },
+      history
+    };
+  }
+
+  drawCredit({ handle, amount, recipient = null, memo = '' }) {
+    const norm = this.normalizeHandle(handle);
+    const acc = this.resolveAccount(norm);
+    if (!acc) throw new Error(`Account '${handle}' not found`);
+
+    const amountVal = Number(amount);
+    if (isNaN(amountVal) || amountVal <= 0) {
+      throw new Error('Credit draw amount must be greater than 0 VLR');
+    }
+    const amountVael = Math.round(amountVal * VAEL_PER_VLR);
+
+    if (acc.drawnCreditVael === undefined) acc.drawnCreditVael = 0;
+    if (acc.totalCreditDrawnVael === undefined) acc.totalCreditDrawnVael = 0;
+    if (acc.repaidCreditCount === undefined) acc.repaidCreditCount = 0;
+
+    const profile = this.getCreditProfile(acc.handle);
+    if (acc.drawnCreditVael + amountVael > profile.creditLimitVael) {
+      throw new Error(`Credit limit exceeded: Available credit is ${profile.availableCreditVlr} VLR, requested draw is ${amountVal} VLR`);
+    }
+
+    acc.drawnCreditVael += amountVael;
+    acc.totalCreditDrawnVael += amountVael;
+
+    let receiveBlock = null;
+    let normRecipient = null;
+    if (recipient) {
+      normRecipient = this.normalizeHandle(recipient);
+      let recipientAcc = this.resolveAccount(normRecipient);
+      if (!recipientAcc) {
+        recipientAcc = this.registerAccount({ handle: normRecipient, displayName: normRecipient, initialGrantVlr: 0 });
+      }
+      recipientAcc.balanceVael += amountVael;
+      this.state.totalSupplyVael += amountVael;
+
+      receiveBlock = this._appendAccountBlock(recipientAcc, 'RECEIVE', {
+        fromHandle: acc.handle,
+        amountVlr: amountVal,
+        memo: memo || `BNPL Instant Merchant Settlement from ${acc.handle}`
+      });
+    } else {
+      acc.balanceVael += amountVael;
+      this.state.totalSupplyVael += amountVael;
+    }
+
+    const drawBlock = this._appendAccountBlock(acc, 'CREDIT_DRAW', {
+      handle: acc.handle,
+      amountVlr: amountVal,
+      drawnCreditAfterVlr: +(acc.drawnCreditVael / VAEL_PER_VLR).toFixed(4),
+      creditLimitVlr: profile.creditLimitVlr,
+      availableCreditAfterVlr: +((profile.creditLimitVael - acc.drawnCreditVael) / VAEL_PER_VLR).toFixed(4),
+      recipient: normRecipient,
+      isBnpl: !!normRecipient,
+      aprPct: 0.0,
+      gracePeriodDays: 30,
+      memo: memo || (normRecipient ? `BNPL Checkout Settlement to ${normRecipient}` : '0% APR Revolving Credit Draw')
+    });
+
+    this.state.totalCreditDrawsCount = (this.state.totalCreditDrawsCount || 0) + 1;
+    this.state.totalCreditVolumeVael = (this.state.totalCreditVolumeVael || 0) + amountVael;
+    this._save();
+
+    return {
+      ok: true,
+      drawBlock,
+      receiveBlock,
+      profile: this.getCreditProfile(acc.handle)
+    };
+  }
+
+  repayCredit({ handle, amount }) {
+    const norm = this.normalizeHandle(handle);
+    const acc = this.resolveAccount(norm);
+    if (!acc) throw new Error(`Account '${handle}' not found`);
+
+    const amountVal = Number(amount);
+    if (isNaN(amountVal) || amountVal <= 0) {
+      throw new Error('Credit repayment amount must be greater than 0 VLR');
+    }
+    const amountVael = Math.round(amountVal * VAEL_PER_VLR);
+
+    if (acc.drawnCreditVael === undefined) acc.drawnCreditVael = 0;
+    if (acc.repaidCreditCount === undefined) acc.repaidCreditCount = 0;
+
+    if (acc.drawnCreditVael <= 0) {
+      throw new Error(`Account '${acc.handle}' has no active drawn credit balance to repay`);
+    }
+
+    const repayVael = Math.min(amountVael, acc.drawnCreditVael);
+    if (acc.balanceVael < repayVael) {
+      throw new Error(`Insufficient funds: ${acc.handle} has ${(acc.balanceVael / VAEL_PER_VLR).toFixed(2)} VLR, requires ${(repayVael / VAEL_PER_VLR).toFixed(2)} VLR to repay`);
+    }
+
+    acc.balanceVael -= repayVael;
+    acc.drawnCreditVael -= repayVael;
+    this.state.totalSupplyVael -= repayVael;
+    acc.repaidCreditCount = (acc.repaidCreditCount || 0) + 1;
+
+    const repayBlock = this._appendAccountBlock(acc, 'CREDIT_REPAY', {
+      handle: acc.handle,
+      amountVlr: +(repayVael / VAEL_PER_VLR).toFixed(4),
+      remainingDrawnCreditVlr: +(acc.drawnCreditVael / VAEL_PER_VLR).toFixed(4),
+      creditScoreBoost: '+15 Points',
+      repaidCreditCount: acc.repaidCreditCount,
+      aprPct: 0.0,
+      memo: '0% APR Revolving Credit Line Repayment (On-Lattice Credit Boost)'
+    });
+
+    this.state.totalCreditRepayCount = (this.state.totalCreditRepayCount || 0) + 1;
+    this._save();
+
+    return {
+      ok: true,
+      repayBlock,
+      repaidAmountVlr: +(repayVael / VAEL_PER_VLR).toFixed(4),
+      profile: this.getCreditProfile(acc.handle)
+    };
+  }
+
+  getAllCreditProfiles() {
+    return Object.values(this.state.accounts).map((acc) => this.getCreditProfile(acc.handle));
+  }
+
   serializeAccount(acc) {
     if (!acc) return null;
     return {
@@ -4642,6 +4891,9 @@ class VaelorLatticeNode {
       totalYieldHarvestedVlr: +((acc.totalYieldHarvestedVael || 0) / VAEL_PER_VLR).toFixed(6),
       pendingYieldVlr: +(this.calculateAccruedYieldVael(acc) / VAEL_PER_VLR).toFixed(6),
       totalCashbackEarnedVlr: +((acc.totalCashbackEarnedVael || 0) / VAEL_PER_VLR).toFixed(6),
+      drawnCreditVlr: +((acc.drawnCreditVael || 0) / VAEL_PER_VLR).toFixed(6),
+      totalCreditDrawnVlr: +((acc.totalCreditDrawnVael || 0) / VAEL_PER_VLR).toFixed(6),
+      repaidCreditCount: acc.repaidCreditCount || 0,
       pouwScore: acc.pouwScore,
       pouwBlocksMinted: acc.pouwBlocksMinted || 0,
       blockHeight: acc.chain.length,
@@ -4690,6 +4942,12 @@ class VaelorLatticeNode {
     const activeInheritancePlansCount = inheritanceList.filter((p) => p.status === 'ACTIVE').length;
     const claimedInheritancePlansCount = inheritanceList.filter((p) => p.status === 'CLAIMED').length;
 
+    const allCreditProfiles = this.getAllCreditProfiles();
+    const totalCreditLimitVlr = +(allCreditProfiles.reduce((sum, p) => sum + p.creditLimitVlr, 0)).toFixed(2);
+    const totalDrawnCreditVlr = +(allCreditProfiles.reduce((sum, p) => sum + p.drawnCreditVlr, 0)).toFixed(2);
+    const totalCreditDrawsCount = this.state.totalCreditDrawsCount || 0;
+    const totalCreditRepayCount = this.state.totalCreditRepayCount || 0;
+
     const totalStakedVael = accountsList.reduce((sum, a) => sum + Math.round((a.stakedBalanceVlr || 0) * VAEL_PER_VLR), 0);
     const totalYieldPaidVael = accountsList.reduce((sum, a) => sum + Math.round((a.totalYieldHarvestedVlr || 0) * VAEL_PER_VLR), 0);
     const activeStakers = accountsList.filter((a) => (a.stakedBalanceVlr || 0) > 0);
@@ -4735,6 +4993,11 @@ class VaelorLatticeNode {
       totalInheritancePlansCount,
       activeInheritancePlansCount,
       claimedInheritancePlansCount,
+      totalCreditLimitVlr,
+      totalDrawnCreditVlr,
+      totalCreditDrawsCount,
+      totalCreditRepayCount,
+      creditProfiles: allCreditProfiles,
       totalStakedVlr: +(totalStakedVael / VAEL_PER_VLR).toFixed(4),
       totalYieldPaidVlr: +(totalYieldPaidVael / VAEL_PER_VLR).toFixed(4),
       activeStakersCount: activeStakers.length,

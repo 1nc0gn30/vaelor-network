@@ -190,16 +190,29 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    if (pathname === '/api/pouw/submit' && req.method === 'POST') {
+    if ((pathname === '/api/pouw/submit' || pathname === '/api/mine-pouw') && req.method === 'POST') {
       const body = await readJsonBody(req);
+      const worker = body.worker || body.miner || '@zoth';
+      const workType = body.workType || body.taskType || 'STDP_VECTOR_INDEXING';
+      const taskLabel = body.taskLabel || `PoUW STDP Vector Indexing (${workType})`;
+      const artifactPayload = body.artifactPayload || JSON.stringify({
+        task: 'STDP_VECTOR_INDEXING',
+        miner: worker,
+        timestamp: new Date().toISOString(),
+        nodesIndexed: 41800,
+        hebbianVerification: 'PASS'
+      });
       const result = node.submitUsefulWork({
-        worker: body.worker,
-        workType: body.workType,
-        taskLabel: body.taskLabel,
-        artifactPayload: body.artifactPayload
+        worker,
+        workType,
+        taskLabel,
+        artifactPayload
       });
       return sendJson(res, 200, {
         ok: true,
+        mintBlock: result.mintBlock,
+        receipt: result.receipt,
+        rewardVlr: result.receipt ? result.receipt.rewardVlr : 5.0,
         result,
         snapshot: node.getNetworkSnapshot()
       });
@@ -1010,6 +1023,54 @@ const server = http.createServer(async (req, res) => {
         totalDistributedVlr: result.totalDistributedVlr,
         distributions: result.distributions,
         beneficiaries: result.plan.beneficiaries,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    // Reputation & Stake-Backed 0% APR Grace-Period Credit Lines & BNPL
+    const creditGetMatch = pathname === '/api/credit' && req.method === 'GET';
+    if (creditGetMatch) {
+      const urlObj = new URL(req.url, 'http://localhost');
+      const handle = urlObj.searchParams.get('handle') || '@citizen';
+      const profile = node.getCreditProfile(handle);
+      return sendJson(res, 200, {
+        ok: true,
+        profile,
+        allProfiles: node.getAllCreditProfiles(),
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    const creditDrawMatch = pathname === '/api/credit/draw' && req.method === 'POST';
+    if (creditDrawMatch) {
+      const body = (await readJsonBody(req).catch(() => ({}))) || {};
+      const result = node.drawCredit({
+        handle: body.handle || body.caller,
+        amount: body.amount !== undefined ? body.amount : body.amountVlr,
+        recipient: body.recipient || null,
+        memo: body.memo || ''
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        drawBlock: result.drawBlock,
+        receiveBlock: result.receiveBlock,
+        profile: result.profile,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    const creditRepayMatch = pathname === '/api/credit/repay' && req.method === 'POST';
+    if (creditRepayMatch) {
+      const body = (await readJsonBody(req).catch(() => ({}))) || {};
+      const result = node.repayCredit({
+        handle: body.handle || body.caller,
+        amount: body.amount !== undefined ? body.amount : body.amountVlr
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        repayBlock: result.repayBlock,
+        repaidAmountVlr: result.repaidAmountVlr,
+        profile: result.profile,
         snapshot: node.getNetworkSnapshot()
       });
     }

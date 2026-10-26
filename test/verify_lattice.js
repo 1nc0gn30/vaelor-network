@@ -1463,5 +1463,97 @@ assert(snapAfterInh.totalInheritancePlansCount >= 3, 'Snapshot must report total
 assert(snapAfterInh.activeInheritancePlansCount >= 2, 'Snapshot must report activeInheritancePlansCount >= 2');
 assert(snapAfterInh.claimedInheritancePlansCount >= 1, 'Snapshot must report claimedInheritancePlansCount >= 1');
 
+// ==========================================
+// FEATURE 22: Reputation & Stake-Backed 0% APR Grace-Period Credit Lines & BNPL Checkout
+// ==========================================
+console.log('Testing Feature 22: Reputation & Stake-Backed 0% APR Credit Lines & BNPL...');
+
+// 1. Credit Profile & Underwriting Verification
+const citizenProfile = nodeReloaded.getCreditProfile('@citizen');
+assert(citizenProfile, 'Citizen credit profile must exist');
+assert(citizenProfile.creditScore >= 680 && citizenProfile.creditScore <= 850, 'Credit score must fall within 680–850');
+assert(citizenProfile.creditLimitVlr >= 500.0, 'Credit limit must be at least the 500.0 VLR base trust floor');
+assert.strictEqual(citizenProfile.gracePeriodDays, 30, 'Grace period must be exactly 30 days');
+assert.strictEqual(citizenProfile.aprPct, 0.0, 'APR must be strictly 0.00%');
+assert(citizenProfile.availableCreditVlr > 0, 'Available credit must be positive');
+assert(citizenProfile.underwritingBreakdown.baseTrustFloorVlr === 500.0, 'Base trust floor must be 500 VLR');
+
+// 2. Draw Credit Line with BNPL Instant Merchant Settlement
+const sprigBalBeforeCreditBnpl = nodeReloaded.resolveAccount('@sprig').balanceVael;
+const citizenDrawnBefore = citizenProfile.drawnCreditVlr;
+const drawAmountVlr = 85.0;
+
+const drawRes = nodeReloaded.drawCredit({
+  handle: '@citizen',
+  amount: drawAmountVlr,
+  recipient: '@sprig',
+  memo: 'Sprig Kitchen Farm-to-Table Espresso Subscription & Weekly Sourdough (BNPL)'
+});
+
+assert.strictEqual(drawRes.ok, true);
+assert.strictEqual(drawRes.drawBlock.type, 'CREDIT_DRAW');
+assert.strictEqual(drawRes.drawBlock.signatureValid, true);
+assert(drawRes.drawBlock.quorumCertificate, 'CREDIT_DRAW must have 5-validator BFT quorum certificate');
+assert.strictEqual(drawRes.drawBlock.data.amountVlr, drawAmountVlr);
+assert.strictEqual(drawRes.drawBlock.data.isBnpl, true);
+assert.strictEqual(drawRes.drawBlock.data.aprPct, 0.0);
+assert(drawRes.receiveBlock, 'BNPL checkout must mint RECEIVE block for merchant');
+assert.strictEqual(drawRes.receiveBlock.type, 'RECEIVE');
+
+// Verify balances and drawn credit
+const sprigBalAfterCreditBnpl = nodeReloaded.resolveAccount('@sprig').balanceVael;
+assert.strictEqual(sprigBalAfterCreditBnpl, sprigBalBeforeCreditBnpl + Math.round(drawAmountVlr * 1_000_000), 'Merchant must receive credit settlement amount');
+
+const citizenProfileAfterDraw = nodeReloaded.getCreditProfile('@citizen');
+assert.strictEqual(citizenProfileAfterDraw.drawnCreditVlr, +(citizenDrawnBefore + drawAmountVlr).toFixed(4), 'Drawn credit must reflect drawn amount');
+assert(citizenProfileAfterDraw.availableCreditVlr < citizenProfile.availableCreditVlr, 'Available credit must decrease');
+
+// 3. Reject credit draw exceeding available credit limit
+assert.throws(() => {
+  nodeReloaded.drawCredit({
+    handle: '@citizen',
+    amount: 9999999.0
+  });
+}, /Credit limit exceeded/, 'Exceeding credit limit must throw error');
+
+// 4. Repay credit line & boost on-lattice credit score
+const repayAmountVlr = 45.0;
+const citizenLiquidBeforeRepay = nodeReloaded.resolveAccount('@citizen').balanceVael;
+const citizenRepaidCountBefore = citizenProfileAfterDraw.repaidCreditCount;
+
+const repayRes = nodeReloaded.repayCredit({
+  handle: '@citizen',
+  amount: repayAmountVlr
+});
+
+assert.strictEqual(repayRes.ok, true);
+assert.strictEqual(repayRes.repayBlock.type, 'CREDIT_REPAY');
+assert.strictEqual(repayRes.repayBlock.signatureValid, true);
+assert(repayRes.repayBlock.quorumCertificate, 'CREDIT_REPAY must have 5-validator BFT quorum certificate');
+assert.strictEqual(repayRes.repaidAmountVlr, repayAmountVlr);
+
+const citizenProfileAfterRepay = nodeReloaded.getCreditProfile('@citizen');
+assert.strictEqual(citizenProfileAfterRepay.drawnCreditVlr, +(citizenProfileAfterDraw.drawnCreditVlr - repayAmountVlr).toFixed(4), 'Drawn credit must decrease by repayment amount');
+assert.strictEqual(citizenProfileAfterRepay.repaidCreditCount, citizenRepaidCountBefore + 1, 'Repaid count must increment');
+
+const citizenLiquidAfterRepay = nodeReloaded.resolveAccount('@citizen').balanceVael;
+assert.strictEqual(citizenLiquidAfterRepay, citizenLiquidBeforeRepay - Math.round(repayAmountVlr * 1_000_000), 'Liquid balance must be deducted for repayment');
+
+// 5. Test repayment when no drawn credit exists
+nodeReloaded.registerAccount({ handle: '@credit_clean', displayName: 'Credit Clean', initialGrantVlr: 50 });
+assert.throws(() => {
+  nodeReloaded.repayCredit({
+    handle: '@credit_clean',
+    amount: 10.0
+  });
+}, /no active drawn credit balance to repay/, 'Repaying zero-balance credit must throw error');
+
+// 6. Network Snapshot Credit Metrics
+const snapAfterCredit = nodeReloaded.getNetworkSnapshot();
+assert(Array.isArray(snapAfterCredit.creditProfiles), 'Snapshot must contain creditProfiles array');
+assert(snapAfterCredit.totalCreditLimitVlr > 0, 'Snapshot must report positive totalCreditLimitVlr');
+assert(snapAfterCredit.totalCreditDrawsCount >= 1, 'Snapshot must report totalCreditDrawsCount >= 1');
+assert(snapAfterCredit.totalCreditRepayCount >= 1, 'Snapshot must report totalCreditRepayCount >= 1');
+
 if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs & Sovereign Inheritance Continuity tests PASSED!');
+console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance & 0% APR Revolving Credit Line tests PASSED!');

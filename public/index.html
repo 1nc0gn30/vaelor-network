@@ -537,6 +537,8 @@
     .tx-type.INHERITANCE_SET { background: rgba(147, 51, 234, 0.22); color: #c084fc; font-weight: 700; }
     .tx-type.INHERITANCE_HEARTBEAT { background: rgba(236, 72, 153, 0.22); color: #f472b6; font-weight: 700; }
     .tx-type.INHERITANCE_CLAIM { background: rgba(16, 185, 129, 0.22); color: #34d399; font-weight: 800; }
+    .tx-type.CREDIT_DRAW { background: rgba(59, 130, 246, 0.22); color: #60a5fa; font-weight: 800; }
+    .tx-type.CREDIT_REPAY { background: rgba(16, 185, 129, 0.22); color: #34d399; font-weight: 800; }
     .tx-type.POUW_MINT { background: var(--emerald-soft); color: #34d399; }
     .tx-type.BRIDGE_MINT, .tx-type.BRIDGE_BURN, .tx-type.BRIDGE_SWAP { background: rgba(59, 130, 246, 0.18); color: #60a5fa; }
     .tx-type.KEY_ROTATE, .tx-type.SET_GUARDIANS { background: rgba(236, 72, 153, 0.18); color: #f472b6; }
@@ -1396,6 +1398,51 @@
       transition: width 0.3s ease;
     }
 
+    /* 0% APR Revolving Credit & BNPL Workstation */
+    .credit-bento-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin: 10px 0 14px 0;
+    }
+    .credit-bento-card {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .credit-bar-wrap {
+      background: rgba(0, 0, 0, 0.45);
+      border-radius: 999px;
+      height: 12px;
+      width: 100%;
+      overflow: hidden;
+      margin: 8px 0 10px 0;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      position: relative;
+    }
+    .credit-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #3b82f6 0%, #8b5cf6 50%, #ec4899 100%);
+      transition: width 0.35s ease;
+    }
+    .credit-score-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      background: rgba(59, 130, 246, 0.18);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.4);
+    }
+
     footer.site-footer {
       border-top: 1px solid var(--border);
       padding: 24px 0 36px;
@@ -1546,10 +1593,11 @@
       <button class="tab-btn" data-tab="shieldedTab" type="button">13. 🕵️ Privacy Shield &amp; View Keys</button>
       <button class="tab-btn" data-tab="grouptabsTab" type="button">14. 🍕 Social Group Tabs &amp; Bill Splitter</button>
       <button class="tab-btn" data-tab="inheritanceTab" type="button">15. 🏛️ Sovereign Inheritance &amp; Continuity Switch</button>
-      <button class="tab-btn" data-tab="bridgeTab" type="button">16. 🌉 Cross-Chain Bridge</button>
-      <button class="tab-btn" data-tab="consensusTab" type="button">17. 🛡️ 5-Node Quorum &amp; Recovery</button>
-      <button class="tab-btn" data-tab="pouwTab" type="button">18. ⛏️ PoUW Miner</button>
-      <button class="tab-btn" data-tab="sdkTab" type="button">19. 📦 Merchant POS &amp; Node Config</button>
+      <button class="tab-btn" data-tab="creditTab" type="button">16. 💎 0% APR Revolving Credit &amp; BNPL</button>
+      <button class="tab-btn" data-tab="bridgeTab" type="button">17. 🌉 Cross-Chain Bridge</button>
+      <button class="tab-btn" data-tab="consensusTab" type="button">18. 🛡️ 5-Node Quorum &amp; Recovery</button>
+      <button class="tab-btn" data-tab="pouwTab" type="button">19. ⛏️ PoUW Miner</button>
+      <button class="tab-btn" data-tab="sdkTab" type="button">20. 📦 Merchant POS &amp; Node Config</button>
     </nav>
 
     <!-- TAB 1: @HANDLE PASSKEY WALLET & SEND -->
@@ -2961,7 +3009,159 @@
       </div>
     </section>
 
-    <!-- TAB 16: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
+    <!-- TAB 16: REPUTATION & STAKE-BACKED 0% APR REVOLVING CREDIT & BNPL -->
+    <section id="creditTab" class="tab-panel" style="display:none;">
+      <div class="workstation-grid">
+        <!-- Left Column: Draw Credit & BNPL + Repay Workstation -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <h3 style="font-family:var(--font-display);font-size:1.2rem;margin:0;">
+              💎 0% APR Revolving Credit &amp; BNPL Facility
+            </h3>
+            <span class="badge" style="background:rgba(59, 130, 246, 0.16);color:#93c5fd;font-size:0.75rem;">
+              30-Day 0% APR Grace Period
+            </span>
+          </div>
+          <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
+            Why do consumers swipe credit cards? <strong>30-day interest-free float</strong>. Vaelor brings zero-interest revolving credit to Layer-1: underwritten by your on-chain savings vault stake, PoUW reputation, and cash flow—<strong>without predatory DeFi liquidation cascades</strong>.
+          </p>
+
+          <!-- Draw Credit Line Form -->
+          <form id="creditDrawForm" style="margin-bottom:20px;padding-bottom:18px;border-bottom:1px solid rgba(255,255,255,0.08);">
+            <div style="font-size:0.85rem;font-weight:700;color:var(--gold);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.04em;">
+              ⚡ Draw Credit Line / Instant BNPL Checkout
+            </div>
+            <div class="form-group">
+              <label for="creditBorrowerInput">Borrower @Handle (Active Wallet)</label>
+              <input class="input" id="creditBorrowerInput" type="text" value="@citizen" readonly />
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div class="form-group">
+                <label for="creditDrawAmountInput">Draw Amount (◈ VLR)</label>
+                <input class="input" id="creditDrawAmountInput" type="number" step="1" min="1" value="75.00" required />
+              </div>
+              <div class="form-group">
+                <label for="creditRecipientInput">Merchant BNPL Recipient (Optional)</label>
+                <input class="input" id="creditRecipientInput" type="text" placeholder="@sprig or empty for wallet draw" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="creditMemoInput">Purpose / Purchase Memo</label>
+              <input class="input" id="creditMemoInput" type="text" value="30-Day Zero-Fee BNPL Merchant Purchase" placeholder="Memo..." />
+            </div>
+
+            <button type="submit" class="btn btn-primary" id="creditDrawBtn" style="width:100%;margin-top:6px;">
+              ⚡ Draw 0% APR Credit / Settle BNPL ($0 Gas)
+            </button>
+            <div id="creditDrawResult" style="margin-top:10px;display:none;"></div>
+          </form>
+
+          <!-- Repay Credit Form -->
+          <form id="creditRepayForm">
+            <div style="font-size:0.85rem;font-weight:700;color:#34d399;margin-bottom:10px;text-transform:uppercase;letter-spacing:0.04em;">
+              ✓ Repay Credit Balance &amp; Boost On-Lattice Score
+            </div>
+            <div class="form-group">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <label for="creditRepayAmountInput">Repay Amount (◈ VLR)</label>
+                <span style="font-family:var(--font-mono);font-size:0.72rem;color:var(--muted);">
+                  Drawn Balance: <strong id="creditRepayDrawnVal" style="color:#f87171;">0.00 ◈</strong>
+                </span>
+              </div>
+              <input class="input" id="creditRepayAmountInput" type="number" step="1" min="1" value="50.00" required />
+              <div class="pct-pills-bar" style="margin-top:6px;">
+                <button type="button" class="pct-pill credit-repay-pill" data-pct="0.25">25%</button>
+                <button type="button" class="pct-pill credit-repay-pill" data-pct="0.50">50%</button>
+                <button type="button" class="pct-pill credit-repay-pill" data-pct="1.00">100% (Full Payoff)</button>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-emerald" id="creditRepayBtn" style="width:100%;margin-top:6px;">
+              ✓ Repay Credit &amp; Boost Score (+15 Pts)
+            </button>
+            <div id="creditRepayResult" style="margin-top:10px;display:none;"></div>
+          </form>
+        </div>
+
+        <!-- Right Column: Profile & Underwriting Telemetry -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <div>
+              <h3 style="font-family:var(--font-display);font-size:1.2rem;margin:0;">
+                On-Lattice Credit Profile &amp; Underwriting
+              </h3>
+              <div style="font-size:0.78rem;color:var(--muted);" id="creditProfileHandleDisplay">
+                Identity: @citizen • Continuous Underwriting Engine
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="credit-score-pill" id="creditScoreBadge">
+                835 / 850 SOVEREIGN PRIME
+              </span>
+              <span class="badge" style="background:rgba(16, 185, 129, 0.16);color:#34d399;font-size:0.72rem;" id="creditUtilizationBadge">
+                0% Utilization
+              </span>
+            </div>
+          </div>
+
+          <!-- Credit Limit Progress Bar -->
+          <div style="background:rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:14px;margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-family:var(--font-mono);font-size:0.75rem;margin-bottom:4px;">
+              <span>Available Credit: <strong id="creditAvailableDisplay" style="color:#34d399;">500.00 ◈</strong></span>
+              <span>Drawn: <strong id="creditDrawnDisplay" style="color:#f87171;">0.00 ◈</strong></span>
+              <span>Limit: <strong id="creditLimitDisplay" style="color:var(--gold);">500.00 ◈</strong></span>
+            </div>
+            <div class="credit-bar-wrap">
+              <div class="credit-bar-fill" id="creditBarFill" style="width:0%;"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:0.7rem;color:var(--muted);">
+              <span>Grace Period: <strong style="color:#93c5fd;">30 Days (0.00% APR)</strong></span>
+              <span>Merchant Fee: <strong style="color:#34d399;">$0.00 (0% Interchange)</strong></span>
+            </div>
+          </div>
+
+          <!-- Underwriting Bento Grid (3 Pillars) -->
+          <div style="font-size:0.75rem;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:6px;">
+            Layer-1 Algorithmic Underwriting Pillars:
+          </div>
+          <div class="credit-bento-grid">
+            <div class="credit-bento-card">
+              <span style="font-size:0.7rem;color:var(--muted);">1. Base Trust Tier Floor</span>
+              <strong style="color:var(--gold);font-family:var(--font-mono);font-size:1.05rem;">500.00 ◈</strong>
+              <span style="font-size:0.68rem;color:var(--muted);">Universal Genesis Citizen Floor</span>
+            </div>
+            <div class="credit-bento-card">
+              <span style="font-size:0.7rem;color:var(--muted);">2. 80% Staked Vault Backing</span>
+              <strong style="color:#818cf8;font-family:var(--font-mono);font-size:1.05rem;" id="creditStakedUnderwriteDisplay">+0.00 ◈</strong>
+              <span style="font-size:0.68rem;color:var(--muted);">Non-custodial 8.5% savings backing</span>
+            </div>
+            <div class="credit-bento-card">
+              <span style="font-size:0.7rem;color:var(--muted);">3. PoUW Reputation Index</span>
+              <strong style="color:#34d399;font-family:var(--font-mono);font-size:1.05rem;" id="creditPouwUnderwriteDisplay">+0.00 ◈</strong>
+              <span style="font-size:0.68rem;color:var(--muted);">25 ◈/pt AI &amp; AST Useful-Work</span>
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;padding:10px 14px;background:rgba(255,255,255,0.03);border-radius:10px;border:1px solid rgba(255,255,255,0.06);font-family:var(--font-mono);font-size:0.74rem;color:var(--muted);margin-bottom:14px;">
+            <span>Repaid Draws: <strong id="creditRepaidCountDisplay" style="color:#fff;">0</strong></span>
+            <span>Lifetime Drawn: <strong id="creditTotalDrawnDisplay" style="color:var(--gold);">0.00 ◈</strong></span>
+            <span>Liquidation Risk: <strong style="color:#34d399;">0% (Zero Cascades)</strong></span>
+          </div>
+
+          <!-- Credit History List -->
+          <div style="font-size:0.75rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:8px;">
+            Recent Credit Draws &amp; Repayment Micro-Blocks:
+          </div>
+          <div class="tx-list" id="creditHistoryList" style="max-height:280px;overflow-y:auto;">
+            <!-- Dynamically populated by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 17: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
     <section id="bridgeTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -3101,7 +3301,7 @@
       </div>
     </section>
 
-    <!-- TAB 17: 5-VALIDATOR BFT QUORUM & SEEDLESS GUARDIAN RECOVERY -->
+    <!-- TAB 18: 5-VALIDATOR BFT QUORUM & SEEDLESS GUARDIAN RECOVERY -->
     <section id="consensusTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <!-- Left: 5-Node Validator Quorum Ring Telemetry & Block Inspector -->
@@ -3237,7 +3437,7 @@
       </div>
     </section>
 
-    <!-- TAB 18: PROOF-OF-USEFUL-WORK (PoUW) MINER -->
+    <!-- TAB 19: PROOF-OF-USEFUL-WORK (PoUW) MINER -->
     <section id="pouwTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -3279,7 +3479,7 @@
       </div>
     </section>
 
-    <!-- TAB 19: MERCHANT POS WIDGET & GENESIS VALIDATOR CONFIG (WITH PRO PAYWALL BLUR) -->
+    <!-- TAB 20: MERCHANT POS WIDGET & GENESIS VALIDATOR CONFIG (WITH PRO PAYWALL BLUR) -->
     <section id="sdkTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -4094,6 +4294,9 @@
             if (parsed.activeStakersCount === undefined) parsed.activeStakersCount = 2;
             if (parsed.stakingApyPct === undefined) parsed.stakingApyPct = 8.5;
             parsed.accounts.forEach((acc) => {
+              if (acc.drawnCreditVlr === undefined) acc.drawnCreditVlr = 0;
+              if (acc.totalCreditDrawnVlr === undefined) acc.totalCreditDrawnVlr = 0;
+              if (acc.repaidCreditCount === undefined) acc.repaidCreditCount = 0;
               if (acc.stakedBalanceVlr === undefined) {
                 if (acc.handle === '@neal') {
                   acc.stakedBalanceVlr = 25000;
@@ -4114,6 +4317,8 @@
                 }
               }
             });
+            if (parsed.totalCreditDrawsCount === undefined) parsed.totalCreditDrawsCount = 0;
+            if (parsed.totalCreditRepayCount === undefined) parsed.totalCreditRepayCount = 0;
             return parsed;
           }
         }
@@ -6370,6 +6575,196 @@
         return { ok: true, plan, totalDistributedVlr: totalBal, distributions, snapshot: snap };
       }
 
+      // 0% APR Revolving Credit & BNPL Workstation (Browser Fallback)
+      if (endpoint.startsWith('/api/credit') && !endpoint.includes('/draw') && !endpoint.includes('/repay') && method === 'GET') {
+        const urlParams = new URLSearchParams(endpoint.split('?')[1] || '');
+        const targetHandle = (urlParams.get('handle') || activeHandle).trim();
+        const acc = snap.accounts.find(a => a.handle.toLowerCase() === targetHandle.toLowerCase()) || snap.accounts[0];
+
+        const stakedVlr = Number(acc.stakedBalanceVlr || 0);
+        const pouwScore = Number(acc.pouwScore || 0);
+        const repaidCount = Number(acc.repaidCreditCount || 0);
+        const drawnCreditVlr = Number(acc.drawnCreditVlr || 0);
+
+        const baseTrustFloorVlr = 500.0;
+        const stakedCollateralCreditVlr = +(stakedVlr * 0.8).toFixed(4);
+        const pouwReputationCreditVlr = +(pouwScore * 25.0).toFixed(4);
+        const creditLimitVlr = +(baseTrustFloorVlr + stakedCollateralCreditVlr + pouwReputationCreditVlr).toFixed(4);
+        const availableCreditVlr = Math.max(0, +(creditLimitVlr - drawnCreditVlr).toFixed(4));
+        const utilizationPct = creditLimitVlr > 0 ? +((drawnCreditVlr / creditLimitVlr) * 100).toFixed(1) : 0;
+
+        let score = 700;
+        score += Math.min(60, Math.floor(stakedVlr / 25));
+        score += Math.min(40, pouwScore * 4);
+        score += Math.min(50, repaidCount * 15);
+        if (utilizationPct > 70) score -= 15;
+        score = Math.max(680, Math.min(850, score));
+
+        let creditTier = 'TIER-1 STANDARD';
+        if (score >= 800) creditTier = 'SOVEREIGN PRIME';
+        else if (score >= 740) creditTier = 'EXCELLENT';
+        else if (score >= 700) creditTier = 'PRIME';
+
+        const history = (snap.recentBlocks || [])
+          .filter(b => (b.type === 'CREDIT_DRAW' || b.type === 'CREDIT_REPAY') && b.handle.toLowerCase() === acc.handle.toLowerCase())
+          .map(b => ({
+            hash: b.hash,
+            type: b.type,
+            amountVlr: b.data.amountVlr,
+            memo: b.data.memo || '',
+            recipient: b.data.recipient || null,
+            isBnpl: !!b.data.isBnpl,
+            timestamp: b.timestamp
+          }));
+
+        const profile = {
+          handle: acc.handle,
+          displayName: acc.displayName,
+          address: acc.address,
+          creditScore: score,
+          creditTier,
+          creditLimitVlr,
+          drawnCreditVlr,
+          availableCreditVlr,
+          gracePeriodDays: 30,
+          aprPct: 0.0,
+          utilizationPct,
+          stakedCollateralVlr: stakedVlr,
+          pouwScore,
+          repaidCreditCount: repaidCount,
+          totalCreditDrawnVlr: Number(acc.totalCreditDrawnVlr || drawnCreditVlr),
+          underwritingBreakdown: {
+            baseTrustFloorVlr,
+            stakedCollateralCreditVlr,
+            pouwReputationCreditVlr
+          },
+          history
+        };
+
+        return { ok: true, profile, snapshot: snap };
+      }
+
+      if (endpoint === '/api/credit/draw' && method === 'POST' && body) {
+        const handle = (body.handle || activeHandle).trim();
+        const acc = snap.accounts.find(a => a.handle.toLowerCase() === handle.toLowerCase());
+        if (!acc) throw new Error(`Account '${handle}' not found`);
+
+        const amountVal = Number(body.amount || body.amountVlr || 0);
+        if (amountVal <= 0) throw new Error('Credit draw amount must be greater than 0 VLR');
+
+        const stakedVlr = Number(acc.stakedBalanceVlr || 0);
+        const pouwScore = Number(acc.pouwScore || 0);
+        const creditLimitVlr = +(500.0 + (stakedVlr * 0.8) + (pouwScore * 25.0)).toFixed(4);
+        const drawnCurrent = Number(acc.drawnCreditVlr || 0);
+
+        if (drawnCurrent + amountVal > creditLimitVlr) {
+          throw new Error(`Credit limit exceeded: Available credit is ${(creditLimitVlr - drawnCurrent).toFixed(2)} VLR, requested ${amountVal} VLR`);
+        }
+
+        acc.drawnCreditVlr = +(drawnCurrent + amountVal).toFixed(4);
+        acc.totalCreditDrawnVlr = +((acc.totalCreditDrawnVlr || 0) + amountVal).toFixed(4);
+
+        let normRecipient = null;
+        if (body.recipient && body.recipient.trim()) {
+          normRecipient = body.recipient.trim();
+          let rAcc = snap.accounts.find(a => a.handle.toLowerCase() === normRecipient.toLowerCase());
+          if (!rAcc) {
+            rAcc = { handle: normRecipient, displayName: normRecipient, address: 'vlr1_' + normRecipient.replace('@',''), balanceVlr: 0, lockedEscrowVlr: 0, chain: [] };
+            snap.accounts.push(rAcc);
+          }
+          rAcc.balanceVlr = +(rAcc.balanceVlr + amountVal).toFixed(4);
+
+          const rh = await pseudoSha256('recvbnpl' + normRecipient + Date.now());
+          snap.recentBlocks.unshift({
+            hash: '000' + rh.slice(3),
+            handle: normRecipient,
+            type: 'RECEIVE',
+            height: 1,
+            finalityMs: 8.6,
+            data: { fromHandle: acc.handle, amountVlr: amountVal, memo: body.memo || `BNPL Instant Merchant Settlement from ${acc.handle}` },
+            timestamp: new Date().toISOString()
+          });
+        } else {
+          acc.balanceVlr = +(acc.balanceVlr + amountVal).toFixed(4);
+        }
+
+        const dh = await pseudoSha256('draw' + acc.handle + Date.now());
+        const drawBlockHash = '000' + dh.slice(3);
+        const drawBlock = {
+          hash: drawBlockHash,
+          handle: acc.handle,
+          type: 'CREDIT_DRAW',
+          height: 1,
+          balanceAfterVlr: acc.balanceVlr,
+          finalityMs: 9.1,
+          data: {
+            handle: acc.handle,
+            amountVlr: amountVal,
+            drawnCreditAfterVlr: acc.drawnCreditVlr,
+            creditLimitVlr,
+            recipient: normRecipient,
+            isBnpl: !!normRecipient,
+            aprPct: 0.0,
+            gracePeriodDays: 30,
+            memo: body.memo || (normRecipient ? `BNPL Checkout for ${normRecipient}` : '0% APR Revolving Credit Draw')
+          },
+          timestamp: new Date().toISOString()
+        };
+        snap.recentBlocks.unshift(drawBlock);
+        snap.totalCreditDrawsCount = (snap.totalCreditDrawsCount || 0) + 1;
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, drawBlock, profile: { handle: acc.handle, drawnCreditVlr: acc.drawnCreditVlr, creditLimitVlr }, snapshot: snap };
+      }
+
+      if (endpoint === '/api/credit/repay' && method === 'POST' && body) {
+        const handle = (body.handle || activeHandle).trim();
+        const acc = snap.accounts.find(a => a.handle.toLowerCase() === handle.toLowerCase());
+        if (!acc) throw new Error(`Account '${handle}' not found`);
+
+        const amountVal = Number(body.amount || body.amountVlr || 0);
+        if (amountVal <= 0) throw new Error('Repayment amount must be greater than 0 VLR');
+
+        const drawnCurrent = Number(acc.drawnCreditVlr || 0);
+        if (drawnCurrent <= 0) throw new Error(`Account '${acc.handle}' has no active drawn credit balance to repay`);
+
+        const repayVal = Math.min(amountVal, drawnCurrent);
+        if (acc.balanceVlr < repayVal) {
+          throw new Error(`Insufficient funds: ${acc.handle} has ${acc.balanceVlr.toFixed(2)} VLR, requires ${repayVal.toFixed(2)} VLR`);
+        }
+
+        acc.balanceVlr = +(acc.balanceVlr - repayVal).toFixed(4);
+        acc.drawnCreditVlr = +(drawnCurrent - repayVal).toFixed(4);
+        acc.repaidCreditCount = (acc.repaidCreditCount || 0) + 1;
+
+        const rh = await pseudoSha256('repay' + acc.handle + Date.now());
+        const repayBlockHash = '000' + rh.slice(3);
+        const repayBlock = {
+          hash: repayBlockHash,
+          handle: acc.handle,
+          type: 'CREDIT_REPAY',
+          height: 1,
+          balanceAfterVlr: acc.balanceVlr,
+          finalityMs: 8.9,
+          data: {
+            handle: acc.handle,
+            amountVlr: repayVal,
+            remainingDrawnCreditVlr: acc.drawnCreditVlr,
+            creditScoreBoost: '+15 Points',
+            repaidCreditCount: acc.repaidCreditCount,
+            memo: '0% APR Revolving Credit Line Repayment'
+          },
+          timestamp: new Date().toISOString()
+        };
+        snap.recentBlocks.unshift(repayBlock);
+        snap.totalCreditRepayCount = (snap.totalCreditRepayCount || 0) + 1;
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, repayBlock, repaidAmountVlr: repayVal, profile: { handle: acc.handle, drawnCreditVlr: acc.drawnCreditVlr }, snapshot: snap };
+      }
+
       if (endpoint === '/api/escrow/create' && body) {
         const buyer = snap.accounts.find((a) => a.handle === body.buyer);
         const amt = Number(body.amountVlr || 0);
@@ -7043,6 +7438,8 @@
           if (tabOrg) tabOrg.value = activeHandle;
           const inhOwner = document.getElementById('inhOwnerInput');
           if (inhOwner) inhOwner.value = activeHandle;
+          const crdB = document.getElementById('creditBorrowerInput');
+          if (crdB) crdB.value = activeHandle;
           renderSnapshot();
           if (typeof window.refreshBridgeQuote === 'function') window.refreshBridgeQuote();
         });
@@ -7108,6 +7505,8 @@
         if (tabOrg) tabOrg.value = currentAcc.handle;
         const inhOwner = document.getElementById('inhOwnerInput');
         if (inhOwner) inhOwner.value = currentAcc.handle;
+        const crdB = document.getElementById('creditBorrowerInput');
+        if (crdB) crdB.value = currentAcc.handle;
       }
 
       // Render Recent Blocks
@@ -7192,6 +7591,10 @@
           ? `Liveness Heartbeat Recorded: Reset Dead-Man's Switch for <strong>${b.handle}</strong> (Extended unlocking to ${new Date(b.data.newUnlocksAt || Date.now() + 180*86400000).toLocaleDateString()})`
           : b.type === 'INHERITANCE_CLAIM'
           ? `Sovereign Inheritance Executed: Swept <strong>${b.data.totalDistributedVlr} ◈</strong> from deceased/inactive <strong>${b.data.owner}</strong> to ${b.data.beneficiaries ? b.data.beneficiaries.length : 2} verified heirs ($0 Gas, 0 Probate Delay)`
+          : b.type === 'CREDIT_DRAW'
+          ? `0% APR Revolving Credit Draw: Borrowed <strong>${b.data.amountVlr} ◈</strong> ${b.data.recipient ? `(BNPL checkout to <strong>${b.data.recipient}</strong>)` : '(Liquid Credit Facility)'} — "${b.data.memo || ''}"`
+          : b.type === 'CREDIT_REPAY'
+          ? `Credit Line Repayment: Repaid <strong>${b.data.amountVlr} ◈</strong> (Remaining balance: ${b.data.remainingDrawnCreditVlr || 0} ◈, On-Lattice Score: <strong>${b.data.creditScoreBoost || '+15 Points'}</strong>)`
           : `Account Chain Event (${b.type}) on ${b.handle}`;
 
         div.innerHTML = `
@@ -8369,6 +8772,11 @@
         }
       }
 
+      // Render 0% APR Revolving Credit & BNPL Workstation
+      if (typeof window.renderCreditWorkstation === 'function') {
+        window.renderCreditWorkstation();
+      }
+
       // Populate Block Quorum Inspector Dropdown
       const blockSelect = document.getElementById('inspectBlockHashSelect');
       if (blockSelect) {
@@ -8445,6 +8853,134 @@
           `;
           sigsEl.appendChild(row);
         });
+      }
+    };
+
+    window.renderCreditWorkstation = function() {
+      if (!networkSnapshot) return;
+      const snap = networkSnapshot;
+      const acc = (snap.accounts || []).find((a) => a.handle.toLowerCase() === activeHandle.toLowerCase()) || (snap.accounts && snap.accounts[0]);
+      if (!acc) return;
+
+      const borrowerEl = document.getElementById('creditBorrowerInput');
+      if (borrowerEl) borrowerEl.value = acc.handle;
+
+      const profileHandleEl = document.getElementById('creditProfileHandleDisplay');
+      if (profileHandleEl) profileHandleEl.textContent = `Identity: ${acc.handle} • Continuous On-Lattice Underwriting Engine`;
+
+      // Underwriting metrics
+      const stakedVlr = Number(acc.stakedBalanceVlr || 0);
+      const pouwScore = Number(acc.pouwScore || 0);
+      const repaidCount = Number(acc.repaidCreditCount || 0);
+      const drawnCreditVlr = Number(acc.drawnCreditVlr || 0);
+
+      const baseTrustFloorVlr = 500.0;
+      const stakedCollateralCreditVlr = +(stakedVlr * 0.8).toFixed(2);
+      const pouwReputationCreditVlr = +(pouwScore * 25.0).toFixed(2);
+      const creditLimitVlr = +(baseTrustFloorVlr + Number(stakedCollateralCreditVlr) + Number(pouwReputationCreditVlr)).toFixed(2);
+      const availableCreditVlr = Math.max(0, +(creditLimitVlr - drawnCreditVlr).toFixed(2));
+      const utilizationPct = creditLimitVlr > 0 ? Math.min(100, Math.max(0, +((drawnCreditVlr / creditLimitVlr) * 100).toFixed(1))) : 0;
+
+      // Score calculation (680-850)
+      let score = 700;
+      score += Math.min(60, Math.floor(stakedVlr / 25));
+      score += Math.min(40, pouwScore * 4);
+      score += Math.min(50, repaidCount * 15);
+      if (utilizationPct > 70) score -= 15;
+      score = Math.max(680, Math.min(850, score));
+
+      let creditTier = 'TIER-1 STANDARD';
+      let tierColor = '#93c5fd';
+      if (score >= 800) {
+        creditTier = 'SOVEREIGN PRIME';
+        tierColor = 'var(--gold)';
+      } else if (score >= 740) {
+        creditTier = 'EXCELLENT';
+        tierColor = '#34d399';
+      } else if (score >= 700) {
+        creditTier = 'PRIME';
+        tierColor = '#60a5fa';
+      }
+
+      const scoreBadge = document.getElementById('creditScoreBadge');
+      if (scoreBadge) {
+        scoreBadge.textContent = `${score} / 850 ${creditTier}`;
+        scoreBadge.style.color = tierColor;
+      }
+
+      const utilBadge = document.getElementById('creditUtilizationBadge');
+      if (utilBadge) {
+        utilBadge.textContent = `${utilizationPct}% Utilization`;
+        utilBadge.style.color = utilizationPct > 70 ? '#f87171' : utilizationPct > 30 ? '#fbbf24' : '#34d399';
+      }
+
+      const availDisp = document.getElementById('creditAvailableDisplay');
+      if (availDisp) availDisp.textContent = `${availableCreditVlr.toLocaleString(undefined, { minimumFractionDigits: 2 })} ◈`;
+
+      const drawnDisp = document.getElementById('creditDrawnDisplay');
+      if (drawnDisp) drawnDisp.textContent = `${drawnCreditVlr.toLocaleString(undefined, { minimumFractionDigits: 2 })} ◈`;
+
+      const limitDisp = document.getElementById('creditLimitDisplay');
+      if (limitDisp) limitDisp.textContent = `${creditLimitVlr.toLocaleString(undefined, { minimumFractionDigits: 2 })} ◈`;
+
+      const barFill = document.getElementById('creditBarFill');
+      if (barFill) barFill.style.width = `${utilizationPct}%`;
+
+      const repayDrawnVal = document.getElementById('creditRepayDrawnVal');
+      if (repayDrawnVal) repayDrawnVal.textContent = `${drawnCreditVlr.toFixed(2)} ◈`;
+
+      const stakedUnderwrite = document.getElementById('creditStakedUnderwriteDisplay');
+      if (stakedUnderwrite) stakedUnderwrite.textContent = `+${stakedCollateralCreditVlr} ◈`;
+
+      const pouwUnderwrite = document.getElementById('creditPouwUnderwriteDisplay');
+      if (pouwUnderwrite) pouwUnderwrite.textContent = `+${pouwReputationCreditVlr} ◈`;
+
+      const repaidCountDisp = document.getElementById('creditRepaidCountDisplay');
+      if (repaidCountDisp) repaidCountDisp.textContent = repaidCount;
+
+      const totalDrawnDisp = document.getElementById('creditTotalDrawnDisplay');
+      if (totalDrawnDisp) totalDrawnDisp.textContent = `${Number(acc.totalCreditDrawnVlr || drawnCreditVlr).toFixed(2)} ◈`;
+
+      // Render Credit History
+      const histEl = document.getElementById('creditHistoryList');
+      if (histEl) {
+        histEl.innerHTML = '';
+        const creditBlocks = (snap.recentBlocks || []).filter(
+          (b) => (b.type === 'CREDIT_DRAW' || b.type === 'CREDIT_REPAY') && b.handle.toLowerCase() === acc.handle.toLowerCase()
+        );
+
+        if (creditBlocks.length === 0) {
+          histEl.innerHTML = `
+            <div style="text-align:center;padding:24px 12px;color:var(--muted);font-size:0.8rem;">
+              No credit draws or repayments on-lattice yet for ${acc.handle}. Use the form on the left to draw 0% APR revolving credit.
+            </div>
+          `;
+        } else {
+          creditBlocks.forEach((b) => {
+            const div = document.createElement('div');
+            div.className = 'tx-item';
+            const isDraw = b.type === 'CREDIT_DRAW';
+            div.innerHTML = `
+              <div class="tx-top">
+                <span>
+                  <span class="tx-type ${b.type}">${b.type}</span>
+                  <strong>${isDraw ? `+${b.data.amountVlr} ◈ Drawn` : `-${b.data.amountVlr} ◈ Repaid`}</strong>
+                </span>
+                <span style="color:#34d399;font-family:var(--font-mono);font-size:0.7rem;">0.00% APR • $0 Gas</span>
+              </div>
+              <div style="color:#e2e8f0;margin:3px 0;font-size:0.78rem;">
+                ${isDraw
+                  ? (b.data.isBnpl ? `🛒 BNPL Instant Settlement to <strong>${b.data.recipient}</strong> — "${b.data.memo || ''}"` : `💳 Revolving Credit Draw to Wallet — "${b.data.memo || ''}"`)
+                  : `✓ On-Time Repayment (${b.data.creditScoreBoost || '+15 Points'}) — Remaining Balance: ${b.data.remainingDrawnCreditVlr || 0} ◈`
+                }
+              </div>
+              <div style="font-family:var(--font-mono);font-size:0.68rem;color:var(--muted);">
+                Block: ${b.hash.slice(0, 24)}... • 5-Validator BFT Quorum Certified ✓
+              </div>
+            `;
+            histEl.appendChild(div);
+          });
+        }
       }
     };
 
@@ -10643,6 +11179,116 @@
           alert(`⚠️ Inheritance Claim Error: ${err.message}`);
         }
       };
+
+      // 0% APR Revolving Credit & BNPL Workstation Listeners
+      const creditDrawForm = document.getElementById('creditDrawForm');
+      if (creditDrawForm) {
+        creditDrawForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const resultDiv = document.getElementById('creditDrawResult');
+          try {
+            const handle = document.getElementById('creditBorrowerInput').value.trim();
+            const amount = parseFloat(document.getElementById('creditDrawAmountInput').value);
+            const recipient = document.getElementById('creditRecipientInput').value.trim();
+            const memo = document.getElementById('creditMemoInput').value.trim();
+
+            const res = await apiCall('/api/credit/draw', 'POST', {
+              handle,
+              amount,
+              recipient: recipient || null,
+              memo
+            });
+
+            if (res && res.ok) {
+              if (resultDiv) {
+                resultDiv.style.display = 'block';
+                resultDiv.style.background = 'rgba(59, 130, 246, 0.14)';
+                resultDiv.style.border = '1px solid rgba(59, 130, 246, 0.4)';
+                resultDiv.style.color = '#93c5fd';
+                resultDiv.style.padding = '12px 14px';
+                resultDiv.style.borderRadius = '10px';
+                resultDiv.style.fontSize = '0.8rem';
+                resultDiv.innerHTML = `
+                  <div style="font-weight:700;margin-bottom:4px;color:#fff;">💎 0% APR Credit Draw Executed!</div>
+                  <div>Drew <strong>${amount} ◈ VLR</strong> ${recipient ? `(Settled BNPL to <strong>${recipient}</strong>)` : 'into your wallet'} at 0.00% APR with 5-validator BFT quorum certificate.</div>
+                `;
+              }
+              animatedArcs.push({ fromIdx: 0, toIdx: recipient ? 2 : 0, color: '#3b82f6', progress: 0 });
+              renderSnapshot();
+            }
+          } catch (err) {
+            if (resultDiv) {
+              resultDiv.style.display = 'block';
+              resultDiv.style.background = 'rgba(244, 63, 94, 0.16)';
+              resultDiv.style.border = '1px solid rgba(244, 63, 94, 0.4)';
+              resultDiv.style.color = '#fda4af';
+              resultDiv.style.padding = '10px 12px';
+              resultDiv.style.borderRadius = '8px';
+              resultDiv.style.fontSize = '0.78rem';
+              resultDiv.textContent = `⚠️ Credit Draw Failed: ${err.message}`;
+            }
+          }
+        });
+      }
+
+      const creditRepayForm = document.getElementById('creditRepayForm');
+      if (creditRepayForm) {
+        creditRepayForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const resultDiv = document.getElementById('creditRepayResult');
+          try {
+            const handle = document.getElementById('creditBorrowerInput').value.trim();
+            const amount = parseFloat(document.getElementById('creditRepayAmountInput').value);
+
+            const res = await apiCall('/api/credit/repay', 'POST', {
+              handle,
+              amount
+            });
+
+            if (res && res.ok) {
+              if (resultDiv) {
+                resultDiv.style.display = 'block';
+                resultDiv.style.background = 'rgba(16, 185, 129, 0.14)';
+                resultDiv.style.border = '1px solid rgba(52, 211, 153, 0.4)';
+                resultDiv.style.color = '#34d399';
+                resultDiv.style.padding = '12px 14px';
+                resultDiv.style.borderRadius = '10px';
+                resultDiv.style.fontSize = '0.8rem';
+                resultDiv.innerHTML = `
+                  <div style="font-weight:700;margin-bottom:4px;color:#fff;">✓ Credit Line Repayment Confirmed!</div>
+                  <div>Repaid <strong>${res.repaidAmountVlr || amount} ◈ VLR</strong>. On-lattice credit score boosted (+15 Pts) with 5-validator BFT quorum certificate.</div>
+                `;
+              }
+              animatedArcs.push({ fromIdx: 0, toIdx: 0, color: '#10b981', progress: 0 });
+              renderSnapshot();
+            }
+          } catch (err) {
+            if (resultDiv) {
+              resultDiv.style.display = 'block';
+              resultDiv.style.background = 'rgba(244, 63, 94, 0.16)';
+              resultDiv.style.border = '1px solid rgba(244, 63, 94, 0.4)';
+              resultDiv.style.color = '#fda4af';
+              resultDiv.style.padding = '10px 12px';
+              resultDiv.style.borderRadius = '8px';
+              resultDiv.style.fontSize = '0.78rem';
+              resultDiv.textContent = `⚠️ Repayment Failed: ${err.message}`;
+            }
+          }
+        });
+      }
+
+      document.querySelectorAll('.credit-repay-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const pct = parseFloat(btn.dataset.pct || '1.0');
+          if (!networkSnapshot) return;
+          const acc = (networkSnapshot.accounts || []).find((a) => a.handle.toLowerCase() === activeHandle.toLowerCase()) || (networkSnapshot.accounts && networkSnapshot.accounts[0]);
+          if (!acc) return;
+          const drawn = Number(acc.drawnCreditVlr || 0);
+          const amt = Math.max(1, Math.round(drawn * pct));
+          const repayInput = document.getElementById('creditRepayAmountInput');
+          if (repayInput) repayInput.value = amt;
+        });
+      });
 
       window.prefillPayMerchant = function(merchantHandle) {
         // Switch to Tab 1 (walletTab)
