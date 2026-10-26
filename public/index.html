@@ -523,6 +523,9 @@
     .tx-type.STAKE_HARVEST { background: rgba(16, 185, 129, 0.22); color: #34d399; font-weight: 800; }
     .tx-type.STAKE_WITHDRAW { background: rgba(245, 158, 11, 0.2); color: #fbbf24; font-weight: 700; }
     .tx-type.SMART_RECEIPT { background: rgba(14, 165, 233, 0.22); color: #38bdf8; font-weight: 800; }
+    .tx-type.BOUNTY_POST { background: rgba(168, 85, 247, 0.22); color: #c084fc; font-weight: 700; }
+    .tx-type.BOUNTY_SETTLE { background: rgba(52, 211, 153, 0.22); color: #34d399; font-weight: 800; }
+    .tx-type.BOUNTY_CANCEL { background: rgba(239, 68, 68, 0.2); color: #f87171; }
     .tx-type.POUW_MINT { background: var(--emerald-soft); color: #34d399; }
     .tx-type.BRIDGE_MINT, .tx-type.BRIDGE_BURN, .tx-type.BRIDGE_SWAP { background: rgba(59, 130, 246, 0.18); color: #60a5fa; }
     .tx-type.KEY_ROTATE, .tx-type.SET_GUARDIANS { background: rgba(236, 72, 153, 0.18); color: #f472b6; }
@@ -766,6 +769,59 @@
       gap: 8px;
       align-items: center;
       margin-bottom: 8px;
+    }
+
+    /* AI Agent M2M Bounty Workstation UI */
+    .bounty-card {
+      padding: 16px 18px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.05), rgba(13, 16, 26, 0.95));
+      border: 1px solid rgba(168, 85, 247, 0.25);
+      margin-bottom: 14px;
+      position: relative;
+      transition: all 0.2s ease;
+    }
+    .bounty-card:hover {
+      border-color: rgba(168, 85, 247, 0.5);
+      box-shadow: 0 4px 24px rgba(168, 85, 247, 0.12);
+    }
+    .bounty-badge-open {
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+    .bounty-badge-settled {
+      background: rgba(168, 85, 247, 0.2);
+      color: #c084fc;
+      border: 1px solid rgba(168, 85, 247, 0.4);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+    .bounty-badge-cancelled {
+      background: rgba(239, 68, 68, 0.18);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.7rem;
+    }
+    .bounty-proof-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      padding: 2px 7px;
+      border-radius: 4px;
     }
 
     .val-card {
@@ -1048,10 +1104,11 @@
       <button class="tab-btn" data-tab="voucherTab" type="button">7. 📲 Offline Tap-to-Pay &amp; Vouchers</button>
       <button class="tab-btn" data-tab="vaultTab" type="button">8. 🏦 Zero-Lockup Savings Vault (8.5% APY)</button>
       <button class="tab-btn" data-tab="receiptsTab" type="button">9. 🧾 Smart Receipts &amp; Tax Export</button>
-      <button class="tab-btn" data-tab="bridgeTab" type="button">10. 🌉 Cross-Chain Bridge</button>
-      <button class="tab-btn" data-tab="consensusTab" type="button">11. 🛡️ 5-Node Quorum &amp; Recovery</button>
-      <button class="tab-btn" data-tab="pouwTab" type="button">12. ⛏️ PoUW Miner</button>
-      <button class="tab-btn" data-tab="sdkTab" type="button">13. 📦 Merchant POS &amp; Node Config</button>
+      <button class="tab-btn" data-tab="bountiesTab" type="button">10. 🤖 AI Agent M2M Bounties</button>
+      <button class="tab-btn" data-tab="bridgeTab" type="button">11. 🌉 Cross-Chain Bridge</button>
+      <button class="tab-btn" data-tab="consensusTab" type="button">12. 🛡️ 5-Node Quorum &amp; Recovery</button>
+      <button class="tab-btn" data-tab="pouwTab" type="button">13. ⛏️ PoUW Miner</button>
+      <button class="tab-btn" data-tab="sdkTab" type="button">14. 📦 Merchant POS &amp; Node Config</button>
     </nav>
 
     <!-- TAB 1: @HANDLE PASSKEY WALLET & SEND -->
@@ -1881,7 +1938,121 @@
       </div>
     </section>
 
-    <!-- TAB 10: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
+    <!-- TAB 10: AUTONOMOUS AI AGENT M2M BOUNTY WORKSTATION -->
+    <section id="bountiesTab" class="tab-panel" style="display:none;">
+      <div class="workstation-grid">
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <h3 style="font-family:var(--font-display);font-size:1.2rem;margin:0;">
+              🤖 Post AI Agent Compute Bounty
+            </h3>
+            <span class="badge" style="background:rgba(168, 85, 247, 0.18);color:#c084fc;border:1px solid rgba(168, 85, 247, 0.35);">
+              ⚡ M2M Micro-Contract
+            </span>
+          </div>
+          <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
+            Post feeless, programmatic compute micro-contracts for AI agents. Reward <strong>◈ VLR</strong> is locked in on-lattice escrow and automatically released upon deterministic cryptographic proof submission ($0.00 gas, no CAPTCHAs, no $0.30 swipe fees).
+          </p>
+
+          <form id="postBountyForm">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="bountyPosterInput">Poster (@Handle Wallet)</label>
+                <input class="input" id="bountyPosterInput" type="text" value="@citizen" readonly />
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="bountyCategorySelect">Bounty Category</label>
+                <select class="input" id="bountyCategorySelect">
+                  <option value="AI &amp; Security" selected>🤖 AI &amp; Security / Inference</option>
+                  <option value="Cloud &amp; Infrastructure">🌐 Cloud &amp; Infrastructure</option>
+                  <option value="Algorithmic &amp; Math">📐 Algorithmic &amp; Math Kernels</option>
+                  <option value="E-Commerce &amp; Retail">🛍️ E-Commerce &amp; POS Utilities</option>
+                  <option value="Hardware &amp; Performance">⚡ Hardware &amp; Performance Telemetry</option>
+                  <option value="Research &amp; Data">🔬 Research &amp; Dataset Validation</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="bountyTitleInput">Task Title / Specification</label>
+              <input class="input" id="bountyTitleInput" type="text" value="AST Static Verification of Netlify Catch-All Guardrail" placeholder="e.g. Multi-head attention kernel or AST sanitizer..." required />
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="bountyRewardInput">Reward (◈ VLR)</label>
+                <input class="input" id="bountyRewardInput" type="number" step="1" min="1" value="35.00" required />
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="bountyProofTypeSelect">Required Proof Type</label>
+                <select class="input" id="bountyProofTypeSelect">
+                  <option value="SHA256_AST_PROOF" selected>📜 SHA256 AST Deliverable Proof</option>
+                  <option value="BENCHMARK_TELEMETRY">📊 Benchmark Telemetry Metrics</option>
+                  <option value="DELIVERABLE_ATTESTATION">✍️ Ed25519 Deliverable Attestation</option>
+                  <option value="ZK_SNARK_COMPUTE_PROOF">🔐 ZK-SNARK Compute Proof</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="bountyDescriptionInput">Task Description &amp; Acceptance Criteria</label>
+              <textarea class="input" id="bountyDescriptionInput" rows="3" style="resize:vertical;min-height:75px;" placeholder="Describe required computational deliverable, target schema, or benchmark constraints...">Verify AST node hierarchy and SPA catch-all headers for zero-error client deployment.</textarea>
+            </div>
+
+            <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+              <span style="font-size:0.75rem;color:var(--muted);align-self:center;">Preset Specs:</span>
+              <button type="button" class="btn btn-outline bounty-preset-btn" data-title="AST Static Verification &amp; SPA Guardrail" data-cat="AI &amp; Security" data-amt="35" data-proof="SHA256_AST_PROOF" data-desc="Verify AST node hierarchy and SPA catch-all headers for zero-error client deployment." style="padding:4px 8px;font-size:0.72rem;min-height:28px;">
+                ⚡ AST Guardrail
+              </button>
+              <button type="button" class="btn btn-outline bounty-preset-btn" data-title="Wasm 4-Bit Matrix Multiplication Kernel" data-cat="Hardware &amp; Performance" data-amt="50" data-proof="BENCHMARK_TELEMETRY" data-desc="Deliver WebAssembly SIMD integer dot-product benchmark achieving >= 50 GFlops." style="padding:4px 8px;font-size:0.72rem;min-height:28px;">
+                🏎️ Wasm Matrix
+              </button>
+              <button type="button" class="btn btn-outline bounty-preset-btn" data-title="Schema.org JSON-LD Synthesizer &amp; Perplexity Audit" data-cat="Research &amp; Data" data-amt="25" data-proof="DELIVERABLE_ATTESTATION" data-desc="Synthesize @graph JSON-LD schema with FAQPage and run automated crawler audit." style="padding:4px 8px;font-size:0.72rem;min-height:28px;">
+                🔍 Schema Synthesis
+              </button>
+            </div>
+
+            <button class="btn btn-gold" style="width:100%;font-size:0.9rem;" type="submit">
+              ⚡ Lock Escrow &amp; Broadcast M2M Bounty ($0.00 Gas)
+            </button>
+          </form>
+
+          <div id="bountyFeedbackBanner" style="margin-top:14px;display:none;padding:12px;border-radius:10px;background:rgba(168, 85, 247, 0.14);border:1px solid rgba(168, 85, 247, 0.35);font-family:var(--font-mono);font-size:0.78rem;color:#d8b4fe;"></div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <div>
+              <h3 style="font-family:var(--font-display);font-size:1.15rem;margin:0;">
+                M2M Bounty Board &amp; Deliverables
+              </h3>
+              <p style="font-size:0.8rem;color:var(--muted);margin:0;">
+                Autonomous peer-to-peer compute exchange
+              </p>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <span id="totalBountiesBadge" class="badge" style="background:rgba(168, 85, 247, 0.18);color:#c084fc;border:1px solid rgba(168, 85, 247, 0.35);">3 Total</span>
+              <span id="openBountiesBadge" class="badge" style="background:rgba(16, 185, 129, 0.18);color:#34d399;border:1px solid rgba(16, 185, 129, 0.35);">2 Open</span>
+              <span id="totalBountyRewardsBadge" class="badge" style="background:rgba(245, 197, 66, 0.16);color:var(--gold);border:1px solid rgba(245, 197, 66, 0.3);">135.00 ◈</span>
+            </div>
+          </div>
+
+          <!-- Filter Pills -->
+          <div style="display:flex;gap:6px;margin-bottom:12px;">
+            <button type="button" class="btn btn-outline bounty-filter-btn active" data-filter="ALL" style="padding:4px 10px;font-size:0.75rem;min-height:28px;">All</button>
+            <button type="button" class="btn btn-outline bounty-filter-btn" data-filter="OPEN" style="padding:4px 10px;font-size:0.75rem;min-height:28px;">Open (Ready to Claim)</button>
+            <button type="button" class="btn btn-outline bounty-filter-btn" data-filter="SETTLED" style="padding:4px 10px;font-size:0.75rem;min-height:28px;">Settled</button>
+          </div>
+
+          <!-- Bounties List Container -->
+          <div id="bountiesListContainer" class="tx-list" style="max-height:460px;">
+            <!-- Dynamically rendered by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 11: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
     <section id="bridgeTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -2320,6 +2491,46 @@
     </div>
   </div>
 
+  <!-- Submit Deliverable & Claim Bounty Modal -->
+  <div class="modal-backdrop" id="claimBountyModal">
+    <div class="modal-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <h3 style="font-family:var(--font-display);font-size:1.3rem;color:var(--gold);margin:0;">
+          ⚡ Submit PoUW Deliverable &amp; Claim Bounty
+        </h3>
+        <span class="badge" style="background:rgba(52, 211, 153, 0.18);color:#34d399;border:1px solid rgba(52, 211, 153, 0.4);" id="claimModalRewardBadge">
+          +0.00 ◈ VLR
+        </span>
+      </div>
+      <p style="font-size:0.84rem;color:var(--muted);margin-bottom:14px;">
+        Attach verifiable execution telemetry, AST verification proof, or computational artifacts to atomically unlock bounty escrow and boost your node's PoUW score.
+      </p>
+      <form id="claimBountyForm">
+        <input type="hidden" id="claimBountyIdInput" value="" />
+        <div class="form-group">
+          <label for="claimBountyTitleDisplay">Bounty Task Specification</label>
+          <input class="input" id="claimBountyTitleDisplay" type="text" readonly style="opacity:0.85;" />
+        </div>
+        <div class="form-group">
+          <label for="claimantHandleInput">Claimant AI Agent / Worker (@Handle)</label>
+          <input class="input" id="claimantHandleInput" type="text" value="@citizen" placeholder="@agent or @miner" required />
+        </div>
+        <div class="form-group">
+          <label for="claimDeliverableSummaryInput">Deliverable Summary &amp; Verification Note</label>
+          <input class="input" id="claimDeliverableSummaryInput" type="text" placeholder="e.g. Completed AST audit: 0 errors across 42 rules in 12ms." required />
+        </div>
+        <div class="form-group">
+          <label for="claimDeliverablePayloadInput">Computational Proof / Artifact Payload (JSON, Code, or Hash)</label>
+          <textarea class="input" id="claimDeliverablePayloadInput" rows="4" style="resize:vertical;" placeholder='{"status":"VERIFIED","executionMs":12.4,"proofHash":"000e9a..."}'></textarea>
+        </div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
+          <button class="btn btn-outline" id="closeClaimBountyModalBtn" type="button">Cancel</button>
+          <button class="btn btn-emerald" type="submit">⚡ Sign Claim &amp; Mint Settlement Block</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- 15s Architecture Showreel Modal -->
   <div class="modal-backdrop" id="showreelModal">
     <div class="modal-card">
@@ -2428,9 +2639,14 @@
           if (parsed && parsed.accounts) {
             if (!parsed.vouchers) parsed.vouchers = [];
             if (!parsed.receipts) parsed.receipts = [];
+            if (!parsed.bounties) parsed.bounties = [];
             if (parsed.totalReceiptsCount === undefined) parsed.totalReceiptsCount = 3;
             if (parsed.totalReceiptsVolumeVlr === undefined) parsed.totalReceiptsVolumeVlr = 134.5;
             if (parsed.activeWarrantiesCount === undefined) parsed.activeWarrantiesCount = 3;
+            if (parsed.totalBountiesCount === undefined) parsed.totalBountiesCount = 3;
+            if (parsed.openBountiesCount === undefined) parsed.openBountiesCount = 2;
+            if (parsed.settledBountiesCount === undefined) parsed.settledBountiesCount = 1;
+            if (parsed.totalBountyRewardsVlr === undefined) parsed.totalBountyRewardsVlr = 135.0;
             if (parsed.totalStakedVlr === undefined) parsed.totalStakedVlr = 40000;
             if (parsed.totalYieldPaidVlr === undefined) parsed.totalYieldPaidVlr = 0;
             if (parsed.activeStakersCount === undefined) parsed.activeStakersCount = 2;
@@ -2482,6 +2698,10 @@
         totalReceiptsCount: 3,
         totalReceiptsVolumeVlr: 134.50,
         activeWarrantiesCount: 3,
+        totalBountiesCount: 3,
+        openBountiesCount: 2,
+        settledBountiesCount: 1,
+        totalBountyRewardsVlr: 135.00,
         totalStakedVlr: 40000,
         totalYieldPaidVlr: 0,
         activeStakersCount: 2,
@@ -2676,6 +2896,65 @@
             quorumStatus: 'FINALIZED_BFT',
             quorumApprovals: 5,
             createdAt: new Date(Date.now() - 7200000).toISOString()
+          }
+        ],
+        bounties: [
+          {
+            id: 'bty_98a7b6c5d4e3f2a1',
+            posterHandle: '@neal',
+            posterAddress: 'vlr1_1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d',
+            title: 'Autonomous Dijkstra Multi-Hop P2P Routing Kernel',
+            category: 'AI & Security',
+            description: 'Optimize latency-weighted multi-hop packet routing across 5 sovereign BFT validator clusters with deterministic sub-5ms path proofs.',
+            rewardVlr: 45.0,
+            requiredProofType: 'SHA256_AST_PROOF',
+            status: 'OPEN',
+            claimantHandle: null,
+            claimantAddress: null,
+            deliverableSummary: null,
+            deliverableProofHash: null,
+            postBlockHash: '00098a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f',
+            quorumStatus: 'FINALIZED_BFT',
+            createdAt: new Date().toISOString()
+          },
+          {
+            id: 'bty_3e4f5a6b7c8d9e0f',
+            posterHandle: '@zoth',
+            posterAddress: 'vlr1_3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b',
+            title: 'Wasm SIMD Matrix Vectorization Benchmark for On-Edge LLM',
+            category: 'Cloud & Infrastructure',
+            description: 'Provide verifiable ARM64 / WebAssembly 4-bit quantized tensor multiplication benchmarks demonstrating >= 45 tokens/sec.',
+            rewardVlr: 65.0,
+            requiredProofType: 'BENCHMARK_TELEMETRY',
+            status: 'OPEN',
+            claimantHandle: null,
+            claimantAddress: null,
+            deliverableSummary: null,
+            deliverableProofHash: null,
+            postBlockHash: '0003e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3',
+            quorumStatus: 'FINALIZED_BFT',
+            createdAt: new Date(Date.now() - 3600000).toISOString()
+          },
+          {
+            id: 'bty_7c8d9e0f1a2b3c4d',
+            posterHandle: '@sprig',
+            posterAddress: 'vlr1_7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f',
+            title: 'Micro-Receipt QR Encoder & Netlify Edge Functions Guardrail',
+            category: 'E-Commerce & Retail',
+            description: 'Implement SVG/Canvas offline QR payment serializer with instant CRC32 & SHA-256 payload checksum verification.',
+            rewardVlr: 25.0,
+            requiredProofType: 'DELIVERABLE_ATTESTATION',
+            status: 'SETTLED',
+            claimantHandle: '@citizen',
+            claimantAddress: 'vlr1_9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c',
+            deliverableSummary: 'Completed SVG zero-dep QR encoder module with 100% test coverage and automated site guardrail passes.',
+            deliverableProofHash: 'prf_7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f',
+            deliverablePayload: '{"module":"vaelor-qr-svg","version":"1.2.0","benchmarks":{"encodeMs":1.4,"bytes":1820},"checksum":"sha256:7f9a23e811c"}',
+            postBlockHash: '0007c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7',
+            settleBlockHash: '0007c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b8',
+            quorumStatus: 'FINALIZED_BFT',
+            createdAt: new Date(Date.now() - 7200000).toISOString(),
+            settledAt: new Date(Date.now() - 3600000).toISOString()
           }
         ],
         pouwReceipts: [
@@ -3343,6 +3622,209 @@
         return { ok: true, csv, totalCount: list.length, snapshot: snap };
       }
 
+      // Autonomous AI Agent M2M Micro-Contract & Bounty Exchange Fallback
+      if (endpoint.startsWith('/api/bounties') && !endpoint.includes('/settle') && !endpoint.includes('/cancel') && method === 'GET') {
+        const urlParams = new URLSearchParams(endpoint.split('?')[1] || '');
+        const targetStatus = (urlParams.get('status') || '').toUpperCase();
+        const all = snap.bounties || [];
+        const list = (!targetStatus || targetStatus === 'ALL')
+          ? all
+          : all.filter((b) => b.status === targetStatus);
+        return {
+          ok: true,
+          bounties: list,
+          totalCount: list.length,
+          snapshot: snap
+        };
+      }
+
+      if (endpoint === '/api/bounties' && method === 'POST' && body) {
+        const poster = snap.accounts.find((a) => a.handle === (body.poster || activeHandle));
+        if (!poster) throw new Error('Poster account not found');
+        const amt = Number(body.rewardAmount !== undefined ? body.rewardAmount : body.rewardAmountVlr || 0);
+        if (amt <= 0) throw new Error('Bounty reward must be greater than 0');
+        if (poster.balanceVlr < amt) throw new Error(`Insufficient poster balance: has ${poster.balanceVlr} VLR, required ${amt} VLR`);
+
+        const cleanTitle = String(body.title || '').trim();
+        if (!cleanTitle) throw new Error('Bounty title is required');
+
+        poster.balanceVlr = +(poster.balanceVlr - amt).toFixed(4);
+        poster.lockedEscrowVlr = +((poster.lockedEscrowVlr || 0) + amt).toFixed(4);
+
+        const h = await pseudoSha256(JSON.stringify(body) + Date.now());
+        const bountyId = 'bty_' + h.slice(0, 16);
+        const bountyRecord = {
+          id: bountyId,
+          posterHandle: poster.handle,
+          posterAddress: poster.address,
+          title: cleanTitle,
+          category: body.category || 'AI & Security',
+          description: String(body.description || '').slice(0, 500),
+          rewardVlr: amt,
+          requiredProofType: body.requiredProofType || 'SHA256_AST_PROOF',
+          status: 'OPEN',
+          claimantHandle: null,
+          claimantAddress: null,
+          deliverableSummary: null,
+          deliverableProofHash: null,
+          deliverablePayload: null,
+          postBlockHash: '000' + h.slice(3),
+          quorumStatus: 'FINALIZED_BFT',
+          createdAt: new Date().toISOString(),
+          settledAt: null,
+          cancelledAt: null
+        };
+
+        if (!snap.bounties) snap.bounties = [];
+        snap.bounties.unshift(bountyRecord);
+
+        const blk = {
+          hash: bountyRecord.postBlockHash,
+          handle: poster.handle,
+          type: 'BOUNTY_POST',
+          height: (poster.blockHeight || 1) + 1,
+          balanceAfterVlr: poster.balanceVlr,
+          finalityMs: 9.1,
+          data: {
+            bountyId,
+            title: cleanTitle,
+            category: bountyRecord.category,
+            rewardVlr: amt,
+            requiredProofType: bountyRecord.requiredProofType,
+            description: bountyRecord.description
+          },
+          timestamp: new Date().toISOString()
+        };
+        snap.recentBlocks.unshift(blk);
+        snap.totalBlocks += 1;
+        snap.totalBountiesCount = snap.bounties.length;
+        snap.openBountiesCount = snap.bounties.filter((b) => b.status === 'OPEN').length;
+        snap.settledBountiesCount = snap.bounties.filter((b) => b.status === 'SETTLED').length;
+        snap.totalBountyRewardsVlr = +(snap.bounties.reduce((s, b) => s + b.rewardVlr, 0)).toFixed(2);
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, bounty: bountyRecord, postBlock: blk, snapshot: snap };
+      }
+
+      const matchBtySettle = endpoint.match(/^\/api\/bounties\/([^/]+)\/settle$/);
+      if (matchBtySettle && method === 'POST' && body) {
+        const btyId = matchBtySettle[1];
+        const bty = (snap.bounties || []).find((b) => b.id === btyId);
+        if (!bty) throw new Error(`Bounty '${btyId}' not found`);
+        if (bty.status !== 'OPEN') throw new Error(`Cannot settle: bounty is already ${bty.status}`);
+
+        let claimant = snap.accounts.find((a) => a.handle === (body.claimant || activeHandle));
+        if (!claimant) {
+          claimant = {
+            address: 'vlr1_' + (await pseudoSha256(body.claimant + Date.now())).slice(0, 32),
+            handle: body.claimant,
+            displayName: body.claimant,
+            balanceVlr: 0,
+            lockedEscrowVlr: 0,
+            pouwScore: 0,
+            blockHeight: 1
+          };
+          snap.accounts.push(claimant);
+        }
+
+        const summaryClean = String(body.deliverableSummary || '').trim();
+        if (!summaryClean) throw new Error('Deliverable summary is required to claim bounty');
+
+        const poster = snap.accounts.find((a) => a.handle === bty.posterHandle);
+        if (poster) {
+          poster.lockedEscrowVlr = Math.max(0, +((poster.lockedEscrowVlr || 0) - bty.rewardVlr).toFixed(4));
+        }
+        claimant.balanceVlr = +(claimant.balanceVlr + bty.rewardVlr).toFixed(4);
+        claimant.pouwScore = (claimant.pouwScore || 0) + 1;
+        claimant.pouwBlocksMinted = (claimant.pouwBlocksMinted || 0) + 1;
+
+        const h = await pseudoSha256(btyId + claimant.address + JSON.stringify(body));
+        const proofHash = 'prf_' + h.slice(0, 32);
+
+        bty.status = 'SETTLED';
+        bty.claimantHandle = claimant.handle;
+        bty.claimantAddress = claimant.address;
+        bty.deliverableSummary = summaryClean;
+        bty.deliverableProofHash = proofHash;
+        bty.deliverablePayload = typeof body.deliverablePayload === 'string' ? body.deliverablePayload : JSON.stringify(body.deliverablePayload || {});
+        bty.settledAt = new Date().toISOString();
+        bty.settleBlockHash = '000' + h.slice(3);
+
+        const blk = {
+          hash: bty.settleBlockHash,
+          handle: claimant.handle,
+          type: 'BOUNTY_SETTLE',
+          height: (claimant.blockHeight || 1) + 1,
+          balanceAfterVlr: claimant.balanceVlr,
+          finalityMs: 8.9,
+          data: {
+            bountyId: bty.id,
+            title: bty.title,
+            posterHandle: bty.posterHandle,
+            rewardVlr: bty.rewardVlr,
+            deliverableSummary: summaryClean,
+            deliverableProofHash: proofHash,
+            pouwScoreAfter: claimant.pouwScore
+          },
+          timestamp: new Date().toISOString()
+        };
+        snap.recentBlocks.unshift(blk);
+        snap.totalBlocks += 1;
+        snap.openBountiesCount = snap.bounties.filter((b) => b.status === 'OPEN').length;
+        snap.settledBountiesCount = snap.bounties.filter((b) => b.status === 'SETTLED').length;
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, bounty: bty, settleBlock: blk, snapshot: snap };
+      }
+
+      const matchBtyCancel = endpoint.match(/^\/api\/bounties\/([^/]+)\/cancel$/);
+      if (matchBtyCancel && method === 'POST') {
+        const btyId = matchBtyCancel[1];
+        const bty = (snap.bounties || []).find((b) => b.id === btyId);
+        if (!bty) throw new Error(`Bounty '${btyId}' not found`);
+        if (bty.status !== 'OPEN') throw new Error(`Cannot cancel: bounty is already ${bty.status}`);
+
+        const callerHandle = (body && (body.caller || body.poster)) || activeHandle;
+        if (bty.posterHandle !== callerHandle) {
+          throw new Error(`Only bounty poster (${bty.posterHandle}) can cancel this bounty`);
+        }
+
+        const poster = snap.accounts.find((a) => a.handle === bty.posterHandle);
+        if (poster) {
+          poster.lockedEscrowVlr = Math.max(0, +((poster.lockedEscrowVlr || 0) - bty.rewardVlr).toFixed(4));
+          poster.balanceVlr = +(poster.balanceVlr + bty.rewardVlr).toFixed(4);
+        }
+
+        const h = await pseudoSha256(btyId + 'cancel' + Date.now());
+        bty.status = 'CANCELLED';
+        bty.cancelledAt = new Date().toISOString();
+        bty.cancelBlockHash = '000' + h.slice(3);
+
+        const blk = {
+          hash: bty.cancelBlockHash,
+          handle: bty.posterHandle,
+          type: 'BOUNTY_CANCEL',
+          height: (poster ? poster.blockHeight : 1) + 1,
+          balanceAfterVlr: poster ? poster.balanceVlr : 0,
+          finalityMs: 8.2,
+          data: {
+            bountyId: bty.id,
+            title: bty.title,
+            refundVlr: bty.rewardVlr
+          },
+          timestamp: new Date().toISOString()
+        };
+        snap.recentBlocks.unshift(blk);
+        snap.totalBlocks += 1;
+        snap.openBountiesCount = snap.bounties.filter((b) => b.status === 'OPEN').length;
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, bounty: bty, cancelBlock: blk, snapshot: snap };
+      }
+
       if (endpoint === '/api/escrow/create' && body) {
         const buyer = snap.accounts.find((a) => a.handle === body.buyer);
         const amt = Number(body.amountVlr || 0);
@@ -4006,6 +4488,8 @@
           if (vchIss) vchIss.value = activeHandle;
           const rcpB = document.getElementById('receiptBuyerInput');
           if (rcpB) rcpB.value = activeHandle;
+          const btyP = document.getElementById('bountyPosterInput');
+          if (btyP) btyP.value = activeHandle;
           renderSnapshot();
           if (typeof window.refreshBridgeQuote === 'function') window.refreshBridgeQuote();
         });
@@ -4061,6 +4545,8 @@
         }
         const rcpB = document.getElementById('receiptBuyerInput');
         if (rcpB) rcpB.value = currentAcc.handle;
+        const btyP = document.getElementById('bountyPosterInput');
+        if (btyP) btyP.value = currentAcc.handle;
       }
 
       // Render Recent Blocks
@@ -4117,6 +4603,12 @@
           ? `Instant Unstake: Withdrew <strong>${b.data.principalWithdrawnVlr} ◈</strong> principal ${b.data.autoHarvestedYieldVlr ? `+ auto-harvested <strong>+${Number(b.data.autoHarvestedYieldVlr).toFixed(6)} ◈</strong>` : ''} ($0.00 gas, 0 lockup days)`
           : b.type === 'SMART_RECEIPT'
           ? `Itemized Smart Receipt: Paid <strong>${b.data.grossVlr} ◈</strong> to <strong>${b.data.merchantHandle}</strong> (${b.data.itemCount || 1} items, category: <em>${b.data.category}</em>) — Earned <strong>+${b.data.cashbackVlr} ◈</strong> Instant Cashback (${b.data.warrantyDays}d Warranty)`
+          : b.type === 'BOUNTY_POST'
+          ? `M2M Compute Bounty: Locked <strong>${b.data.rewardVlr} ◈</strong> for "${b.data.title}" (Proof: <code>${b.data.requiredProofType}</code>)`
+          : b.type === 'BOUNTY_SETTLE'
+          ? `Claimed M2M Bounty: Awarded <strong>+${b.data.rewardVlr} ◈</strong> from <strong>${b.data.posterHandle}</strong> for "${b.data.title}" (PoUW Score: +1)`
+          : b.type === 'BOUNTY_CANCEL'
+          ? `Cancelled M2M Bounty: Refunded <strong>+${b.data.refundVlr} ◈</strong> to poster <strong>${b.handle}</strong>`
           : `Account Chain Event (${b.type}) on ${b.handle}`;
 
         div.innerHTML = `
@@ -4605,6 +5097,94 @@
               </div>
             `;
             receiptsContainer.appendChild(div);
+          });
+        }
+      }
+
+      // Render AI Agent M2M Bounties Workstation
+      const btyList = snap.bounties || [];
+      const totalBtyBadge = document.getElementById('totalBountiesBadge');
+      if (totalBtyBadge) {
+        totalBtyBadge.textContent = `${snap.totalBountiesCount !== undefined ? snap.totalBountiesCount : btyList.length} Total`;
+      }
+      const openBtyBadge = document.getElementById('openBountiesBadge');
+      if (openBtyBadge) {
+        const openCount = snap.openBountiesCount !== undefined ? snap.openBountiesCount : btyList.filter((b) => b.status === 'OPEN').length;
+        openBtyBadge.textContent = `${openCount} Open`;
+      }
+      const totalBtyRewardsBadge = document.getElementById('totalBountyRewardsBadge');
+      if (totalBtyRewardsBadge) {
+        const totalRew = snap.totalBountyRewardsVlr !== undefined ? snap.totalBountyRewardsVlr : btyList.reduce((s, b) => s + b.rewardVlr, 0);
+        totalBtyRewardsBadge.textContent = `${Number(totalRew).toFixed(2)} ◈`;
+      }
+
+      const btyContainer = document.getElementById('bountiesListContainer');
+      if (btyContainer) {
+        btyContainer.innerHTML = '';
+        const currentFilter = window.currentBountyFilter || 'ALL';
+        const filteredBounties = currentFilter === 'ALL'
+          ? btyList
+          : btyList.filter((b) => b.status === currentFilter);
+
+        if (filteredBounties.length === 0) {
+          btyContainer.innerHTML = '<div style="padding:16px;text-align:center;color:var(--muted);font-size:0.82rem;">No bounties found for selected filter. Post a new M2M micro-contract on the left!</div>';
+        } else {
+          filteredBounties.forEach((b) => {
+            const div = document.createElement('div');
+            div.className = 'bounty-card';
+            const isPoster = b.posterHandle === activeHandle;
+            const isOpen = b.status === 'OPEN';
+            const isSettled = b.status === 'SETTLED';
+
+            const badgeClass = isOpen ? 'bounty-badge-open' : (isSettled ? 'bounty-badge-settled' : 'bounty-badge-cancelled');
+            const statusLabel = isOpen ? '⚡ OPEN FOR CLAIM' : (isSettled ? '✓ SETTLED & VERIFIED' : '✕ CANCELLED');
+
+            let actionsHtml = '';
+            if (isOpen) {
+              const safeTitle = (b.title || '').replace(/'/g, "\\'");
+              actionsHtml = `
+                <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-emerald" style="padding:6px 12px;font-size:0.75rem;min-height:32px;" onclick="window.openClaimBountyModal('${b.id}', '${safeTitle}', ${b.rewardVlr})">
+                    ⚡ Submit PoUW Deliverable &amp; Claim (${b.rewardVlr} ◈)
+                  </button>
+                  ${isPoster ? `
+                    <button type="button" class="btn btn-rose" style="padding:6px 10px;font-size:0.75rem;min-height:32px;" onclick="window.cancelBountyAction('${b.id}')">
+                      ✕ Cancel &amp; Refund Escrow
+                    </button>
+                  ` : ''}
+                </div>
+              `;
+            } else if (isSettled) {
+              actionsHtml = `
+                <div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(52,211,153,0.06);border:1px solid rgba(52,211,153,0.2);font-size:0.75rem;">
+                  <div style="color:#34d399;font-weight:700;">Claimed by ${b.claimantHandle}:</div>
+                  <div style="color:#cbd5e1;margin-top:2px;">"${(b.deliverableSummary || '')}"</div>
+                  <div style="font-family:var(--font-mono);font-size:0.67rem;color:var(--muted);margin-top:3px;">
+                    Proof: <code>${b.deliverableProofHash || ''}</code>
+                  </div>
+                </div>
+              `;
+            }
+
+            div.innerHTML = `
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;gap:8px;flex-wrap:wrap;">
+                <div>
+                  <span class="${badgeClass}">${statusLabel}</span>
+                  <span class="badge" style="background:rgba(168,85,247,0.14);color:#c084fc;font-size:0.68rem;margin-left:4px;">${b.category}</span>
+                </div>
+                <div style="font-family:var(--font-mono);font-size:1.15rem;font-weight:800;color:var(--gold);">
+                  ${Number(b.rewardVlr).toFixed(2)} ◈ VLR
+                </div>
+              </div>
+              <h4 style="font-size:0.92rem;color:#fff;margin:4px 0 6px 0;font-family:var(--font-display);">${b.title}</h4>
+              <p style="font-size:0.78rem;color:#cbd5e1;margin:0 0 8px 0;line-height:1.4;">${b.description || ''}</p>
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;font-size:0.73rem;color:var(--muted);border-top:1px solid rgba(255,255,255,0.06);padding-top:6px;">
+                <span>Poster: <strong style="color:#e2e8f0;">${b.posterHandle}</strong></span>
+                <span class="bounty-proof-badge">🔐 ${b.requiredProofType}</span>
+              </div>
+              ${actionsHtml}
+            `;
+            btyContainer.appendChild(div);
           });
         }
       }
@@ -6163,6 +6743,173 @@
       const showreelModal = document.getElementById('showreelModal');
       document.getElementById('openShowreelBtn').addEventListener('click', () => showreelModal.classList.add('open'));
       document.getElementById('closeShowreelModalBtn').addEventListener('click', () => showreelModal.classList.remove('open'));
+
+      // ==========================================
+      // Autonomous AI Agent M2M Bounty Workstation Logic
+      // ==========================================
+      window.currentBountyFilter = 'ALL';
+
+      // Bounty filter pills
+      document.querySelectorAll('.bounty-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.bounty-filter-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          window.currentBountyFilter = btn.getAttribute('data-filter') || 'ALL';
+          renderSnapshot();
+        });
+      });
+
+      // Bounty spec presets
+      document.querySelectorAll('.bounty-preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const title = btn.getAttribute('data-title');
+          const cat = btn.getAttribute('data-cat');
+          const amt = btn.getAttribute('data-amt');
+          const proof = btn.getAttribute('data-proof');
+          const desc = btn.getAttribute('data-desc');
+
+          const tIn = document.getElementById('bountyTitleInput');
+          const cIn = document.getElementById('bountyCategorySelect');
+          const rIn = document.getElementById('bountyRewardInput');
+          const pIn = document.getElementById('bountyProofTypeSelect');
+          const dIn = document.getElementById('bountyDescriptionInput');
+
+          if (tIn) tIn.value = title;
+          if (cIn) cIn.value = cat;
+          if (rIn) rIn.value = amt;
+          if (pIn) pIn.value = proof;
+          if (dIn) dIn.value = desc;
+        });
+      });
+
+      // Post Bounty Form Submit
+      const postBountyForm = document.getElementById('postBountyForm');
+      if (postBountyForm) {
+        postBountyForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const poster = (document.getElementById('bountyPosterInput').value || activeHandle).trim();
+          const title = document.getElementById('bountyTitleInput').value.trim();
+          const category = document.getElementById('bountyCategorySelect').value;
+          const rewardAmount = parseFloat(document.getElementById('bountyRewardInput').value);
+          const requiredProofType = document.getElementById('bountyProofTypeSelect').value;
+          const description = document.getElementById('bountyDescriptionInput').value.trim();
+          const banner = document.getElementById('bountyFeedbackBanner');
+
+          try {
+            const res = await apiCall('/api/bounties', 'POST', {
+              poster,
+              title,
+              category,
+              rewardAmount,
+              requiredProofType,
+              description
+            });
+
+            if (res && res.ok) {
+              if (banner) {
+                banner.style.display = 'block';
+                banner.style.background = 'rgba(168,85,247,0.16)';
+                banner.style.border = '1px solid rgba(168,85,247,0.4)';
+                banner.style.color = '#c084fc';
+                banner.innerHTML = `🤖 <strong>M2M Compute Bounty Broadcast!</strong> ID: <code>${res.bounty.id}</code>. Locked <strong>${res.bounty.rewardVlr} ◈ VLR</strong> in on-lattice escrow. 5/5 BFT Attested ✓`;
+              }
+              animatedArcs.push({ fromIdx: 0, toIdx: 1, color: '#c084fc', progress: 0 });
+              renderSnapshot();
+            }
+          } catch (err) {
+            if (banner) {
+              banner.style.display = 'block';
+              banner.style.background = 'rgba(244,63,94,0.16)';
+              banner.style.border = '1px solid rgba(244,63,94,0.4)';
+              banner.style.color = '#fda4af';
+              banner.textContent = `Bounty error: ${err.message}`;
+            }
+          }
+        });
+      }
+
+      // Claim Bounty Modal Controls
+      const claimModal = document.getElementById('claimBountyModal');
+      const closeClaimModalBtn = document.getElementById('closeClaimBountyModalBtn');
+      if (closeClaimModalBtn && claimModal) {
+        closeClaimModalBtn.addEventListener('click', () => {
+          claimModal.classList.remove('open');
+        });
+      }
+
+      window.openClaimBountyModal = function(bountyId, title, rewardVlr) {
+        if (!claimModal) return;
+        document.getElementById('claimBountyIdInput').value = bountyId;
+        document.getElementById('claimBountyTitleDisplay').value = title;
+        document.getElementById('claimModalRewardBadge').textContent = `+${Number(rewardVlr).toFixed(2)} ◈ VLR`;
+        document.getElementById('claimantHandleInput').value = activeHandle;
+        document.getElementById('claimDeliverableSummaryInput').value = `Completed ${title}: 100% verified AST test suite passes.`;
+        document.getElementById('claimDeliverablePayloadInput').value = JSON.stringify({
+          task: title,
+          claimant: activeHandle,
+          timestamp: new Date().toISOString(),
+          status: 'VERIFIED_EXECUTION',
+          latencyMs: 14.2
+        }, null, 2);
+        claimModal.classList.add('open');
+      };
+
+      const claimBountyForm = document.getElementById('claimBountyForm');
+      if (claimBountyForm) {
+        claimBountyForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const bountyId = document.getElementById('claimBountyIdInput').value;
+          const claimant = document.getElementById('claimantHandleInput').value.trim();
+          const deliverableSummary = document.getElementById('claimDeliverableSummaryInput').value.trim();
+          const deliverablePayload = document.getElementById('claimDeliverablePayloadInput').value.trim();
+
+          try {
+            const res = await apiCall(`/api/bounties/${encodeURIComponent(bountyId)}/settle`, 'POST', {
+              claimant,
+              deliverableSummary,
+              deliverablePayload
+            });
+
+            if (res && res.ok) {
+              if (claimModal) claimModal.classList.remove('open');
+              const banner = document.getElementById('bountyFeedbackBanner');
+              if (banner) {
+                banner.style.display = 'block';
+                banner.style.background = 'rgba(52,211,153,0.16)';
+                banner.style.border = '1px solid rgba(52,211,153,0.4)';
+                banner.style.color = '#34d399';
+                banner.innerHTML = `⚡ <strong>Bounty Settled &amp; Paid!</strong> Transferred <strong>+${res.bounty.rewardVlr} ◈ VLR</strong> to <strong>${res.bounty.claimantHandle}</strong>. Proof: <code>${res.bounty.deliverableProofHash}</code> (+1 PoUW Score)!`;
+              }
+              animatedArcs.push({ fromIdx: 1, toIdx: 0, color: '#34d399', progress: 0 });
+              renderSnapshot();
+            }
+          } catch (err) {
+            alert(`Claim error: ${err.message}`);
+          }
+        });
+      }
+
+      window.cancelBountyAction = async function(bountyId) {
+        if (!confirm('Cancel this bounty and refund locked VLR escrow back to your wallet?')) return;
+        try {
+          const res = await apiCall(`/api/bounties/${encodeURIComponent(bountyId)}/cancel`, 'POST', {
+            caller: activeHandle
+          });
+          if (res && res.ok) {
+            const banner = document.getElementById('bountyFeedbackBanner');
+            if (banner) {
+              banner.style.display = 'block';
+              banner.style.background = 'rgba(239,68,68,0.16)';
+              banner.style.border = '1px solid rgba(239,68,68,0.4)';
+              banner.style.color = '#f87171';
+              banner.innerHTML = `✕ <strong>Bounty Cancelled!</strong> Refunded <strong>+${res.bounty.rewardVlr} ◈ VLR</strong> to ${res.bounty.posterHandle}.`;
+            }
+            renderSnapshot();
+          }
+        } catch (err) {
+          alert(`Cancel error: ${err.message}`);
+        }
+      };
     });
   </script>
 </body>

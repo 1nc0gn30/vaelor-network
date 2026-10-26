@@ -678,6 +678,71 @@ const server = http.createServer(async (req, res) => {
         });
       }
     }
+
+    // Autonomous AI Agent M2M Micro-Contract & Bounty Exchange API
+    if (pathname === '/api/bounties' && req.method === 'GET') {
+      const parsedUrl = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
+      const status = parsedUrl.searchParams.get('status');
+      const bounties = node.getBounties(status);
+      return sendJson(res, 200, {
+        ok: true,
+        bounties,
+        totalCount: bounties.length,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/bounties' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.postBounty({
+        poster: body.poster || body.handle,
+        title: body.title,
+        category: body.category,
+        rewardAmount: body.rewardAmount !== undefined ? body.rewardAmount : body.rewardAmountVlr,
+        requiredProofType: body.requiredProofType,
+        description: body.description
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        bounty: result.bounty,
+        postBlock: result.postBlock,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    const bountySettleMatch = pathname.match(/^\/api\/bounties\/([^/]+)\/settle$/);
+    if (bountySettleMatch && req.method === 'POST') {
+      const bountyId = bountySettleMatch[1];
+      const body = await readJsonBody(req);
+      const result = node.settleBounty({
+        bountyId,
+        claimant: body.claimant || body.handle,
+        deliverableSummary: body.deliverableSummary,
+        deliverablePayload: body.deliverablePayload
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        bounty: result.bounty,
+        settleBlock: result.settleBlock,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    const bountyCancelMatch = pathname.match(/^\/api\/bounties\/([^/]+)\/cancel$/);
+    if (bountyCancelMatch && req.method === 'POST') {
+      const bountyId = bountyCancelMatch[1];
+      const body = (await readJsonBody(req).catch(() => ({}))) || {};
+      const result = node.cancelBounty({
+        bountyId,
+        caller: body.caller || body.poster || body.handle
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        bounty: result.bounty,
+        cancelBlock: result.cancelBlock,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
   } catch (err) {
     return sendJson(res, 400, {
       ok: false,

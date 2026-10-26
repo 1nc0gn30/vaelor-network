@@ -125,6 +125,7 @@ class VaelorLatticeNode {
       streams: {},        // streamId -> { id, senderAddress, recipientAddress, totalAmountVlr, durationSeconds, ratePerSecondVlr, status, ... }
       vouchers: {},       // voucherId -> { id, issuerAddress, issuerHandle, recipientHandle, amountVlr, secretHash, uri, memo, status, ... }
       receipts: {},       // receiptId -> { id, buyerHandle, merchantHandle, category, items, grossVlr, cashbackVlr, netVlr, warrantyExpiresAt, ... }
+      bounties: {},       // bountyId -> { id, posterAddress, posterHandle, title, category, rewardVlr, requiredProofType, status, ... }
       pouwReceipts: [],   // recent verified Proof-of-Useful-Work receipts
       recentBlocks: []    // global DAG index of latest 150 blocks across all account chains
     };
@@ -321,6 +322,44 @@ class VaelorLatticeNode {
             } catch (e) {}
           }
 
+          if (!this.state.bounties) this.state.bounties = {};
+          if (Object.keys(this.state.bounties).length === 0) {
+            try {
+              this.postBounty({
+                poster: '@neal',
+                title: 'Autonomous Dijkstra Multi-Hop P2P Routing Kernel',
+                category: 'AI & Security',
+                rewardAmount: 45.0,
+                requiredProofType: 'SHA256_AST_PROOF',
+                description: 'Optimize latency-weighted multi-hop packet routing across 5 sovereign BFT validator clusters with deterministic sub-5ms path proofs.'
+              });
+              this.postBounty({
+                poster: '@zoth',
+                title: 'Wasm SIMD Matrix Vectorization Benchmark for On-Edge LLM',
+                category: 'Cloud & Infrastructure',
+                rewardAmount: 65.0,
+                requiredProofType: 'BENCHMARK_TELEMETRY',
+                description: 'Provide verifiable ARM64 / WebAssembly 4-bit quantized tensor multiplication benchmarks demonstrating >= 45 tokens/sec.'
+              });
+              const b3 = this.postBounty({
+                poster: '@sprig',
+                title: 'Micro-Receipt QR Encoder & Netlify Edge Functions Guardrail',
+                category: 'E-Commerce & Retail',
+                rewardAmount: 25.0,
+                requiredProofType: 'DELIVERABLE_ATTESTATION',
+                description: 'Implement SVG/Canvas offline QR payment serializer with instant CRC32 & SHA-256 payload checksum verification.'
+              });
+              if (b3 && b3.bounty) {
+                this.settleBounty({
+                  bountyId: b3.bounty.id,
+                  claimant: '@citizen',
+                  deliverableSummary: 'Completed SVG zero-dep QR encoder module with 100% test coverage and automated site guardrail passes.',
+                  deliverablePayload: '{"module":"vaelor-qr-svg","version":"1.2.0","benchmarks":{"encodeMs":1.4,"bytes":1820},"checksum":"sha256:7f9a23e811c"}'
+                });
+              }
+            } catch (e) {}
+          }
+
           this._save();
           return;
         }
@@ -501,6 +540,41 @@ class VaelorLatticeNode {
         warrantyDays: 180,
         memo: 'High-Throughput PoUW Inference API Quota'
       });
+    } catch (e) {}
+
+    try {
+      this.postBounty({
+        poster: '@neal',
+        title: 'Autonomous Dijkstra Multi-Hop P2P Routing Kernel',
+        category: 'AI & Security',
+        rewardAmount: 45.0,
+        requiredProofType: 'SHA256_AST_PROOF',
+        description: 'Optimize latency-weighted multi-hop packet routing across 5 sovereign BFT validator clusters with deterministic sub-5ms path proofs.'
+      });
+      this.postBounty({
+        poster: '@zoth',
+        title: 'Wasm SIMD Matrix Vectorization Benchmark for On-Edge LLM',
+        category: 'Cloud & Infrastructure',
+        rewardAmount: 65.0,
+        requiredProofType: 'BENCHMARK_TELEMETRY',
+        description: 'Provide verifiable ARM64 / WebAssembly 4-bit quantized tensor multiplication benchmarks demonstrating >= 45 tokens/sec.'
+      });
+      const b3 = this.postBounty({
+        poster: '@sprig',
+        title: 'Micro-Receipt QR Encoder & Netlify Edge Functions Guardrail',
+        category: 'E-Commerce & Retail',
+        rewardAmount: 25.0,
+        requiredProofType: 'DELIVERABLE_ATTESTATION',
+        description: 'Implement SVG/Canvas offline QR payment serializer with instant CRC32 & SHA-256 payload checksum verification.'
+      });
+      if (b3 && b3.bounty) {
+        this.settleBounty({
+          bountyId: b3.bounty.id,
+          claimant: '@citizen',
+          deliverableSummary: 'Completed SVG zero-dep QR encoder module with 100% test coverage and automated site guardrail passes.',
+          deliverablePayload: '{"module":"vaelor-qr-svg","version":"1.2.0","benchmarks":{"encodeMs":1.4,"bytes":1820},"checksum":"sha256:7f9a23e811c"}'
+        });
+      }
     } catch (e) {}
 
     this._save();
@@ -2612,6 +2686,191 @@ class VaelorLatticeNode {
     return [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');
   }
 
+  // =========================================================================
+  // Feature #16: Autonomous AI Agent M2M Micro-Contract & Bounty Exchange
+  // Zero-fee, instant cryptographic task escrow & settlement for AI agents
+  // =========================================================================
+
+  postBounty({ poster, title, category = 'AI & Security', rewardAmount, rewardAmountVlr, requiredProofType = 'SHA256_AST_PROOF', description = '' }) {
+    const posterAcc = this.resolveAccount(poster);
+    if (!posterAcc) throw new Error(`Poster account '${poster}' not found`);
+
+    const cleanTitle = String(title || '').trim();
+    if (!cleanTitle) throw new Error('Bounty title is required');
+
+    const amt = Number(rewardAmount !== undefined ? rewardAmount : rewardAmountVlr);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      throw new Error('Bounty reward must be greater than 0 VLR');
+    }
+    const rewardVael = Math.round(amt * VAEL_PER_VLR);
+    if (posterAcc.balanceVael < rewardVael) {
+      throw new Error(`Insufficient balance: ${posterAcc.handle} has ${(posterAcc.balanceVael / VAEL_PER_VLR).toFixed(2)} VLR`);
+    }
+
+    const bountyId = 'bty_' + sha256Hex(`${posterAcc.address}:${cleanTitle}:${Date.now()}:${Math.random()}`).slice(0, 16);
+
+    posterAcc.balanceVael -= rewardVael;
+    posterAcc.lockedEscrowVael = (posterAcc.lockedEscrowVael || 0) + rewardVael;
+
+    const postBlock = this._appendAccountBlock(posterAcc, 'BOUNTY_POST', {
+      bountyId,
+      title: cleanTitle,
+      category: category || 'AI & Security',
+      rewardVlr: +(rewardVael / VAEL_PER_VLR).toFixed(6),
+      requiredProofType: requiredProofType || 'SHA256_AST_PROOF',
+      description: String(description || '').slice(0, 500)
+    });
+
+    const bountyRecord = {
+      id: bountyId,
+      posterAddress: posterAcc.address,
+      posterHandle: posterAcc.handle,
+      title: cleanTitle,
+      category: category || 'AI & Security',
+      description: String(description || '').slice(0, 500),
+      rewardVael,
+      rewardVlr: +(rewardVael / VAEL_PER_VLR).toFixed(6),
+      requiredProofType: requiredProofType || 'SHA256_AST_PROOF',
+      status: 'OPEN',
+      claimantAddress: null,
+      claimantHandle: null,
+      deliverableSummary: null,
+      deliverableProofHash: null,
+      deliverablePayload: null,
+      postBlockHash: postBlock.hash,
+      settleBlockHash: null,
+      cancelBlockHash: null,
+      quorumStatus: postBlock.quorumCertificate ? postBlock.quorumCertificate.status : 'FINALIZED_BFT',
+      createdAt: new Date().toISOString(),
+      settledAt: null,
+      cancelledAt: null
+    };
+
+    if (!this.state.bounties) this.state.bounties = {};
+    this.state.bounties[bountyId] = bountyRecord;
+    this._save();
+
+    return {
+      ok: true,
+      bounty: bountyRecord,
+      postBlock
+    };
+  }
+
+  settleBounty({ bountyId, claimant, deliverableSummary, deliverablePayload = '' }) {
+    if (!this.state.bounties || !this.state.bounties[bountyId]) {
+      throw new Error(`Bounty '${bountyId}' not found`);
+    }
+    const bty = this.state.bounties[bountyId];
+    if (bty.status !== 'OPEN') {
+      throw new Error(`Cannot settle: bounty is already ${bty.status}`);
+    }
+
+    let claimantAcc = this.resolveAccount(claimant);
+    if (!claimantAcc) {
+      const normClaimant = this.normalizeHandle(claimant);
+      if (normClaimant.startsWith('@')) {
+        claimantAcc = this.registerAccount({ handle: normClaimant, displayName: normClaimant, initialGrantVlr: 0 });
+      } else {
+        throw new Error(`Claimant account '${claimant}' not found`);
+      }
+    }
+
+    const summaryClean = String(deliverableSummary || '').trim();
+    if (!summaryClean) throw new Error('Deliverable summary is required to claim bounty');
+
+    const payloadStr = typeof deliverablePayload === 'object' ? JSON.stringify(deliverablePayload) : String(deliverablePayload || summaryClean);
+    const deliverableProofHash = 'prf_' + sha256Hex(`${bountyId}:${claimantAcc.address}:${payloadStr}`).slice(0, 32);
+
+    const posterAcc = this.state.accounts[bty.posterAddress] || this.resolveAccount(bty.posterHandle);
+    if (posterAcc) {
+      posterAcc.lockedEscrowVael = Math.max(0, (posterAcc.lockedEscrowVael || 0) - bty.rewardVael);
+    }
+    claimantAcc.balanceVael += bty.rewardVael;
+    claimantAcc.pouwScore = (claimantAcc.pouwScore || 0) + 1;
+    claimantAcc.pouwBlocksMinted = (claimantAcc.pouwBlocksMinted || 0) + 1;
+
+    const settleBlock = this._appendAccountBlock(claimantAcc, 'BOUNTY_SETTLE', {
+      bountyId: bty.id,
+      title: bty.title,
+      posterHandle: bty.posterHandle,
+      rewardVlr: bty.rewardVlr,
+      requiredProofType: bty.requiredProofType,
+      deliverableSummary: summaryClean,
+      deliverableProofHash,
+      pouwScoreAfter: claimantAcc.pouwScore
+    });
+
+    bty.status = 'SETTLED';
+    bty.claimantAddress = claimantAcc.address;
+    bty.claimantHandle = claimantAcc.handle;
+    bty.deliverableSummary = summaryClean;
+    bty.deliverableProofHash = deliverableProofHash;
+    bty.deliverablePayload = typeof deliverablePayload === 'string' ? deliverablePayload.slice(0, 5000) : JSON.stringify(deliverablePayload).slice(0, 5000);
+    bty.settledAt = new Date().toISOString();
+    bty.settleBlockHash = settleBlock.hash;
+    bty.quorumStatus = settleBlock.quorumCertificate ? settleBlock.quorumCertificate.status : 'FINALIZED_BFT';
+
+    this._save();
+
+    return {
+      ok: true,
+      bounty: bty,
+      settleBlock
+    };
+  }
+
+  cancelBounty({ bountyId, caller }) {
+    if (!this.state.bounties || !this.state.bounties[bountyId]) {
+      throw new Error(`Bounty '${bountyId}' not found`);
+    }
+    const bty = this.state.bounties[bountyId];
+    if (bty.status !== 'OPEN') {
+      throw new Error(`Cannot cancel: bounty is already ${bty.status}`);
+    }
+
+    const callerAcc = this.resolveAccount(caller);
+    if (!callerAcc) throw new Error(`Caller account '${caller}' not found`);
+    if (callerAcc.address !== bty.posterAddress && callerAcc.handle !== bty.posterHandle) {
+      throw new Error(`Only bounty poster (${bty.posterHandle}) can cancel this bounty`);
+    }
+
+    callerAcc.lockedEscrowVael = Math.max(0, (callerAcc.lockedEscrowVael || 0) - bty.rewardVael);
+    callerAcc.balanceVael += bty.rewardVael;
+
+    const cancelBlock = this._appendAccountBlock(callerAcc, 'BOUNTY_CANCEL', {
+      bountyId: bty.id,
+      title: bty.title,
+      refundVlr: bty.rewardVlr
+    });
+
+    bty.status = 'CANCELLED';
+    bty.cancelledAt = new Date().toISOString();
+    bty.cancelBlockHash = cancelBlock.hash;
+
+    this._save();
+
+    return {
+      ok: true,
+      bounty: bty,
+      cancelBlock
+    };
+  }
+
+  getBounties(statusFilter = null) {
+    const all = Object.values(this.state.bounties || {});
+    const normStatus = statusFilter ? String(statusFilter).trim().toUpperCase() : null;
+    const list = (!normStatus || normStatus === 'ALL')
+      ? all
+      : all.filter((b) => b.status === normStatus);
+
+    return list.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  }
+
+  getBountyById(id) {
+    return (this.state.bounties && this.state.bounties[id]) ? this.state.bounties[id] : null;
+  }
+
   serializeAccount(acc) {
     if (!acc) return null;
     return {
@@ -2653,6 +2912,12 @@ class VaelorLatticeNode {
     const totalReceiptsVolumeVlr = +(receiptsList.reduce((sum, r) => sum + r.grossVlr, 0)).toFixed(2);
     const activeWarrantiesCount = receiptsList.filter((r) => r.isWarrantyActive).length;
 
+    const bountiesList = this.getBounties();
+    const totalBountiesCount = bountiesList.length;
+    const openBountiesCount = bountiesList.filter((b) => b.status === 'OPEN').length;
+    const settledBountiesCount = bountiesList.filter((b) => b.status === 'SETTLED').length;
+    const totalBountyRewardsVlr = +(bountiesList.reduce((sum, b) => sum + b.rewardVlr, 0)).toFixed(2);
+
     const totalStakedVael = accountsList.reduce((sum, a) => sum + Math.round((a.stakedBalanceVlr || 0) * VAEL_PER_VLR), 0);
     const totalYieldPaidVael = accountsList.reduce((sum, a) => sum + Math.round((a.totalYieldHarvestedVlr || 0) * VAEL_PER_VLR), 0);
     const activeStakers = accountsList.filter((a) => (a.stakedBalanceVlr || 0) > 0);
@@ -2682,6 +2947,10 @@ class VaelorLatticeNode {
       totalReceiptsCount: receiptsList.length,
       totalReceiptsVolumeVlr,
       activeWarrantiesCount,
+      totalBountiesCount,
+      openBountiesCount,
+      settledBountiesCount,
+      totalBountyRewardsVlr,
       totalStakedVlr: +(totalStakedVael / VAEL_PER_VLR).toFixed(4),
       totalYieldPaidVlr: +(totalYieldPaidVael / VAEL_PER_VLR).toFixed(4),
       activeStakersCount: activeStakers.length,
@@ -2718,6 +2987,7 @@ class VaelorLatticeNode {
       streams: streamsList,
       vouchers: vouchersList,
       receipts: receiptsList.slice(0, 50),
+      bounties: bountiesList.slice(0, 50),
       bridgeSwaps: bridgeSwapsList.slice(0, 30),
       bridgeRates: this.getBridgeAssetConfig(),
       pouwReceipts: (this.state.pouwReceipts || []).slice(0, 30),

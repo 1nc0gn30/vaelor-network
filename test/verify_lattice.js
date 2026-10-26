@@ -705,5 +705,141 @@ assert.throws(() => {
   });
 }, /Insufficient/, 'Insufficient buyer balance must be rejected');
 
+// ==========================================
+// FEATURE 16: Autonomous AI Agent M2M Micro-Contract & Bounty Exchange
+// ==========================================
+console.log('Testing Autonomous AI Agent M2M Micro-Contract Bounties...');
+
+// 1. Verify default seed bounties on boot (2 OPEN, 1 SETTLED)
+const initialBounties = nodeReloaded.getBounties();
+assert(initialBounties.length >= 3, 'Must have at least 3 initial bounties');
+const openBounties = nodeReloaded.getBounties('OPEN');
+const settledBounties = nodeReloaded.getBounties('SETTLED');
+assert(openBounties.length >= 2, 'Must have at least 2 OPEN bounties');
+assert(settledBounties.length >= 1, 'Must have at least 1 SETTLED bounty');
+
+const dijkstraBty = initialBounties.find((b) => b.title.includes('Dijkstra'));
+assert(dijkstraBty, 'Dijkstra routing kernel bounty must exist');
+assert.strictEqual(dijkstraBty.posterHandle, '@neal');
+assert.strictEqual(dijkstraBty.rewardVlr, 45.0);
+assert.strictEqual(dijkstraBty.status, 'OPEN');
+assert.strictEqual(dijkstraBty.requiredProofType, 'SHA256_AST_PROOF');
+
+const settledQrBty = settledBounties.find((b) => b.title.includes('Micro-Receipt QR Encoder'));
+assert(settledQrBty, 'Settled QR encoder bounty must exist');
+assert.strictEqual(settledQrBty.status, 'SETTLED');
+assert.strictEqual(settledQrBty.claimantHandle, '@citizen');
+assert(settledQrBty.deliverableProofHash.startsWith('prf_'));
+
+// 2. Post a new M2M micro-contract bounty by @zoth
+const zothAccBeforeBty = nodeReloaded.resolveAccount('@zoth');
+const zothBalBeforeBty = zothAccBeforeBty.balanceVael;
+const zothLockedBeforeBty = zothAccBeforeBty.lockedEscrowVael;
+
+const postRes = nodeReloaded.postBounty({
+  poster: '@zoth',
+  title: 'GPU Tensor Matrix Multi-Head Attention Kernel',
+  category: 'AI & Security',
+  rewardAmount: 20.0,
+  requiredProofType: 'BENCHMARK_TELEMETRY',
+  description: 'Provide micro-second latency benchmarks for 8-head FP16 attention kernel.'
+});
+
+assert.strictEqual(postRes.ok, true);
+assert(postRes.bounty.id.startsWith('bty_'));
+assert.strictEqual(postRes.bounty.status, 'OPEN');
+assert.strictEqual(postRes.bounty.rewardVlr, 20.0);
+assert.strictEqual(postRes.postBlock.type, 'BOUNTY_POST');
+assert.strictEqual(postRes.postBlock.signatureValid, true);
+assert.strictEqual(postRes.postBlock.quorumCertificate.status, 'FINALIZED_BFT');
+
+// Verify balance deducted and lockedEscrow incremented
+const zothAccAfterPost = nodeReloaded.resolveAccount('@zoth');
+assert.strictEqual(zothAccAfterPost.balanceVael, zothBalBeforeBty - 20 * 1_000_000);
+assert.strictEqual(zothAccAfterPost.lockedEscrowVael, zothLockedBeforeBty + 20 * 1_000_000);
+
+// 3. Settle the bounty with a verifiable deliverable by @citizen
+const citizenAccBeforeBty = nodeReloaded.resolveAccount('@citizen');
+const citizenBalBeforeBty = citizenAccBeforeBty.balanceVael;
+const citizenPouwBefore = citizenAccBeforeBty.pouwScore || 0;
+
+const settleRes = nodeReloaded.settleBounty({
+  bountyId: postRes.bounty.id,
+  claimant: '@citizen',
+  deliverableSummary: 'FP16 8-head attention kernel tested at 0.42ms per batch on Apple M-series Metal backend.',
+  deliverablePayload: { kernel: 'attention_fp16.metal', latencyMs: 0.42, throughputGFlops: 3820 }
+});
+
+assert.strictEqual(settleRes.ok, true);
+assert.strictEqual(settleRes.bounty.status, 'SETTLED');
+assert.strictEqual(settleRes.bounty.claimantHandle, '@citizen');
+assert(settleRes.bounty.deliverableProofHash.startsWith('prf_'));
+assert.strictEqual(settleRes.settleBlock.type, 'BOUNTY_SETTLE');
+assert.strictEqual(settleRes.settleBlock.signatureValid, true);
+assert.strictEqual(settleRes.settleBlock.quorumCertificate.status, 'FINALIZED_BFT');
+
+// Verify claimant balance increased and PoUW score boosted
+const citizenAccAfterSettle = nodeReloaded.resolveAccount('@citizen');
+assert.strictEqual(citizenAccAfterSettle.balanceVael, citizenBalBeforeBty + 20 * 1_000_000);
+assert.strictEqual(citizenAccAfterSettle.pouwScore, citizenPouwBefore + 1);
+
+// Verify poster's lockedEscrow was decremented
+const zothAccAfterSettle = nodeReloaded.resolveAccount('@zoth');
+assert.strictEqual(zothAccAfterSettle.lockedEscrowVael, zothLockedBeforeBty);
+
+// 4. Double-claim rejection
+assert.throws(() => {
+  nodeReloaded.settleBounty({
+    bountyId: postRes.bounty.id,
+    claimant: '@sprig',
+    deliverableSummary: 'Attempt to claim already settled bounty'
+  });
+}, /Cannot settle: bounty is already SETTLED/, 'Double-claim on settled bounty must throw');
+
+// 5. Post and Cancel/Refund test
+const nealAccBeforeCancel = nodeReloaded.resolveAccount('@neal');
+const nealBalBeforeCancel = nealAccBeforeCancel.balanceVael;
+const nealLockedBeforeCancel = nealAccBeforeCancel.lockedEscrowVael;
+
+const bountyCancelPostRes = nodeReloaded.postBounty({
+  poster: '@neal',
+  title: 'Temporary Test Bounty for Cancellation',
+  rewardAmount: 15.0,
+  category: 'Experimental'
+});
+assert.strictEqual(bountyCancelPostRes.ok, true);
+assert.strictEqual(bountyCancelPostRes.bounty.status, 'OPEN');
+
+// Non-poster cannot cancel
+assert.throws(() => {
+  nodeReloaded.cancelBounty({
+    bountyId: bountyCancelPostRes.bounty.id,
+    caller: '@sprig'
+  });
+}, /Only bounty poster/, 'Non-poster cancellation must be rejected');
+
+// Poster cancels
+const bountyCancelRes = nodeReloaded.cancelBounty({
+  bountyId: bountyCancelPostRes.bounty.id,
+  caller: '@neal'
+});
+assert.strictEqual(bountyCancelRes.ok, true);
+assert.strictEqual(bountyCancelRes.bounty.status, 'CANCELLED');
+assert.strictEqual(bountyCancelRes.cancelBlock.type, 'BOUNTY_CANCEL');
+assert.strictEqual(bountyCancelRes.cancelBlock.signatureValid, true);
+
+// Verify balance fully refunded
+const nealAccAfterCancel = nodeReloaded.resolveAccount('@neal');
+assert.strictEqual(nealAccAfterCancel.balanceVael, nealBalBeforeCancel);
+assert.strictEqual(nealAccAfterCancel.lockedEscrowVael, nealLockedBeforeCancel);
+
+// Cannot cancel already cancelled bounty
+assert.throws(() => {
+  nodeReloaded.cancelBounty({
+    bountyId: bountyCancelPostRes.bounty.id,
+    caller: '@neal'
+  });
+}, /Cannot cancel: bounty is already CANCELLED/, 'Re-cancellation must throw');
+
 if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY) & Itemized Smart Receipts tests PASSED!');
+console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts & AI Agent M2M Bounties tests PASSED!');
