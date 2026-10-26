@@ -20,10 +20,11 @@
   <meta name="twitter:description" content="Everyday crypto that beats credit cards: $0 gas fees, @human handles, Passkey wallets, Protected-Pay buyer escrow, and Proof-of-Useful-Work mining." />
   <meta name="twitter:image" content="https://zoth.nullai.tech/og-banner.png" />
 
-  <!-- Fonts -->
+  <!-- Fonts & Drop-In Merchant POS SDK -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <script src="/vaelor-pay.js"></script>
 
   <!-- Schema.org AEO & SEO @graph -->
   <script type="application/ld+json">
@@ -36,7 +37,7 @@
         "url": "https://vaelor-network.netlify.app/",
         "applicationCategory": "FinanceApplication",
         "operatingSystem": "Web, Linux, ZothOS, iOS, Android",
-        "description": "Feeless Account-Lattice DAG cryptocurrency protocol featuring @human handle resolution, WebAuthn Passkey wallets, native Layer-1 Protected-Pay Escrow with buyer chargeback window, and Proof-of-Useful-Work (PoUW) compute minting.",
+        "description": "Feeless Account-Lattice DAG cryptocurrency protocol featuring @human handle resolution, WebAuthn Passkey wallets, native Layer-1 Protected-Pay Escrow with buyer chargeback window, zero-gas payment URIs, recurring subscription allowances, and Proof-of-Useful-Work (PoUW) compute minting.",
         "offers": {
           "@type": "Offer",
           "price": "19.00",
@@ -71,6 +72,22 @@
             "acceptedAnswer": {
               "@type": "Answer",
               "text": "Vaelor bakes a native ESCROW_LOCK state directly into Layer-1. Buyers can pay merchants with a 24-to-72 hour buyer protection window, allowing 1-click instant release upon delivery or 1-click refund/chargeback if an order fails—with 0% merchant interchange fees."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do Vaelor Recurring Subscription Allowances beat credit card subscriptions?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Unlike credit cards where merchants can secretly bill arbitrary amounts, Vaelor subscribers sign a Pull-Pull Guarded Allowance with a strict periodic cap (e.g. 19 VLR/month). Subscribers can permanently revoke the allowance in 1 click, instantly blocking all future pulls with zero merchant friction or cancellation fees."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What is the Vaelor Payment URI standard?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Vaelor uses the open vaelor://pay?to=@handle&amount=X&memo=Y&protected=24h URI scheme, allowing instant QR code scanning, deep linking into Passkey biometric wallets, and 24h buyer chargeback protection with zero gas fees."
             }
           },
           {
@@ -489,6 +506,7 @@
     }
     .tx-type.SEND, .tx-type.RECEIVE { background: var(--gold-soft); color: var(--gold); }
     .tx-type.ESCROW_LOCK, .tx-type.ESCROW_RELEASE, .tx-type.ESCROW_REFUND { background: var(--cyan-soft); color: var(--cyan); }
+    .tx-type.CREATE_ALLOWANCE, .tx-type.REVOKE_ALLOWANCE, .tx-type.SUBSCRIPTION_PULL { background: rgba(168, 85, 247, 0.16); color: #c084fc; }
     .tx-type.POUW_MINT { background: var(--emerald-soft); color: #34d399; }
     .tx-type.OPEN { background: rgba(255,255,255,0.1); color: #e2e8f0; }
 
@@ -691,10 +709,12 @@
 
     <!-- Workstation Mode Tabs -->
     <nav class="tabs-bar" aria-label="Vaelor Protocol Workstations">
-      <button class="tab-btn active" data-tab="walletTab" type="button">1. ⚡ @Handle Wallet &amp; Protected-Pay Send</button>
-      <button class="tab-btn" data-tab="escrowTab" type="button">2. 🛡️ Buyer Escrow &amp; 1-Click Chargeback Center</button>
-      <button class="tab-btn" data-tab="pouwTab" type="button">3. ⛏️ Proof-of-Useful-Work (PoUW) AI/Compute Miner</button>
-      <button class="tab-btn" data-tab="sdkTab" type="button">4. 📦 Merchant POS Widget &amp; Genesis Node Config</button>
+      <button class="tab-btn active" data-tab="walletTab" type="button">1. ⚡ @Handle Wallet &amp; Send</button>
+      <button class="tab-btn" data-tab="escrowTab" type="button">2. 🛡️ Buyer Escrow &amp; Refunds</button>
+      <button class="tab-btn" data-tab="invoiceTab" type="button">3. 🧾 Payment URI &amp; Invoices</button>
+      <button class="tab-btn" data-tab="subscriptionTab" type="button">4. 🔄 Guarded Subscriptions</button>
+      <button class="tab-btn" data-tab="pouwTab" type="button">5. ⛏️ PoUW Compute Miner</button>
+      <button class="tab-btn" data-tab="sdkTab" type="button">6. 📦 Merchant POS &amp; Node Config</button>
     </nav>
 
     <!-- TAB 1: @HANDLE PASSKEY WALLET & SEND -->
@@ -801,7 +821,149 @@
       </div>
     </section>
 
-    <!-- TAB 3: PROOF-OF-USEFUL-WORK (PoUW) MINER -->
+    <!-- TAB 3: PAYMENT URI & INVOICE GENERATOR -->
+    <section id="invoiceTab" class="tab-panel" style="display:none;">
+      <div class="workstation-grid">
+        <div class="card">
+          <h3 style="font-family:var(--font-display);font-size:1.2rem;margin-bottom:6px;">
+            🧾 Vaelor Payment URI &amp; Zero-Gas Invoice Engine
+          </h3>
+          <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
+            Generate verifiable, zero-gas payment links and QR requests (<code>vaelor://pay?to=@handle&amp;amount=X&amp;protected=24h</code>). Built-in 24h buyer protection, $0 gas fees, and instant receipt verification.
+          </p>
+
+          <form id="createInvoiceForm">
+            <div class="form-group">
+              <label for="invMerchantInput">Merchant / Payee @Handle</label>
+              <input class="input" id="invMerchantInput" type="text" value="@sprig" required />
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+              <div class="form-group">
+                <label for="invAmountInput">Amount (◈ VLR)</label>
+                <input class="input" id="invAmountInput" type="number" step="0.01" min="0.01" value="19.00" required />
+              </div>
+              <div class="form-group">
+                <label for="invProtectionInput">Buyer Protection Escrow</label>
+                <select class="input" id="invProtectionInput">
+                  <option value="24">🛡️ 24h Buyer Protection Window (Standard)</option>
+                  <option value="48">🛡️ 48h Delivery Window</option>
+                  <option value="72">🛡️ 72h Milestone Escrow</option>
+                  <option value="0">⚡ Instant Cash (0h Protection, Immediate Release)</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="invMemoInput">Invoice Memo / Item Description</label>
+              <input class="input" id="invMemoInput" type="text" value="Zoth Studio Pro Sovereign AI Pass" placeholder="e.g. Order #104 — Catering box" />
+            </div>
+            <div class="form-group">
+              <label for="invExpiresInput">Invoice Expiration Window</label>
+              <select class="input" id="invExpiresInput">
+                <option value="24">Expires in 24 Hours</option>
+                <option value="48">Expires in 48 Hours</option>
+                <option value="168">Expires in 7 Days</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+              <button class="btn btn-gold" type="submit">🧾 Mint Verifiable Invoice &amp; QR Link ($0 Gas)</button>
+            </div>
+          </form>
+
+          <!-- Generated Invoice Result Preview Box -->
+          <div id="invoicePreviewBox" style="margin-top:16px;display:none;padding:16px;border-radius:14px;background:rgba(245,197,66,0.06);border:1px solid rgba(245,197,66,0.35);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <span style="font-family:var(--font-mono);font-size:0.75rem;color:var(--gold);font-weight:700;" id="invPreviewTitle">ACTIVE INVOICE CREATED</span>
+              <span class="badge emerald" id="invPreviewStatus">UNPAID</span>
+            </div>
+            <div id="invQrContainer" style="margin:12px 0;display:flex;justify-content:center;"></div>
+            <div class="form-group" style="margin-bottom:8px;">
+              <label style="font-size:0.68rem;">Verified Vaelor Deep Link (URI)</label>
+              <input class="input" id="invUriOutput" type="text" readonly style="font-size:0.75rem;color:#34d399;" />
+            </div>
+            <div class="form-group" style="margin-bottom:10px;">
+              <label style="font-size:0.68rem;">Web Payment Fallback URL</label>
+              <input class="input" id="invWebOutput" type="text" readonly style="font-size:0.75rem;" />
+            </div>
+            <div class="form-group" style="margin-bottom:10px;">
+              <label style="font-size:0.68rem;">1-Line HTML Drop-in POS Snippet</label>
+              <input class="input" id="invSnippetOutput" type="text" readonly style="font-size:0.72rem;color:#cbd5e1;" />
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <a class="btn btn-gold" id="invOpenUriBtn" href="#" style="padding:8px 14px;font-size:0.78rem;">⚡ Launch Vaelor URI</a>
+              <button class="btn btn-outline" id="invCopyUriBtn" type="button" style="padding:8px 14px;font-size:0.78rem;">📋 Copy URI</button>
+              <button class="btn btn-emerald" id="invSimulatePayBtn" type="button" style="padding:8px 14px;font-size:0.78rem;">💳 Pay Invoice Now</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h3 style="font-family:var(--font-display);font-size:1.15rem;">Live Invoice Ledger</h3>
+            <span class="badge" id="invoiceCountBadge">0 Invoices</span>
+          </div>
+          <div class="tx-list" id="invoicesListContainer"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: RECURRING SUBSCRIPTION ALLOWANCES -->
+    <section id="subscriptionTab" class="tab-panel" style="display:none;">
+      <div class="workstation-grid">
+        <div class="card">
+          <h3 style="font-family:var(--font-display);font-size:1.2rem;margin-bottom:6px;">
+            🔄 Recurring Subscription Allowances (Pull-Pull Guarded Permits)
+          </h3>
+          <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
+            Why credit card subscriptions are toxic: hidden price hikes, recurring billing traps, and 10-step cancellation loops. On Vaelor, you authorize a <strong>cryptographic spend cap</strong> (e.g. <code>19 ◈ VLR / month</code>) that you can <strong>revoke in 1 click</strong> at any time. Merchants cannot overbill you.
+          </p>
+
+          <form id="createAllowanceForm">
+            <div class="form-group">
+              <label for="subSubscriberInput">Subscriber @Handle (Passkey Identity)</label>
+              <input class="input" id="subSubscriberInput" type="text" value="@citizen" readonly />
+            </div>
+            <div class="form-group">
+              <label for="subMerchantInput">Service Provider / Merchant @Handle</label>
+              <input class="input" id="subMerchantInput" type="text" value="@zoth" placeholder="@zoth, @neal..." required />
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+              <div class="form-group">
+                <label for="subCapInput">Periodic Spend Cap (◈ VLR)</label>
+                <input class="input" id="subCapInput" type="number" step="0.01" min="0.01" value="19.00" required />
+              </div>
+              <div class="form-group">
+                <label for="subPeriodInput">Billing Renewal Cycle</label>
+                <select class="input" id="subPeriodInput">
+                  <option value="MONTHLY">Monthly (30 Days)</option>
+                  <option value="WEEKLY">Weekly (7 Days)</option>
+                  <option value="YEARLY">Yearly (365 Days)</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="subMemoInput">Subscription Service Name / Agreement Memo</label>
+              <input class="input" id="subMemoInput" type="text" value="Zoth Studio Pro Sovereign AI Suite ($19/mo)" required />
+            </div>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+              <button class="btn btn-gold" type="submit">✍️ Sign &amp; Authorize Guarded Allowance</button>
+            </div>
+          </form>
+
+          <div id="subFeedbackBanner" style="margin-top:14px;display:none;padding:12px;border-radius:10px;background:rgba(168,85,247,0.14);border:1px solid rgba(168,85,247,0.4);font-family:var(--font-mono);font-size:0.78rem;color:#c084fc;"></div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h3 style="font-family:var(--font-display);font-size:1.15rem;">Active Subscription Permits</h3>
+            <span class="badge" id="subCountBadge">0 Active</span>
+          </div>
+          <div class="tx-list" id="subscriptionsListContainer"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: PROOF-OF-USEFUL-WORK (PoUW) MINER -->
     <section id="pouwTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -1102,6 +1264,39 @@
             status: 'LOCKED'
           }
         ],
+        invoices: [
+          {
+            id: 'inv_sprig757lunch',
+            merchantHandle: '@sprig',
+            merchantAddress: 'vlr1_7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f',
+            amountVlr: 28.5,
+            memo: 'Sprig Kitchen Farm-to-Table Catering Order #757-101 (24h Protected-Pay)',
+            protectionHours: 24,
+            status: 'UNPAID',
+            createdAt: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + 86400000 * 3).toISOString()
+          }
+        ],
+        subscriptions: [
+          {
+            id: 'alw_zothpro19mo',
+            subscriberHandle: '@citizen',
+            subscriberAddress: 'vlr1_9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c',
+            merchantHandle: '@zoth',
+            merchantAddress: 'vlr1_3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b',
+            amountCapVlr: 19.0,
+            period: 'MONTHLY',
+            memo: 'Zoth Studio Pro ($19/mo Sovereign AI Suite)',
+            status: 'ACTIVE',
+            createdAt: new Date().toISOString(),
+            currentPeriodStart: new Date().toISOString(),
+            currentPeriodEnd: new Date(Date.now() + 86400000 * 30).toISOString(),
+            currentPeriodSpentVlr: 0,
+            totalSpentVlr: 0,
+            pullCount: 0,
+            history: []
+          }
+        ],
         pouwReceipts: [
           {
             id: 'pouw_aeo9812fa7c310b',
@@ -1296,6 +1491,172 @@
         return { ok: true, result: { receipt: rec }, snapshot: snap };
       }
 
+      // Invoices API Client Fallback
+      if (endpoint === '/api/invoices' && method === 'GET') {
+        return { ok: true, invoices: snap.invoices || [] };
+      }
+
+      if (endpoint === '/api/invoices' && method === 'POST' && body) {
+        const amt = Number(body.amountVlr || 0);
+        const h = await pseudoSha256(JSON.stringify(body) + Date.now());
+        const invId = 'inv_' + h.slice(0, 14);
+        const inv = {
+          id: invId,
+          merchantHandle: body.merchant,
+          amountVlr: amt,
+          memo: body.memo || '',
+          protectionHours: body.protectionHours || 24,
+          status: 'UNPAID',
+          createdAt: new Date().toISOString(),
+          expiresAt: new Date(Date.now() + (body.expiresInHours || 24) * 3600000).toISOString()
+        };
+        const uriInfo = window.VaelorPay ? window.VaelorPay.createPaymentUri({
+          to: inv.merchantHandle,
+          amount: inv.amountVlr,
+          memo: inv.memo,
+          protectedHours: inv.protectionHours,
+          invoiceId: inv.id
+        }) : { uri: `vaelor://pay?to=${inv.merchantHandle}&amount=${inv.amountVlr}`, webUrl: window.location.href, embedSnippet: '' };
+        
+        inv.uri = uriInfo.uri;
+        inv.webUrl = uriInfo.webUrl;
+        inv.embedSnippet = uriInfo.embedSnippet;
+        if (!snap.invoices) snap.invoices = [];
+        snap.invoices.unshift(inv);
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, invoice: inv, uri: uriInfo.uri, webUrl: uriInfo.webUrl, embedSnippet: uriInfo.embedSnippet, snapshot: snap };
+      }
+
+      const invPayMatch = endpoint.match(/^\/api\/invoices\/([^/]+)\/pay$/);
+      if (invPayMatch && method === 'POST') {
+        const invId = invPayMatch[1];
+        if (!snap.invoices) snap.invoices = [];
+        const inv = snap.invoices.find((i) => i.id === invId);
+        if (inv && inv.status === 'UNPAID') {
+          inv.status = 'PAID';
+          inv.paidByHandle = (body && body.payer) || activeHandle;
+          inv.paidAt = new Date().toISOString();
+          inv.paymentTxHash = '000' + (await pseudoSha256(invId + Date.now())).slice(3);
+          const payerAcc = snap.accounts.find((a) => a.handle === inv.paidByHandle);
+          const merchAcc = snap.accounts.find((a) => a.handle === inv.merchantHandle);
+          if (payerAcc && payerAcc.balanceVlr >= inv.amountVlr) {
+            payerAcc.balanceVlr = +(payerAcc.balanceVlr - inv.amountVlr).toFixed(4);
+            if (merchAcc) merchAcc.balanceVlr = +(merchAcc.balanceVlr + inv.amountVlr).toFixed(4);
+          }
+          snap.recentBlocks.unshift({
+            hash: inv.paymentTxHash,
+            handle: inv.paidByHandle,
+            type: 'SEND',
+            height: 1,
+            balanceAfterVlr: payerAcc ? payerAcc.balanceVlr : 0,
+            finalityMs: 9.8,
+            data: { toHandle: inv.merchantHandle, amountVlr: inv.amountVlr, memo: `Paid invoice ${inv.id}: ${inv.memo}` },
+            timestamp: new Date().toISOString()
+          });
+          localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        }
+        networkSnapshot = snap;
+        return { ok: true, invoice: inv, snapshot: snap };
+      }
+
+      // Subscriptions API Client Fallback
+      if (endpoint === '/api/subscriptions' && method === 'GET') {
+        return { ok: true, subscriptions: snap.subscriptions || [] };
+      }
+
+      if (endpoint === '/api/subscriptions/allowances/create' && method === 'POST' && body) {
+        const h = await pseudoSha256(JSON.stringify(body) + Date.now());
+        const alwId = 'alw_' + h.slice(0, 14);
+        const sub = {
+          id: alwId,
+          subscriberHandle: body.subscriber,
+          merchantHandle: body.merchant,
+          amountCapVlr: parseFloat(body.amountCapVlr),
+          period: body.period || 'MONTHLY',
+          memo: body.memo,
+          status: 'ACTIVE',
+          createdAt: new Date().toISOString(),
+          currentPeriodStart: new Date().toISOString(),
+          currentPeriodEnd: new Date(Date.now() + 30 * 86400000).toISOString(),
+          currentPeriodSpentVlr: 0,
+          totalSpentVlr: 0,
+          pullCount: 0,
+          history: []
+        };
+        if (!snap.subscriptions) snap.subscriptions = [];
+        snap.subscriptions.unshift(sub);
+        snap.recentBlocks.unshift({
+          hash: '000' + h.slice(3),
+          handle: sub.subscriberHandle,
+          type: 'CREATE_ALLOWANCE',
+          height: 1,
+          balanceAfterVlr: 2000,
+          finalityMs: 10.4,
+          data: { allowanceId: sub.id, merchantHandle: sub.merchantHandle, amountCapVlr: sub.amountCapVlr, period: sub.period },
+          timestamp: new Date().toISOString()
+        });
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, allowance: sub, snapshot: snap };
+      }
+
+      if (endpoint === '/api/subscriptions/allowances/revoke' && method === 'POST' && body) {
+        if (!snap.subscriptions) snap.subscriptions = [];
+        const sub = snap.subscriptions.find((s) => s.id === body.allowanceId);
+        if (sub) {
+          sub.status = 'REVOKED';
+          sub.revokedAt = new Date().toISOString();
+          const h = await pseudoSha256(sub.id + Date.now());
+          snap.recentBlocks.unshift({
+            hash: '000' + h.slice(3),
+            handle: sub.subscriberHandle,
+            type: 'REVOKE_ALLOWANCE',
+            height: 1,
+            balanceAfterVlr: 2000,
+            finalityMs: 8.8,
+            data: { allowanceId: sub.id, merchantHandle: sub.merchantHandle, totalSpentVlr: sub.totalSpentVlr },
+            timestamp: new Date().toISOString()
+          });
+          localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        }
+        networkSnapshot = snap;
+        return { ok: true, allowance: sub, snapshot: snap };
+      }
+
+      if (endpoint === '/api/subscriptions/pull' && method === 'POST' && body) {
+        if (!snap.subscriptions) snap.subscriptions = [];
+        const sub = snap.subscriptions.find((s) => s.id === body.allowanceId);
+        if (!sub || sub.status !== 'ACTIVE') throw new Error('Subscription allowance not active');
+        const amt = parseFloat(body.amountVlr || sub.amountCapVlr);
+        if (sub.currentPeriodSpentVlr + amt > sub.amountCapVlr) {
+          throw new Error('Exceeds allowance cap: requested pull would exceed periodic limit');
+        }
+        sub.currentPeriodSpentVlr = +(sub.currentPeriodSpentVlr + amt).toFixed(4);
+        sub.totalSpentVlr = +(sub.totalSpentVlr + amt).toFixed(4);
+        sub.pullCount = (sub.pullCount || 0) + 1;
+        const payerAcc = snap.accounts.find((a) => a.handle === sub.subscriberHandle);
+        const merchAcc = snap.accounts.find((a) => a.handle === sub.merchantHandle);
+        if (payerAcc && payerAcc.balanceVlr >= amt) {
+          payerAcc.balanceVlr = +(payerAcc.balanceVlr - amt).toFixed(4);
+          if (merchAcc) merchAcc.balanceVlr = +(merchAcc.balanceVlr + amt).toFixed(4);
+        }
+        const h = await pseudoSha256(sub.id + Date.now());
+        snap.recentBlocks.unshift({
+          hash: '000' + h.slice(3),
+          handle: sub.subscriberHandle,
+          type: 'SUBSCRIPTION_PULL',
+          height: 1,
+          balanceAfterVlr: payerAcc ? payerAcc.balanceVlr : 0,
+          finalityMs: 11.2,
+          data: { allowanceId: sub.id, merchantHandle: sub.merchantHandle, amountVlr: amt, memo: body.memo || sub.memo },
+          timestamp: new Date().toISOString()
+        });
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, allowance: sub, snapshot: snap };
+      }
+
       return { ok: true, snapshot: snap };
     }
 
@@ -1321,6 +1682,10 @@
           document.getElementById('txFromInput').value = activeHandle;
           document.getElementById('escBuyerInput').value = activeHandle;
           document.getElementById('pouwWorkerInput').value = activeHandle;
+          const invM = document.getElementById('invMerchantInput');
+          if (invM) invM.value = activeHandle;
+          const subS = document.getElementById('subSubscriberInput');
+          if (subS) subS.value = activeHandle;
           renderSnapshot();
         });
         pillsEl.appendChild(btn);
@@ -1347,6 +1712,12 @@
           ? `Received <strong>${b.data.amountVlr} ◈</strong> from <strong>${b.data.fromHandle}</strong>`
           : b.type === 'ESCROW_LOCK'
           ? `Locked <strong>${b.data.amountVlr} ◈</strong> in Protected-Pay Escrow for <strong>${b.data.merchantHandle}</strong>`
+          : b.type === 'CREATE_ALLOWANCE'
+          ? `Authorized Guarded Allowance of <strong>${b.data.amountCapVlr} ◈/${b.data.period}</strong> for <strong>${b.data.merchantHandle}</strong>`
+          : b.type === 'REVOKE_ALLOWANCE'
+          ? `Revoked Allowance for <strong>${b.data.merchantHandle}</strong> (Total spent: ${b.data.totalSpentVlr || 0} ◈)`
+          : b.type === 'SUBSCRIPTION_PULL'
+          ? `Subscription Pull of <strong>${b.data.amountVlr} ◈</strong> by <strong>${b.data.merchantHandle}</strong> ("${b.data.memo || ''}")`
           : b.type === 'POUW_MINT'
           ? `Minted <strong>+${b.data.rewardVlr} ◈</strong> via Proof-of-Useful-Work (${b.data.taskLabel})`
           : `Account Chain Event (${b.type}) on ${b.handle}`;
@@ -1392,6 +1763,82 @@
         escEl.appendChild(div);
       });
 
+      // Render Invoices
+      const invCountBadge = document.getElementById('invoiceCountBadge');
+      if (invCountBadge) invCountBadge.textContent = `${(snap.invoices || []).length} Invoices`;
+      const invContainer = document.getElementById('invoicesListContainer');
+      if (invContainer) {
+        invContainer.innerHTML = '';
+        (snap.invoices || []).forEach((inv) => {
+          const div = document.createElement('div');
+          div.className = 'tx-item';
+          const isPaid = inv.status === 'PAID';
+          const isExpired = inv.status === 'EXPIRED';
+          const statusClass = isPaid ? 'POUW_MINT' : isExpired ? 'ESCROW_REFUND' : 'SEND';
+          const actionBtn = !isPaid && !isExpired
+            ? `<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
+                 <button class="btn btn-emerald" style="padding:6px 12px;min-height:36px;font-size:0.76rem;" onclick="window.payInvoice('${inv.id}')">⚡ Pay ${Number(inv.amountVlr).toFixed(2)} ◈ (Active: ${activeHandle})</button>
+                 <button class="btn btn-outline" style="padding:6px 12px;min-height:36px;font-size:0.76rem;" onclick="window.showInvoiceQr('${inv.id}')">📱 Show QR &amp; URI</button>
+               </div>`
+            : `<div style="margin-top:6px;font-family:var(--font-mono);font-size:0.72rem;color:${isPaid ? '#34d399' : '#fda4af'};">
+                 ${isPaid ? `✅ Paid by <strong>${inv.paidByHandle}</strong>` : '⚠️ Expired'} ${inv.escrowId ? `• Escrow: ${inv.escrowId}` : ''}
+               </div>`;
+
+          div.innerHTML = `
+            <div class="tx-top">
+              <span><span class="tx-type ${statusClass}">${inv.status}</span> <strong>${inv.merchantHandle}</strong></span>
+              <strong style="color:var(--gold);font-family:var(--font-mono);">${Number(inv.amountVlr).toFixed(2)} ◈ VLR</strong>
+            </div>
+            <div style="color:#e2e8f0;margin:4px 0;">${inv.memo || 'Vaelor Invoice'}</div>
+            <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--muted);">
+              ID: ${inv.id} • Protection: ${inv.protectionHours}h Escrow • Expires: ${new Date(inv.expiresAt).toLocaleDateString()}
+            </div>
+            ${actionBtn}
+          `;
+          invContainer.appendChild(div);
+        });
+      }
+
+      // Render Subscriptions
+      const subCountBadge = document.getElementById('subCountBadge');
+      if (subCountBadge) subCountBadge.textContent = `${(snap.subscriptions || []).filter(s => s.status === 'ACTIVE').length} Active`;
+      const subContainer = document.getElementById('subscriptionsListContainer');
+      if (subContainer) {
+        subContainer.innerHTML = '';
+        (snap.subscriptions || []).forEach((sub) => {
+          const div = document.createElement('div');
+          div.className = 'tx-item';
+          const isActive = sub.status === 'ACTIVE';
+          const spent = Number(sub.currentPeriodSpentVlr || 0).toFixed(2);
+          const cap = Number(sub.amountCapVlr || 0).toFixed(2);
+
+          const actions = isActive
+            ? `<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
+                 <button class="btn btn-rose" style="padding:6px 12px;min-height:36px;font-size:0.76rem;" onclick="window.revokeAllowance('${sub.id}')">❌ 1-Click Revoke Allowance</button>
+                 <button class="btn btn-gold" style="padding:6px 12px;min-height:36px;font-size:0.76rem;" onclick="window.pullAllowance('${sub.id}', ${sub.amountCapVlr})">⚡ Simulate Merchant Pull (${cap} ◈)</button>
+               </div>`
+            : `<div style="margin-top:6px;font-family:var(--font-mono);font-size:0.72rem;color:#fda4af;">
+                 🔒 Allowance Permanently Revoked • Future pulls blocked
+               </div>`;
+
+          div.innerHTML = `
+            <div class="tx-top">
+              <span><span class="tx-type ${isActive ? 'CREATE_ALLOWANCE' : 'ESCROW_REFUND'}">${sub.status}</span> <strong>${sub.subscriberHandle} → ${sub.merchantHandle}</strong></span>
+              <strong style="color:#c084fc;font-family:var(--font-mono);">${cap} ◈ / ${sub.period}</strong>
+            </div>
+            <div style="color:#e2e8f0;margin:4px 0;">${sub.memo || 'Subscription Permit'}</div>
+            <div style="font-family:var(--font-mono);font-size:0.71rem;color:var(--muted);">
+              Current Cycle Spent: <span style="color:var(--gold);font-weight:700;">${spent} ◈</span> / ${cap} ◈ &nbsp;|&nbsp; Pulls: ${sub.pullCount || 0}
+            </div>
+            <div style="font-family:var(--font-mono);font-size:0.68rem;color:#64748b;margin-top:2px;">
+              ID: ${sub.id} • Sovereign Pull-Pull Guarded Permit
+            </div>
+            ${actions}
+          `;
+          subContainer.appendChild(div);
+        });
+      }
+
       // Render PoUW Receipts
       const pouwEl = document.getElementById('pouwReceiptsList');
       pouwEl.innerHTML = '';
@@ -1420,7 +1867,7 @@
         activeMerchantHandle: activeHandle,
         protectedPayDefaultHours: 24,
         zeroGasMicroWorkPrefix: '000',
-        embedSnippet: `<script src="${window.location.origin}/vaelor-pay.js" data-merchant="${activeHandle}" data-amount="19.00" data-escrow-hours="24"><\/script>`,
+        embedSnippet: '<' + 'script src="' + window.location.origin + '/vaelor-pay.js" data-merchant="' + activeHandle + '" data-amount="19.00" data-escrow-hours="24"><' + '/script>',
         genesisAccounts: snap.accounts.map((a) => ({
           handle: a.handle,
           address: a.address,
@@ -1435,6 +1882,36 @@
       await apiCall(endpoint, 'POST', { escrowId });
       animatedArcs.push({ fromIdx: 0, toIdx: 2, color: action === 'release' ? '#10b981' : '#f43f5e', progress: 0 });
       renderSnapshot();
+    };
+
+    window.payInvoice = async function(invoiceId) {
+      await apiCall(`/api/invoices/${invoiceId}/pay`, 'POST', { payer: activeHandle });
+      animatedArcs.push({ fromIdx: 0, toIdx: 2, color: '#10b981', progress: 0 });
+      renderSnapshot();
+    };
+
+    window.revokeAllowance = async function(allowanceId) {
+      await apiCall('/api/subscriptions/allowances/revoke', 'POST', { allowanceId, subscriber: activeHandle });
+      animatedArcs.push({ fromIdx: 0, toIdx: 1, color: '#f43f5e', progress: 0 });
+      renderSnapshot();
+    };
+
+    window.pullAllowance = async function(allowanceId, amount) {
+      await apiCall('/api/subscriptions/pull', 'POST', { allowanceId, amountVlr: amount });
+      animatedArcs.push({ fromIdx: 1, toIdx: 0, color: '#f5c542', progress: 0 });
+      renderSnapshot();
+    };
+
+    window.showInvoiceQr = function(invoiceId) {
+      const inv = (networkSnapshot.invoices || []).find((i) => i.id === invoiceId);
+      if (!inv || !window.VaelorPay) return;
+      window.VaelorPay.openCheckoutModal({
+        to: inv.merchantHandle,
+        amount: inv.amountVlr,
+        memo: inv.memo,
+        protectedHours: inv.protectionHours,
+        invoiceId: inv.id
+      });
     };
 
     // Interactive Kinetic DAG Canvas Renderer
@@ -1590,6 +2067,102 @@
         });
         renderSnapshot();
       });
+
+      // Create Invoice Form
+      document.getElementById('createInvoiceForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const merchant = document.getElementById('invMerchantInput').value.trim();
+        const amountVlr = parseFloat(document.getElementById('invAmountInput').value);
+        const protectionHours = parseInt(document.getElementById('invProtectionInput').value, 10);
+        const memo = document.getElementById('invMemoInput').value.trim();
+        const expiresInHours = parseInt(document.getElementById('invExpiresInput').value, 10);
+
+        const res = await apiCall('/api/invoices', 'POST', {
+          merchant,
+          amountVlr,
+          protectionHours,
+          memo,
+          expiresInHours
+        });
+
+        if (res && res.invoice) {
+          const preview = document.getElementById('invoicePreviewBox');
+          preview.style.display = 'block';
+          document.getElementById('invPreviewTitle').textContent = `INVOICE CREATED • ${res.invoice.id}`;
+          document.getElementById('invPreviewStatus').textContent = res.invoice.status;
+          document.getElementById('invUriOutput').value = res.uri || res.invoice.uri;
+          document.getElementById('invWebOutput').value = res.webUrl || res.invoice.webUrl;
+          document.getElementById('invSnippetOutput').value = res.embedSnippet || res.invoice.embedSnippet || '';
+
+          const qrBox = document.getElementById('invQrContainer');
+          if (window.VaelorPay && window.VaelorPay.generateQrSvg) {
+            qrBox.innerHTML = window.VaelorPay.generateQrSvg(res.uri || res.invoice.uri, 190);
+          }
+
+          document.getElementById('invOpenUriBtn').href = res.uri || res.invoice.uri;
+
+          document.getElementById('invCopyUriBtn').onclick = () => {
+            navigator.clipboard.writeText(res.uri || res.invoice.uri);
+            document.getElementById('invCopyUriBtn').textContent = '✅ Copied!';
+            setTimeout(() => { document.getElementById('invCopyUriBtn').textContent = '📋 Copy URI'; }, 2000);
+          };
+
+          document.getElementById('invSimulatePayBtn').onclick = async () => {
+            await window.payInvoice(res.invoice.id);
+            document.getElementById('invPreviewStatus').textContent = 'PAID ✓';
+            document.getElementById('invPreviewStatus').style.background = 'rgba(16,185,129,0.2)';
+            document.getElementById('invPreviewStatus').style.color = '#34d399';
+          };
+        }
+        renderSnapshot();
+      });
+
+      // Create Allowance Form
+      document.getElementById('createAllowanceForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const subscriber = document.getElementById('subSubscriberInput').value.trim();
+        const merchant = document.getElementById('subMerchantInput').value.trim();
+        const amountCapVlr = parseFloat(document.getElementById('subCapInput').value);
+        const period = document.getElementById('subPeriodInput').value;
+        const memo = document.getElementById('subMemoInput').value.trim();
+        const banner = document.getElementById('subFeedbackBanner');
+
+        try {
+          const res = await apiCall('/api/subscriptions/allowances/create', 'POST', {
+            subscriber,
+            merchant,
+            amountCapVlr,
+            period,
+            memo
+          });
+          banner.style.display = 'block';
+          banner.textContent = `✅ Guarded Allowance Signed & Bound to ${subscriber}! Spend cap: ${amountCapVlr} ◈ / ${period} for ${merchant}. (1-Click Revocable)`;
+          animatedArcs.push({ fromIdx: 0, toIdx: 3, color: '#c084fc', progress: 0 });
+          renderSnapshot();
+        } catch (err) {
+          banner.style.display = 'block';
+          banner.textContent = `⚠️ ${err.message}`;
+        }
+      });
+
+      // Deep Link URI & Query String Auto-Detection
+      const qParams = new URLSearchParams(window.location.search);
+      const qTo = qParams.get('to') || qParams.get('merchant');
+      const qAmount = qParams.get('amount');
+      const qMemo = qParams.get('memo');
+      const qProt = qParams.get('protected');
+      const qInvoice = qParams.get('invoice');
+      if (qTo && qAmount) {
+        document.getElementById('txToInput').value = qTo;
+        document.getElementById('txAmountInput').value = qAmount;
+        if (qMemo) document.getElementById('txMemoInput').value = decodeURIComponent(qMemo);
+        if (qProt) {
+          document.getElementById('txPaymentMode').value = qProt.includes('72') ? 'ESCROW_72' : 'ESCROW_24';
+        }
+        const banner = document.getElementById('txFeedbackBanner');
+        banner.style.display = 'block';
+        banner.innerHTML = `⚡ <strong>Payment Request Detected:</strong> Pay ${qAmount} ◈ to <strong>${qTo}</strong> ${qInvoice ? `(Invoice #${qInvoice})` : ''} with $0.00 Gas.`;
+      }
 
       // PoUW Miner Task Presets
       const pouwTaskSelect = document.getElementById('pouwTaskType');

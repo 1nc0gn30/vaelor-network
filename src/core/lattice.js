@@ -114,6 +114,8 @@ class VaelorLatticeNode {
       handles: {},        // "@neal" -> address
       accounts: {},       // address -> { address, handle, publicKeyHex, privateKeyHex (for local demo accounts), passkeyCredentialId, guardians, balanceVael, lockedEscrowVael, pouwScore, chain: [] }
       escrows: {},        // escrowId -> { id, buyerAddress, buyerHandle, merchantAddress, merchantHandle, amountVael, memo, protectionHours, createdAt, expiresAt, status, deliveryProofHash, settledAt, settlementTxHash }
+      invoices: {},       // invoiceId -> { id, merchantAddress, merchantHandle, amountVlr, amountVael, memo, protectionHours, status, createdAt, expiresAt, ... }
+      subscriptions: {},  // allowanceId -> { id, subscriberAddress, subscriberHandle, merchantAddress, merchantHandle, amountCapVlr, period, memo, status, ... }
       pouwReceipts: [],   // recent verified Proof-of-Useful-Work receipts
       recentBlocks: []    // global DAG index of latest 150 blocks across all account chains
     };
@@ -129,6 +131,30 @@ class VaelorLatticeNode {
         const loaded = JSON.parse(fs.readFileSync(this.stateFilePath, 'utf8'));
         if (loaded && loaded.accounts && Object.keys(loaded.accounts).length > 0) {
           this.state = loaded;
+          if (!this.state.invoices) this.state.invoices = {};
+          if (!this.state.subscriptions) this.state.subscriptions = {};
+          if (Object.keys(this.state.invoices).length === 0) {
+            try {
+              this.createInvoice({
+                merchant: '@sprig',
+                amountVlr: 28.5,
+                memo: 'Sprig Kitchen Farm-to-Table Catering Order #757-101 (24h Protected-Pay)',
+                protectionHours: 24,
+                expiresInHours: 72
+              });
+            } catch (e) {}
+          }
+          if (Object.keys(this.state.subscriptions).length === 0) {
+            try {
+              this.createSubscriptionAllowance({
+                subscriber: '@citizen',
+                merchant: '@zoth',
+                amountCapVlr: 19.0,
+                period: 'MONTHLY',
+                memo: 'Zoth Studio Pro ($19/mo Sovereign AI Suite)'
+              });
+            } catch (e) {}
+          }
           return;
         }
       } catch (e) {}
@@ -184,6 +210,22 @@ class VaelorLatticeNode {
       amountVlr: 42.5,
       memo: 'Sprig Kitchen 2x Harvest Bowl Order #757-884 (Protected-Pay 24h Window)',
       protectionHours: 24
+    });
+
+    this.createInvoice({
+      merchant: '@sprig',
+      amountVlr: 28.5,
+      memo: 'Sprig Kitchen Farm-to-Table Catering Order #757-101 (24h Protected-Pay)',
+      protectionHours: 24,
+      expiresInHours: 72
+    });
+
+    this.createSubscriptionAllowance({
+      subscriber: '@citizen',
+      merchant: '@zoth',
+      amountCapVlr: 19.0,
+      period: 'MONTHLY',
+      memo: 'Zoth Studio Pro ($19/mo Sovereign AI Suite)'
     });
 
     this.submitUsefulWork({
@@ -505,6 +547,396 @@ class VaelorLatticeNode {
     return { escrow: esc, refundBlock };
   }
 
+  // =========================================================================
+  // Feature #2: Vaelor Payment URI & Invoice Engine
+  // Format: vaelor://pay?to=@handle&amount=X&memo=Y&protected=24h&invoice=inv_...
+  // =========================================================================
+
+  parsePaymentUri(uriString) {
+    if (!uriString || typeof uriString !== 'string') {
+      throw new Error('Invalid payment URI: must be a non-empty string');
+    }
+    const str = uriString.trim();
+    let queryStr = '';
+    if (str.includes('?')) {
+      queryStr = str.slice(str.indexOf('?') + 1);
+    } else {
+      queryStr = str;
+    }
+    const params = new URLSearchParams(queryStr);
+    const toRaw = params.get('to') || params.get('merchant') || params.get('recipient') || '';
+    const to = this.normalizeHandle(toRaw);
+    const amountStr = params.get('amount') || params.get('amountVlr') || '0';
+    const amountVlr = Math.max(0, parseFloat(amountStr) || 0);
+    const memo = params.get('memo') || params.get('desc') || params.get('note') || '';
+
+    let protectionHours = 0;
+    const protRaw = (params.get('protected') || params.get('escrow') || params.get('protectionHours') || '').toLowerCase();
+    if (protRaw) {
+      if (protRaw === 'true' || protRaw === 'yes') {
+        protectionHours = 24;
+      } else {
+        const match = protRaw.match(/^(\d+)(h|hours|d|days)?$/);
+        if (match) {
+          const val = parseInt(match[1], 10);
+          const unit = match[2];
+          protectionHours = (unit === 'd' || unit === 'days') ? val * 24 : val;
+        }
+      }
+    }
+
+    const invoiceId = params.get('invoice') || params.get('invoiceId') || null;
+    const allowanceId = params.get('allowance') || params.get('allowanceId') || null;
+
+    return {
+      protocol: 'vaelor',
+      action: 'pay',
+      to,
+      amountVlr,
+      memo: decodeURIComponent(memo || ''),
+      protectionHours,
+      invoiceId,
+      allowanceId,
+      rawUri: uriString
+    };
+  }
+
+  createPaymentUri({ to, amountVlr, memo = '', protectionHours = 24, invoiceId = null }) {
+    const normTo = this.normalizeHandle(to);
+    if (!normTo) throw new Error('Recipient / merchant @handle is required');
+    const amt = Number(amountVlr);
+    if (!Number.isFinite(amt) || amt < 0) throw new Error('Amount must be a non-negative number');
+
+    const params = new URLSearchParams();
+    params.set('to', normTo);
+    params.set('amount', amt.toFixed(2));
+    if (memo) params.set('memo', memo);
+    if (protectionHours > 0) params.set('protected', `${protectionHours}h`);
+    if (invoiceId) params.set('invoice', invoiceId);
+
+    const qs = params.toString();
+    const uri = `vaelor://pay?${qs}`;
+    const webUrl = `https://vaelor-network.netlify.app/?${qs}`;
+    const embedSnippet = `<script src="https://vaelor-network.netlify.app/vaelor-pay.js" data-merchant="${normTo}" data-amount="${amt.toFixed(2)}" data-escrow-hours="${protectionHours}"${invoiceId ? ` data-invoice="${invoiceId}"` : ''}${memo ? ` data-memo="${memo.replace(/"/g, '&quot;')}"` : ''}></script>`;
+
+    return {
+      uri,
+      webUrl,
+      embedSnippet,
+      to: normTo,
+      amountVlr: amt,
+      memo,
+      protectionHours,
+      invoiceId
+    };
+  }
+
+  createInvoice({ merchant, amountVlr, memo = '', protectionHours = 24, expiresInHours = 24, metadata = {} }) {
+    let merchantAcc = this.resolveAccount(merchant);
+    if (!merchantAcc) {
+      const norm = this.normalizeHandle(merchant);
+      if (norm.startsWith('@')) {
+        merchantAcc = this.registerAccount({ handle: norm, displayName: norm, initialGrantVlr: 0 });
+      } else {
+        throw new Error(`Merchant account '${merchant}' not found`);
+      }
+    }
+
+    const amt = Number(amountVlr);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      throw new Error('Invoice amount must be greater than 0 VLR');
+    }
+    const amountVael = Math.round(amt * VAEL_PER_VLR);
+    const protHrs = Math.max(0, Math.min(720, Number(protectionHours) || 0));
+    const expHrs = Math.max(1, Math.min(8760, Number(expiresInHours) || 24));
+    const createdAt = new Date();
+    const expiresAt = new Date(createdAt.getTime() + expHrs * 3600 * 1000);
+
+    const invoiceId = 'inv_' + sha256Hex(`${merchantAcc.address}:${amt}:${Date.now()}:${Math.random()}`).slice(0, 16);
+
+    const uriInfo = this.createPaymentUri({
+      to: merchantAcc.handle,
+      amountVlr: amt,
+      memo,
+      protectionHours: protHrs,
+      invoiceId
+    });
+
+    const invoice = {
+      id: invoiceId,
+      merchantAddress: merchantAcc.address,
+      merchantHandle: merchantAcc.handle,
+      amountVlr: amt,
+      amountVael,
+      memo: String(memo || '').slice(0, 240),
+      protectionHours: protHrs,
+      status: 'UNPAID', // UNPAID | PAID | EXPIRED | CANCELLED
+      createdAt: createdAt.toISOString(),
+      expiresAt: expiresAt.toISOString(),
+      metadata: typeof metadata === 'object' && metadata !== null ? metadata : {},
+      uri: uriInfo.uri,
+      webUrl: uriInfo.webUrl,
+      embedSnippet: uriInfo.embedSnippet,
+      paidAt: null,
+      paidByHandle: null,
+      paidByAddress: null,
+      paymentTxHash: null,
+      escrowId: null
+    };
+
+    if (!this.state.invoices) this.state.invoices = {};
+    this.state.invoices[invoiceId] = invoice;
+    this._save();
+    return { invoice, uri: uriInfo.uri, webUrl: uriInfo.webUrl, embedSnippet: uriInfo.embedSnippet };
+  }
+
+  getInvoice(invoiceId) {
+    if (!invoiceId) throw new Error('Invoice ID is required');
+    if (!this.state.invoices) this.state.invoices = {};
+    const inv = this.state.invoices[invoiceId];
+    if (!inv) throw new Error(`Invoice '${invoiceId}' not found`);
+    if (inv.status === 'UNPAID' && new Date() > new Date(inv.expiresAt)) {
+      inv.status = 'EXPIRED';
+      this._save();
+    }
+    return inv;
+  }
+
+  payInvoice({ invoiceId, payer, paymentMode = 'AUTO' }) {
+    const inv = this.getInvoice(invoiceId);
+    if (inv.status === 'PAID') {
+      throw new Error(`Invoice '${invoiceId}' has already been paid`);
+    }
+    if (inv.status === 'EXPIRED') {
+      throw new Error(`Invoice '${invoiceId}' has expired`);
+    }
+    if (inv.status === 'CANCELLED') {
+      throw new Error(`Invoice '${invoiceId}' was cancelled`);
+    }
+
+    const payerAcc = this.resolveAccount(payer);
+    if (!payerAcc) throw new Error(`Payer account '${payer}' not found`);
+
+    let paymentResult = null;
+    const isEscrow = paymentMode === 'ESCROW' || (paymentMode === 'AUTO' && inv.protectionHours > 0);
+
+    if (isEscrow) {
+      const hours = inv.protectionHours > 0 ? inv.protectionHours : 24;
+      paymentResult = this.createProtectedEscrow({
+        buyer: payerAcc.handle,
+        merchant: inv.merchantHandle,
+        amountVlr: inv.amountVlr,
+        memo: inv.memo ? `Invoice ${inv.id}: ${inv.memo}` : `Invoice ${inv.id}`,
+        protectionHours: hours
+      });
+      inv.escrowId = paymentResult.escrow.id;
+      inv.paymentTxHash = paymentResult.lockBlock.hash;
+    } else {
+      paymentResult = this.transfer({
+        from: payerAcc.handle,
+        to: inv.merchantHandle,
+        amountVlr: inv.amountVlr,
+        memo: inv.memo ? `Invoice ${inv.id}: ${inv.memo}` : `Invoice ${inv.id}`
+      });
+      inv.paymentTxHash = paymentResult.sendBlock.hash;
+    }
+
+    inv.status = 'PAID';
+    inv.paidAt = new Date().toISOString();
+    inv.paidByHandle = payerAcc.handle;
+    inv.paidByAddress = payerAcc.address;
+
+    this._save();
+    return { ok: true, invoice: inv, result: paymentResult };
+  }
+
+  // =========================================================================
+  // Feature #3: Recurring Subscription Allowances (Pull-Pull Guarded Permits)
+  // Authorizes a capped periodic VLR spend that subscriber can revoke in 1 click
+  // =========================================================================
+
+  createSubscriptionAllowance({ subscriber, merchant, amountCapVlr, period = 'MONTHLY', memo = '' }) {
+    const subAcc = this.resolveAccount(subscriber);
+    if (!subAcc) throw new Error(`Subscriber account '${subscriber}' not found`);
+    let merchAcc = this.resolveAccount(merchant);
+    if (!merchAcc) {
+      const norm = this.normalizeHandle(merchant);
+      if (norm.startsWith('@')) {
+        merchAcc = this.registerAccount({ handle: norm, displayName: norm, initialGrantVlr: 0 });
+      } else {
+        throw new Error(`Merchant account '${merchant}' not found`);
+      }
+    }
+
+    if (subAcc.address === merchAcc.address) {
+      throw new Error('Subscriber and merchant cannot be the same account');
+    }
+
+    const cap = Number(amountCapVlr);
+    if (!Number.isFinite(cap) || cap <= 0) {
+      throw new Error('Allowance amount cap must be greater than 0 VLR');
+    }
+
+    const normPeriod = String(period || 'MONTHLY').toUpperCase();
+    const PERIOD_MS = {
+      WEEKLY: 7 * 86400 * 1000,
+      MONTHLY: 30 * 86400 * 1000,
+      YEARLY: 365 * 86400 * 1000
+    };
+    const durationMs = PERIOD_MS[normPeriod] || PERIOD_MS.MONTHLY;
+
+    const createdAt = new Date();
+    const currentPeriodStart = createdAt.toISOString();
+    const currentPeriodEnd = new Date(createdAt.getTime() + durationMs).toISOString();
+
+    const allowanceId = 'alw_' + sha256Hex(`${subAcc.address}:${merchAcc.address}:${Date.now()}:${Math.random()}`).slice(0, 16);
+
+    const createBlock = this._appendAccountBlock(subAcc, 'CREATE_ALLOWANCE', {
+      allowanceId,
+      merchantAddress: merchAcc.address,
+      merchantHandle: merchAcc.handle,
+      amountCapVlr: +cap.toFixed(6),
+      period: normPeriod,
+      currentPeriodEnd,
+      memo: String(memo || '').slice(0, 240)
+    });
+
+    const allowance = {
+      id: allowanceId,
+      subscriberAddress: subAcc.address,
+      subscriberHandle: subAcc.handle,
+      merchantAddress: merchAcc.address,
+      merchantHandle: merchAcc.handle,
+      amountCapVlr: +cap.toFixed(6),
+      period: normPeriod,
+      durationMs,
+      memo: String(memo || '').slice(0, 240),
+      status: 'ACTIVE', // ACTIVE | REVOKED
+      createdAt: createdAt.toISOString(),
+      currentPeriodStart,
+      currentPeriodEnd,
+      currentPeriodSpentVlr: 0,
+      totalSpentVlr: 0,
+      pullCount: 0,
+      createBlockHash: createBlock.hash,
+      revokedAt: null,
+      revokeBlockHash: null,
+      history: []
+    };
+
+    if (!this.state.subscriptions) this.state.subscriptions = {};
+    this.state.subscriptions[allowanceId] = allowance;
+    this._save();
+    return { allowance, createBlock };
+  }
+
+  pullSubscription({ allowanceId, amountVlr, memo = '' }) {
+    if (!this.state.subscriptions) this.state.subscriptions = {};
+    const allowance = this.state.subscriptions[allowanceId];
+    if (!allowance) throw new Error(`Subscription allowance '${allowanceId}' not found`);
+    if (allowance.status !== 'ACTIVE') {
+      throw new Error(`Subscription allowance is ${allowance.status} (revoked or expired)`);
+    }
+
+    const subAcc = this.state.accounts[allowance.subscriberAddress];
+    const merchAcc = this.state.accounts[allowance.merchantAddress];
+    if (!subAcc || !merchAcc) throw new Error('Subscription accounts missing on lattice');
+
+    const amt = Number(amountVlr);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      throw new Error('Pull amount must be greater than 0 VLR');
+    }
+
+    // Check period rollover
+    const now = new Date();
+    if (now > new Date(allowance.currentPeriodEnd)) {
+      allowance.currentPeriodStart = now.toISOString();
+      allowance.currentPeriodEnd = new Date(now.getTime() + allowance.durationMs).toISOString();
+      allowance.currentPeriodSpentVlr = 0;
+    }
+
+    // Enforce period cap
+    const potentialSpent = +(allowance.currentPeriodSpentVlr + amt).toFixed(6);
+    if (potentialSpent > allowance.amountCapVlr) {
+      throw new Error(`Exceeds allowance cap: requested ${amt} VLR, current period spent ${allowance.currentPeriodSpentVlr} VLR, cap is ${allowance.amountCapVlr} VLR per ${allowance.period}`);
+    }
+
+    const amountVael = Math.round(amt * VAEL_PER_VLR);
+    if (subAcc.balanceVael < amountVael) {
+      throw new Error(`Subscriber ${subAcc.handle} has insufficient balance: ${(subAcc.balanceVael / VAEL_PER_VLR).toFixed(2)} VLR available`);
+    }
+
+    subAcc.balanceVael -= amountVael;
+    const sendBlock = this._appendAccountBlock(subAcc, 'SUBSCRIPTION_PULL', {
+      allowanceId: allowance.id,
+      merchantAddress: merchAcc.address,
+      merchantHandle: merchAcc.handle,
+      amountVlr: +amt.toFixed(6),
+      periodSpentAfterVlr: potentialSpent,
+      memo: String(memo || allowance.memo || 'Periodic subscription pull').slice(0, 240)
+    });
+
+    merchAcc.balanceVael += amountVael;
+    const receiveBlock = this._appendAccountBlock(merchAcc, 'RECEIVE', {
+      fromAddress: subAcc.address,
+      fromHandle: subAcc.handle,
+      sourceSendBlockHash: sendBlock.hash,
+      amountVlr: +amt.toFixed(6),
+      memo: `[Allowance ${allowance.id}] ${memo || allowance.memo || 'Subscription payment'}`.slice(0, 240)
+    });
+
+    allowance.currentPeriodSpentVlr = potentialSpent;
+    allowance.totalSpentVlr = +(allowance.totalSpentVlr + amt).toFixed(6);
+    allowance.pullCount += 1;
+    const pullRecord = {
+      pullIndex: allowance.pullCount,
+      amountVlr: amt,
+      memo: memo || allowance.memo,
+      timestamp: new Date().toISOString(),
+      sendBlockHash: sendBlock.hash,
+      receiveBlockHash: receiveBlock.hash
+    };
+    allowance.history.unshift(pullRecord);
+
+    this._save();
+    return { allowance, sendBlock, receiveBlock, pullRecord };
+  }
+
+  revokeSubscriptionAllowance({ allowanceId, subscriber }) {
+    if (!this.state.subscriptions) this.state.subscriptions = {};
+    const allowance = this.state.subscriptions[allowanceId];
+    if (!allowance) throw new Error(`Subscription allowance '${allowanceId}' not found`);
+    if (allowance.status !== 'ACTIVE') {
+      throw new Error(`Subscription allowance is already ${allowance.status}`);
+    }
+
+    const subAcc = this.state.accounts[allowance.subscriberAddress];
+    if (!subAcc) throw new Error('Subscriber account missing');
+
+    if (subscriber) {
+      const callerAcc = this.resolveAccount(subscriber);
+      if (!callerAcc || callerAcc.address !== subAcc.address) {
+        throw new Error(`Only subscriber ${subAcc.handle} can revoke this allowance`);
+      }
+    }
+
+    const revokeBlock = this._appendAccountBlock(subAcc, 'REVOKE_ALLOWANCE', {
+      allowanceId: allowance.id,
+      merchantAddress: allowance.merchantAddress,
+      merchantHandle: allowance.merchantHandle,
+      totalSpentVlr: allowance.totalSpentVlr,
+      pullCount: allowance.pullCount,
+      revokedAt: new Date().toISOString()
+    });
+
+    allowance.status = 'REVOKED';
+    allowance.revokedAt = new Date().toISOString();
+    allowance.revokeBlockHash = revokeBlock.hash;
+
+    this._save();
+    return { allowance, revokeBlock };
+  }
+
   /**
    * Feature #3: Proof-of-Useful-Work (PoUW) Minting Engine
    * Verifies real deterministic computational artifacts (AEO JSON-LD graphs, CWV audits,
@@ -600,7 +1032,10 @@ class VaelorLatticeNode {
 
   getNetworkSnapshot() {
     const accountsList = Object.values(this.state.accounts).map((a) => this.serializeAccount(a));
-    const escrowsList = Object.values(this.state.escrows).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    const escrowsList = Object.values(this.state.escrows || {}).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    const invoicesList = Object.values(this.state.invoices || {}).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    const subscriptionsList = Object.values(this.state.subscriptions || {}).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
     return {
       protocol: this.state.protocol,
       symbol: this.state.symbol,
@@ -614,10 +1049,14 @@ class VaelorLatticeNode {
       totalGasSavedUsd: this.state.totalGasSavedUsd,
       accountCount: accountsList.length,
       activeEscrowCount: escrowsList.filter((e) => e.status === 'LOCKED').length,
+      activeSubscriptionCount: subscriptionsList.filter((s) => s.status === 'ACTIVE').length,
+      totalInvoicesCount: invoicesList.length,
       accounts: accountsList,
       escrows: escrowsList,
-      pouwReceipts: this.state.pouwReceipts.slice(0, 30),
-      recentBlocks: this.state.recentBlocks.slice(0, 40)
+      invoices: invoicesList,
+      subscriptions: subscriptionsList,
+      pouwReceipts: (this.state.pouwReceipts || []).slice(0, 30),
+      recentBlocks: (this.state.recentBlocks || []).slice(0, 40)
     };
   }
 }

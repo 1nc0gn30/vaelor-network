@@ -175,6 +175,119 @@ const server = http.createServer(async (req, res) => {
         snapshot: node.getNetworkSnapshot()
       });
     }
+
+    // Vaelor Payment URI & Invoice Engine API
+    if (pathname === '/api/invoices' && req.method === 'GET') {
+      const snap = node.getNetworkSnapshot();
+      return sendJson(res, 200, {
+        ok: true,
+        invoices: snap.invoices || []
+      });
+    }
+
+    if (pathname === '/api/invoices' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const created = node.createInvoice({
+        merchant: body.merchant,
+        amountVlr: body.amountVlr,
+        memo: body.memo,
+        protectionHours: body.protectionHours,
+        expiresInHours: body.expiresInHours,
+        metadata: body.metadata
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        invoice: created.invoice,
+        uri: created.uri,
+        webUrl: created.webUrl,
+        embedSnippet: created.embedSnippet,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    const invoicePayMatch = pathname.match(/^\/api\/invoices\/([^/]+)\/pay$/);
+    if (invoicePayMatch && req.method === 'POST') {
+      const invoiceId = invoicePayMatch[1];
+      const body = await readJsonBody(req);
+      const paid = node.payInvoice({
+        invoiceId,
+        payer: body.payer,
+        paymentMode: body.paymentMode
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        invoice: paid.invoice,
+        result: paid.result,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    const invoiceGetMatch = pathname.match(/^\/api\/invoices\/([^/]+)$/);
+    if (invoiceGetMatch && req.method === 'GET') {
+      const invoiceId = invoiceGetMatch[1];
+      const invoice = node.getInvoice(invoiceId);
+      return sendJson(res, 200, {
+        ok: true,
+        invoice
+      });
+    }
+
+    // Recurring Subscription Allowances (Pull-Pull Guarded Permits) API
+    if (pathname === '/api/subscriptions' && req.method === 'GET') {
+      const snap = node.getNetworkSnapshot();
+      return sendJson(res, 200, {
+        ok: true,
+        subscriptions: snap.subscriptions || []
+      });
+    }
+
+    if (pathname === '/api/subscriptions/allowances/create' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const created = node.createSubscriptionAllowance({
+        subscriber: body.subscriber,
+        merchant: body.merchant,
+        amountCapVlr: body.amountCapVlr,
+        period: body.period,
+        memo: body.memo
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        allowance: created.allowance,
+        block: created.createBlock,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/subscriptions/allowances/revoke' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const revoked = node.revokeSubscriptionAllowance({
+        allowanceId: body.allowanceId,
+        subscriber: body.subscriber
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        allowance: revoked.allowance,
+        block: revoked.revokeBlock,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/subscriptions/pull' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const pulled = node.pullSubscription({
+        allowanceId: body.allowanceId,
+        amountVlr: body.amountVlr,
+        memo: body.memo
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        allowance: pulled.allowance,
+        sendBlock: pulled.sendBlock,
+        receiveBlock: pulled.receiveBlock,
+        pullRecord: pulled.pullRecord,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
   } catch (err) {
     return sendJson(res, 400, {
       ok: false,
