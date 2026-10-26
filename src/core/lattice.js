@@ -455,6 +455,10 @@ class VaelorLatticeNode {
             this._seedTipJars();
           }
 
+          if (!this.state.merchantFxRules || Object.keys(this.state.merchantFxRules).length === 0) {
+            this._seedMerchantFxRules();
+          }
+
           this._save();
           return;
         }
@@ -705,6 +709,10 @@ class VaelorLatticeNode {
 
     if (!this.state.tipJars || Object.keys(this.state.tipJars).length === 0) {
       this._seedTipJars();
+    }
+
+    if (!this.state.merchantFxRules || Object.keys(this.state.merchantFxRules).length === 0) {
+      this._seedMerchantFxRules();
     }
 
     this._save();
@@ -5296,6 +5304,307 @@ class VaelorLatticeNode {
     }
   }
 
+  // =========================================================================
+  // FEATURE 27: Multi-Currency Merchant FX Auto-Conversion & Treasury Sweep
+  // =========================================================================
+
+  _seedMerchantFxRules() {
+    this.state.merchantFxRules = this.state.merchantFxRules || {};
+    this.state.merchantFxSettlements = this.state.merchantFxSettlements || [];
+
+    // Default seeded rules:
+    // @sprig: 70% USD / 20% Vault / 10% VLR
+    // @zoth: 40% USD / 40% Vault / 20% VLR
+    // @hatch: 50% USD / 30% Vault / 20% VLR
+    if (!this.state.merchantFxRules['@sprig']) {
+      this.state.merchantFxRules['@sprig'] = {
+        merchant: '@sprig',
+        usdPct: 70,
+        vaultStakePct: 20,
+        liquidVlrPct: 10,
+        totalSettledVlr: 0,
+        totalUsdSwept: 0,
+        totalVaultStakedVlr: 0,
+        totalLiquidVlr: 0,
+        settlementCount: 0,
+        updatedAt: new Date().toISOString()
+      };
+    }
+
+    if (!this.state.merchantFxRules['@zoth']) {
+      this.state.merchantFxRules['@zoth'] = {
+        merchant: '@zoth',
+        usdPct: 40,
+        vaultStakePct: 40,
+        liquidVlrPct: 20,
+        totalSettledVlr: 0,
+        totalUsdSwept: 0,
+        totalVaultStakedVlr: 0,
+        totalLiquidVlr: 0,
+        settlementCount: 0,
+        updatedAt: new Date().toISOString()
+      };
+    }
+
+    if (!this.state.merchantFxRules['@hatch']) {
+      this.state.merchantFxRules['@hatch'] = {
+        merchant: '@hatch',
+        usdPct: 50,
+        vaultStakePct: 30,
+        liquidVlrPct: 20,
+        totalSettledVlr: 0,
+        totalUsdSwept: 0,
+        totalVaultStakedVlr: 0,
+        totalLiquidVlr: 0,
+        settlementCount: 0,
+        updatedAt: new Date().toISOString()
+      };
+    }
+  }
+
+  configureMerchantFxRule(merchantInput, { usdPct = 70, vaultStakePct = 20, liquidVlrPct = 10 } = {}) {
+    const handle = this.normalizeHandle(merchantInput);
+    const acc = this.resolveAccount(handle);
+    if (!acc) throw new Error(`Merchant account '${handle}' not found on lattice`);
+
+    const u = Number(usdPct);
+    const v = Number(vaultStakePct);
+    const l = Number(liquidVlrPct);
+
+    if (isNaN(u) || isNaN(v) || isNaN(l) || u < 0 || v < 0 || l < 0) {
+      throw new Error('Split percentages must be non-negative numbers');
+    }
+
+    const total = +(u + v + l).toFixed(2);
+    if (Math.abs(total - 100.0) > 0.05) {
+      throw new Error(`Split percentages must total exactly 100% (got ${total}%)`);
+    }
+
+    this.state.merchantFxRules = this.state.merchantFxRules || {};
+    const existing = this.state.merchantFxRules[acc.handle] || {
+      totalSettledVlr: 0,
+      totalUsdSwept: 0,
+      totalVaultStakedVlr: 0,
+      totalLiquidVlr: 0,
+      settlementCount: 0
+    };
+
+    const rule = {
+      merchant: acc.handle,
+      usdPct: u,
+      vaultStakePct: v,
+      liquidVlrPct: l,
+      totalSettledVlr: existing.totalSettledVlr || 0,
+      totalUsdSwept: existing.totalUsdSwept || 0,
+      totalVaultStakedVlr: existing.totalVaultStakedVlr || 0,
+      totalLiquidVlr: existing.totalLiquidVlr || 0,
+      settlementCount: existing.settlementCount || 0,
+      updatedAt: new Date().toISOString()
+    };
+
+    this.state.merchantFxRules[acc.handle] = rule;
+    this._save();
+
+    return {
+      ok: true,
+      rule
+    };
+  }
+
+  getMerchantFxRule(merchantInput) {
+    const handle = this.normalizeHandle(merchantInput);
+    this.state.merchantFxRules = this.state.merchantFxRules || {};
+    if (this.state.merchantFxRules[handle]) {
+      return this.state.merchantFxRules[handle];
+    }
+    return {
+      merchant: handle,
+      usdPct: 70,
+      vaultStakePct: 20,
+      liquidVlrPct: 10,
+      totalSettledVlr: 0,
+      totalUsdSwept: 0,
+      totalVaultStakedVlr: 0,
+      totalLiquidVlr: 0,
+      settlementCount: 0,
+      updatedAt: null
+    };
+  }
+
+  getMerchantFxRules() {
+    this.state.merchantFxRules = this.state.merchantFxRules || {};
+    return Object.values(this.state.merchantFxRules);
+  }
+
+  getMerchantFxSettlements(merchantHandle = null) {
+    const all = this.state.merchantFxSettlements || [];
+    if (!merchantHandle) {
+      return all.slice(0, 50);
+    }
+    const norm = this.normalizeHandle(merchantHandle);
+    return all.filter((s) => s.merchantHandle === norm || s.buyerHandle === norm).slice(0, 50);
+  }
+
+  executeMerchantFxCheckout(buyerInput, merchantInput, amountVlr, memo = '') {
+    const buyerHandle = this.normalizeHandle(buyerInput);
+    const merchantHandle = this.normalizeHandle(merchantInput);
+
+    const buyerAcc = this.resolveAccount(buyerHandle);
+    if (!buyerAcc) throw new Error(`Buyer account '${buyerHandle}' not found on lattice`);
+
+    const merchantAcc = this.resolveAccount(merchantHandle);
+    if (!merchantAcc) throw new Error(`Merchant account '${merchantHandle}' not found on lattice`);
+
+    const amt = Number(amountVlr);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      throw new Error('Checkout amount must be a positive number');
+    }
+
+    const amountVael = Math.round(amt * VAEL_PER_VLR);
+    if (buyerAcc.balanceVael < amountVael) {
+      throw new Error(`Insufficient funds: ${buyerAcc.handle} has ${+(buyerAcc.balanceVael / VAEL_PER_VLR).toFixed(4)} ◈, requires ${amt.toFixed(4)} ◈`);
+    }
+
+    // 1. Deduct amount from buyer
+    buyerAcc.balanceVael -= amountVael;
+
+    // 2. Calculate and apply buyer's dynamic loyalty cashback (2.5% to 5.0%)
+    const loyalty = this.getLoyaltyProfile(buyerAcc.handle);
+    const cashbackBps = loyalty.cashbackBps || 250;
+    const cashbackVael = Math.floor((amountVael * cashbackBps) / 10000);
+    const cashbackVlr = +(cashbackVael / VAEL_PER_VLR).toFixed(4);
+
+    buyerAcc.balanceVael += cashbackVael;
+    buyerAcc.totalCashbackEarnedVael = (buyerAcc.totalCashbackEarnedVael || 0) + cashbackVael;
+    this.state.totalCashbackDistributedVael = (this.state.totalCashbackDistributedVael || 0) + cashbackVael;
+
+    const cashbackBlock = this._appendAccountBlock(buyerAcc, 'CASHBACK_REBATE', {
+      merchant: merchantAcc.handle,
+      rebateBps: cashbackBps,
+      cashbackVlr,
+      loyaltyTier: loyalty.tier,
+      memo: `${loyalty.cashbackPct.toFixed(2)}% Instant Loyalty Cashback (${loyalty.tier}) for ${merchantAcc.handle} POS checkout`
+    });
+
+    // 3. Multi-Currency Merchant Split Rule
+    const rule = this.getMerchantFxRule(merchantAcc.handle);
+    const usdPortionVlr = +(amt * (rule.usdPct / 100)).toFixed(4);
+    const vaultPortionVlr = +(amt * (rule.vaultStakePct / 100)).toFixed(4);
+    const liquidPortionVlr = +(amt - usdPortionVlr - vaultPortionVlr).toFixed(4);
+
+    const vaultPortionVael = Math.round(vaultPortionVlr * VAEL_PER_VLR);
+    const liquidPortionVael = Math.round(liquidPortionVlr * VAEL_PER_VLR);
+
+    // Apply to merchant balances:
+    // a. USD Reserve (1:1 USD Treasury Reserve)
+    merchantAcc.usdReserveBalance = +((merchantAcc.usdReserveBalance || 0) + usdPortionVlr).toFixed(4);
+    merchantAcc.usdReserveVlr = merchantAcc.usdReserveBalance;
+
+    // b. Auto-compounding 8.50% APY Compute Savings Vault
+    if (vaultPortionVael > 0) {
+      merchantAcc.stakedBalanceVael = (merchantAcc.stakedBalanceVael || 0) + vaultPortionVael;
+      if (!merchantAcc.stakedAt) {
+        merchantAcc.stakedAt = new Date().toISOString();
+      }
+    }
+
+    // c. Liquid VLR operational balance
+    merchantAcc.balanceVael = (merchantAcc.balanceVael || 0) + liquidPortionVael;
+
+    // Update rule statistics
+    rule.totalSettledVlr = +((rule.totalSettledVlr || 0) + amt).toFixed(4);
+    rule.totalUsdSwept = +((rule.totalUsdSwept || 0) + usdPortionVlr).toFixed(4);
+    rule.totalVaultStakedVlr = +((rule.totalVaultStakedVlr || 0) + vaultPortionVlr).toFixed(4);
+    rule.totalLiquidVlr = +((rule.totalLiquidVlr || 0) + liquidPortionVlr).toFixed(4);
+    rule.settlementCount = (rule.settlementCount || 0) + 1;
+    this.state.merchantFxRules[merchantAcc.handle] = rule;
+
+    // Append buyer SEND block
+    const buyerBlock = this._appendAccountBlock(buyerAcc, 'SEND', {
+      toHandle: merchantAcc.handle,
+      toAddress: merchantAcc.address,
+      amountVlr: amt,
+      cashbackVlr,
+      memo: memo || 'Multi-Currency Merchant FX Auto-Sweep'
+    });
+
+    // Append 5/5 BFT-certified MERCHANT_FX_SETTLE block on merchant's chain
+    const fxBlock = this._appendAccountBlock(merchantAcc, 'MERCHANT_FX_SETTLE', {
+      buyerHandle: buyerAcc.handle,
+      buyerAddress: buyerAcc.address,
+      amountVlr: amt,
+      usdPct: rule.usdPct,
+      vaultStakePct: rule.vaultStakePct,
+      liquidVlrPct: rule.liquidVlrPct,
+      usdAmount: usdPortionVlr,
+      vaultStakeVlr: vaultPortionVlr,
+      liquidVlr: liquidPortionVlr,
+      fxSpreadPct: 0.0,
+      vaultApyPct: 8.5,
+      usdReserveBalanceAfter: merchantAcc.usdReserveBalance,
+      stakedBalanceAfterVlr: +(merchantAcc.stakedBalanceVael / VAEL_PER_VLR).toFixed(4),
+      liquidBalanceAfterVlr: +(merchantAcc.balanceVael / VAEL_PER_VLR).toFixed(4),
+      sourceSendBlockHash: buyerBlock.hash,
+      memo: memo || 'Multi-Currency Merchant FX Auto-Sweep'
+    });
+
+    const settlementRecord = {
+      id: 'fx_' + fxBlock.hash.slice(0, 16),
+      buyerHandle: buyerAcc.handle,
+      merchantHandle: merchantAcc.handle,
+      amountVlr: amt,
+      usdPortionVlr,
+      vaultPortionVlr,
+      liquidPortionVlr,
+      usdPct: rule.usdPct,
+      vaultStakePct: rule.vaultStakePct,
+      liquidVlrPct: rule.liquidVlrPct,
+      cashbackVlr,
+      loyaltyTier: loyalty.tier,
+      sendBlockHash: buyerBlock.hash,
+      fxBlockHash: fxBlock.hash,
+      timestamp: new Date().toISOString()
+    };
+
+    this.state.merchantFxSettlements = this.state.merchantFxSettlements || [];
+    this.state.merchantFxSettlements.unshift(settlementRecord);
+    this.state.totalFxSettlementsCount = (this.state.totalFxSettlementsCount || 0) + 1;
+    this.state.totalFxVolumeVlr = +((this.state.totalFxVolumeVlr || 0) + amt).toFixed(4);
+
+    this._save();
+
+    return {
+      ok: true,
+      settlementId: settlementRecord.id,
+      buyer: buyerAcc.handle,
+      merchant: merchantAcc.handle,
+      amountVlr: amt,
+      fxSplit: {
+        usdPct: rule.usdPct,
+        vaultStakePct: rule.vaultStakePct,
+        liquidVlrPct: rule.liquidVlrPct,
+        usdAmount: usdPortionVlr,
+        vaultStakeVlr: vaultPortionVlr,
+        liquidVlr: liquidPortionVlr,
+        fxSpreadPct: 0.0
+      },
+      cashback: {
+        cashbackVlr,
+        cashbackPct: loyalty.cashbackPct,
+        cashbackBps,
+        loyaltyTier: loyalty.tier
+      },
+      fxBlock,
+      cashbackBlock,
+      sendBlock: buyerBlock,
+      buyerBalanceVlr: +(buyerAcc.balanceVael / VAEL_PER_VLR).toFixed(4),
+      merchantUsdReserve: merchantAcc.usdReserveBalance,
+      merchantStakedVlr: +(merchantAcc.stakedBalanceVael / VAEL_PER_VLR).toFixed(4),
+      merchantLiquidVlr: +(merchantAcc.balanceVael / VAEL_PER_VLR).toFixed(4),
+      gasFeeUsd: '$0.00 Gas'
+    };
+  }
+
   serializeAccount(acc) {
     if (!acc) return null;
     return {
@@ -5320,6 +5629,8 @@ class VaelorLatticeNode {
       drawnCreditVlr: +((acc.drawnCreditVael || 0) / VAEL_PER_VLR).toFixed(6),
       totalCreditDrawnVlr: +((acc.totalCreditDrawnVael || 0) / VAEL_PER_VLR).toFixed(6),
       repaidCreditCount: acc.repaidCreditCount || 0,
+      usdReserveBalance: +(acc.usdReserveBalance || 0).toFixed(4),
+      merchantFxRule: this.getMerchantFxRule ? this.getMerchantFxRule(acc.handle) : null,
       loyaltyTier: this.getLoyaltyProfile ? this.getLoyaltyProfile(acc.handle).tier : 'BRONZE',
       loyaltyCashbackPct: this.getLoyaltyProfile ? this.getLoyaltyProfile(acc.handle).cashbackPct : 2.5,
       loyaltyBadgeEmoji: this.getLoyaltyProfile ? this.getLoyaltyProfile(acc.handle).badgeEmoji : '🥉',
@@ -5474,6 +5785,10 @@ class VaelorLatticeNode {
       groupTabs: groupTabsList.slice(0, 50),
       inheritancePlans: inheritanceList.slice(0, 50),
       tipJars: this.getCreatorTips(),
+      merchantFxRules: this.getMerchantFxRules(),
+      merchantFxSettlements: this.getMerchantFxSettlements(),
+      totalFxSettlementsCount: this.state.totalFxSettlementsCount || 0,
+      totalFxVolumeVlr: this.state.totalFxVolumeVlr || 0,
       loyaltySummary: {
         tiers: [
           { name: 'BRONZE', emoji: '🥉', cashbackPct: 2.50, minVolumeVlr: 0, desc: 'Default Supporter Tier' },

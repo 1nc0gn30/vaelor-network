@@ -287,6 +287,41 @@ class LatticeClient {
       source: 'local'
     };
   }
+
+  async executeMerchantFx(buyer, merchant, amount, memo) {
+    const cleanBuyer = normalizeHandle(buyer);
+    const cleanMerchant = normalizeHandle(merchant);
+    const amt = Number(amount);
+    const m = memo || 'Multi-Currency Merchant FX Auto-Sweep';
+
+    if (!this.forceOffline) {
+      try {
+        const res = await fetch(`${this.rpc}/api/merchant-fx/checkout`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ buyer: cleanBuyer, merchant: cleanMerchant, amount: amt, memo: m }),
+          signal: AbortSignal.timeout(3000)
+        });
+        if (res.ok) {
+          const data = await res.json();
+          return { data, source: 'rpc' };
+        }
+      } catch (e) {
+        // Fall back to local
+      }
+    }
+
+    const node = this.getLocalNode();
+    const res = node.executeMerchantFxCheckout(cleanBuyer, cleanMerchant, amt, m);
+    return {
+      data: {
+        ok: true,
+        ...res,
+        snapshot: node.getNetworkSnapshot()
+      },
+      source: 'local'
+    };
+  }
 }
 
 async function main() {
@@ -496,6 +531,43 @@ async function main() {
         break;
       }
 
+      case 'fx': {
+        const buyer = cleanArgs[1];
+        const merchant = cleanArgs[2];
+        const amount = cleanArgs[3];
+        const memo = cleanArgs.slice(4).join(' ') || 'Multi-Currency Merchant FX Auto-Sweep';
+
+        if (!buyer || !merchant || !amount) {
+          console.error(`${C.red}Error:${C.reset} Missing arguments. Usage: vaelor-cli fx <buyer> <merchant> <amount> [memo]`);
+          process.exit(1);
+        }
+
+        const { data } = await client.executeMerchantFx(buyer, merchant, amount, memo);
+        if (isJson) {
+          console.log(JSON.stringify(data, null, 2));
+          return;
+        }
+
+        printHeader();
+        console.log(`${C.emerald}${C.bold}⚡ Multi-Currency Merchant FX Checkout Executed!${C.reset}`);
+        console.log(`  Buyer:          ${C.white}${data.buyer || buyer}${C.reset}`);
+        console.log(`  Merchant:       ${C.gold}${C.bold}${data.merchant || merchant}${C.reset}`);
+        console.log(`  Gross Amount:   ${C.gold}${C.bold}${data.amountVlr || amount} ◈ VLR${C.reset}`);
+        if (data.fxSplit) {
+          console.log(`  Treasury Split: ${C.cyan}${data.fxSplit.usdPct}% USD (${data.fxSplit.usdAmount} ◈)${C.reset} | ${C.purple}${data.fxSplit.vaultStakePct}% 8.5% Vault (${data.fxSplit.vaultStakeVlr} ◈)${C.reset} | ${C.gold}${data.fxSplit.liquidVlrPct}% Liquid VLR (${data.fxSplit.liquidVlr} ◈)${C.reset}`);
+          console.log(`  FX Spread:      ${C.emerald}0.00% Zero-Spread Protocol Settlement${C.reset}`);
+        }
+        if (data.cashback) {
+          console.log(`  Buyer Cashback: ${C.emerald}${C.bold}+${data.cashback.cashbackVlr} ◈ (${data.cashback.cashbackPct ? data.cashback.cashbackPct.toFixed(2) : '2.50'}% ${data.cashback.loyaltyTier || 'SUPPORTER'})${C.reset}`);
+        }
+        console.log(`  Gas Fee:        ${C.emerald}$0.00 Gas Forever${C.reset}`);
+        console.log(`  Settlement Id:  ${C.dim}${data.settlementId || 'fx_confirmed'}${C.reset}`);
+        if (data.fxBlock) {
+          console.log(`  FX Block Hash:  ${C.dim}${data.fxBlock.hash}${C.reset}`);
+        }
+        break;
+      }
+
       case 'help':
       default: {
         printHeader();
@@ -505,6 +577,7 @@ async function main() {
         console.log(`  ${C.gold}balance${C.reset} [@handle]          Inspect liquid balance, staked savings & credit profile`);
         console.log(`  ${C.gold}send${C.reset} <from> <to> <amount>  Execute sub-20ms feeless transfer ($0.00 Gas)`);
         console.log(`  ${C.gold}tip${C.reset} <from> <creator> <amt> Feeless micro-patronage tip with dynamic cashback`);
+        console.log(`  ${C.gold}fx${C.reset} <buyer> <merchant> <amt>  Multi-currency merchant FX auto-split checkout`);
         console.log(`  ${C.gold}mine${C.reset} [@handle] [type]      Mine PoUW computational audit reward block`);
         console.log(`  ${C.gold}check${C.reset} <@handle>            Phishing & homoglyph lookalike risk detector`);
         console.log(`\n${C.bold}Options:${C.reset}`);

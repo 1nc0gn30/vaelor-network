@@ -293,7 +293,10 @@ The Vaelor daemon exposes a high-performance, JSON-over-HTTP REST RPC interface:
 | `POST` | `/api/credit/draw` | Draw 0% APR revolving credit / BNPL checkout | `{ handle, amount, recipient, memo }` |
 | `POST` | `/api/credit/repay` | Repay revolving credit line & boost credit score | `{ handle, amount }` |
 | `POST` | `/api/bridge/swap` | Non-custodial atomic swap (VLR $\leftrightarrow$ USD/SOL/BTC) | `{ sourceAsset, targetAsset, sourceAmount, recipientAddress }` |
-| `GET` | `/api/mcp/tools` | List all 10 Vaelor Layer-1 MCP tools & schemas | None |
+| `GET` | `/api/merchant-fx/:handle`| Fetch merchant FX auto-sweep split rules & history | URL param `:handle` |
+| `POST` | `/api/merchant-fx/config` | Configure merchant FX split rule ($usd\% + vault\% + liquid\% = 100\%$) | `{ merchant, usdPct, vaultStakePct, liquidVlrPct }` |
+| `POST` | `/api/merchant-fx/checkout`| Execute feeless merchant FX checkout with dynamic split & buyer cashback | `{ buyer, merchant, amountVlr, memo }` |
+| `GET` | `/api/mcp/tools` | List all 12 Vaelor Layer-1 MCP tools & schemas | None |
 | `POST` | `/api/mcp/call` | Call Vaelor MCP tool (supports REST & JSON-RPC 2.0) | `{ tool, arguments }` or JSON-RPC format |
 
 ---
@@ -384,29 +387,51 @@ Supporters can view their active tier directly in the Tip Jar UI and execute a 1
 
 ---
 
-## 🤖 11-Tool Model Context Protocol (MCP) Server & CLI
+## 💱 Multi-Currency Merchant FX Auto-Sweep & Treasury Split (`MERCHANT_FX_SETTLE`)
 
-Vaelor exposes an official 11-tool Model Context Protocol server enabling Cursor, Claude Code, Windsurf, and autonomous AI agents to interact with the Account-Lattice:
+Vaelor Wave 20 introduces an institutional-grade, zero-spread (0.00% FX fee) treasury automation layer for merchants accepting Vaelor at point-of-sale. Merchants can configure automated distribution rules across three balance buckets:
 
-- `vaelor_network_status`: Circulating supply, 5-validator BFT quorum status, savings TVL, gas saved.
-- `vaelor_account_balance`: Liquid balance, staked savings, credit score, recent blocks.
-- `vaelor_send_feeless`: Instant feeless transfer (<20ms, $0.00 gas).
-- `vaelor_verify_handle_safety`: Homoglyph & Levenshtein anti-phishing defense.
-- `vaelor_create_smart_receipt`: Itemized cryptographic smart receipt with 365d warranty.
-- `vaelor_mine_pouw`: Proof-of-Useful-Work computational audit reward minting.
-- `vaelor_stake_savings`: 8.5% APY zero-lockup compute vault deposit.
-- `vaelor_draw_credit_bnpl`: 30-day 0% APR revolving credit / BNPL checkout.
-- `vaelor_post_agent_bounty`: Autonomous AI agent M2M micro-contract escrow.
-- `vaelor_send_shielded`: Confidential transfer using Pedersen commitments.
-- `vaelor_send_creator_tip`: Feeless micro-patronage with dynamic loyalty cashback rebate.
+$$\text{Allocation Invariant: } \text{usdPct} + \text{vaultStakePct} + \text{liquidVlrPct} = 100\%$$
 
-### Sovereign CLI: `vaelor-cli tip`
+1. **USD Treasury Reserve (`usdReserveBalance`)**: Stable 1:1 USD reserves eliminating cryptocurrency volatility risk for payroll, supplier payments, and working capital.
+2. **8.50% APY PoUW Compute Vault (`stakedBalanceVael`)**: High-yield sovereign interest compounding continuously with zero lockup and instant unbonding.
+3. **Liquid Operational VLR (`balanceVael`)**: Immediate working capital for feeless on-chain transfers, AI agent bounties, and supplier payouts.
+
+### Zero-Gas Checkout & Positive-Sum Consumer Cashback
+When a buyer checks out with a merchant:
+- The buyer pays **$0.00 gas fees** forever.
+- The buyer instantly receives a dynamic **2.50% to 5.00% loyalty cashback rebate** (`CASHBACK_REBATE`) directly credited to their liquid wallet based on their Sovereign Tier.
+- The merchant receives the exact triple-split payout automatically in atomic micro-blocks backed by a 5-validator BFT quorum certificate (`MERCHANT_FX_SETTLE`).
+
+---
+
+## 🤖 12-Tool Model Context Protocol (MCP) Server & CLI
+
+Vaelor exposes an official 12-tool Model Context Protocol server enabling Cursor, Claude Code, Windsurf, Hermes, and autonomous AI agents to interact with the Account-Lattice:
+
+1. `vaelor_network_status`: Circulating supply, 5-validator BFT quorum status, savings TVL, gas saved.
+2. `vaelor_account_balance`: Liquid balance, staked savings, credit score, recent blocks.
+3. `vaelor_send_feeless`: Instant feeless transfer (<20ms, $0.00 gas).
+4. `vaelor_verify_handle_safety`: Homoglyph & Levenshtein anti-phishing defense.
+5. `vaelor_create_smart_receipt`: Itemized cryptographic smart receipt with 365d warranty.
+6. `vaelor_mine_pouw`: Proof-of-Useful-Work computational audit reward minting.
+7. `vaelor_stake_savings`: 8.5% APY zero-lockup compute vault deposit.
+8. `vaelor_draw_credit_bnpl`: 30-day 0% APR revolving credit / BNPL checkout.
+9. `vaelor_post_agent_bounty`: Autonomous AI agent M2M micro-contract escrow.
+10. `vaelor_send_shielded`: Confidential transfer using Pedersen commitments.
+11. `vaelor_send_creator_tip`: Feeless micro-patronage with dynamic loyalty cashback rebate.
+12. `vaelor_merchant_fx_checkout`: Multi-currency merchant FX auto-split checkout with buyer loyalty rebate.
+
+### Sovereign CLI: `vaelor-cli tip` & `vaelor-cli fx`
 ```bash
 # Send feeless tip with dynamic cashback rebate
 vaelor-cli tip @citizen @sprig 25.0 "Patronage for artisan cold brew"
 
+# Execute multi-currency merchant FX auto-split checkout
+vaelor-cli fx @citizen @sprig 50.0 "Catering deposit with 70% USD / 20% Vault / 10% Liquid split"
+
 # Machine-readable JSON output
-vaelor-cli --json tip @citizen @sprig 25.0 "Patronage for artisan cold brew"
+vaelor-cli --json fx @citizen @sprig 50.0 "Catering deposit"
 ```
 
 ---
@@ -415,7 +440,7 @@ vaelor-cli --json tip @citizen @sprig 25.0 "Patronage for artisan cold brew"
 
 ### 1. Run the Cryptographic & DAG Verification Suite
 
-The comprehensive automated test suite validates all 26 features, including Ed25519 signatures, Pedersen commitments, 5-Validator BFT Quorum certificates, credit line underwriting, drop-in SDK, 11 MCP tools, `vaelor-cli`, creator feeless tip jars, and dynamic loyalty cashback tiers:
+The comprehensive automated test suite validates all 27 features, including Ed25519 signatures, Pedersen commitments, 5-Validator BFT Quorum certificates, credit line underwriting, drop-in SDK, 12 MCP tools, `vaelor-cli`, creator feeless tip jars, dynamic loyalty cashback tiers, and multi-currency merchant FX treasury auto-sweep:
 
 ```bash
 cd /home/zoth/NullAITech/vaelor-network
@@ -440,7 +465,9 @@ Testing Feature 24: 10-Tool Vaelor L1 MCP Server & Sovereign Terminal CLI...
 --- Running Feature 25: Feeless Creator Tip Jars & Open-Source Patronage ---
 
 --- Running Feature 26: Sovereign Consumer Loyalty & Multiplier Tiers ---
-✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 11-Tool MCP Server, vaelor-cli & Creator Feeless Tip Jars, Loyalty Multiplier Tiers tests PASSED (26/26)!
+
+--- Running Feature 27: Programmable Merchant FX Auto-Conversion ---
+✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 12-Tool MCP Server, vaelor-cli, Creator Feeless Tip Jars, Loyalty Multiplier Tiers & Multi-Currency Merchant FX Auto-Sweep tests PASSED (27/27)!
 ```
 
 ### 2. Launch the Vaelor Sovereign Node & Explorer

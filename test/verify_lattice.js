@@ -1681,7 +1681,7 @@ assert(snapAfterCredit.totalCreditRepayCount >= 1, 'Snapshot must report totalCr
 
   // 1. MCP Tools Schema & Registration Verification
   assert(Array.isArray(VAELOR_TOOLS), 'VAELOR_TOOLS must be an array');
-  assert(VAELOR_TOOLS.length >= 11, 'Must expose at least 11 Vaelor Layer-1 MCP tools');
+  assert(VAELOR_TOOLS.length >= 12, 'Must expose at least 12 Vaelor Layer-1 MCP tools');
 
   const toolNames = VAELOR_TOOLS.map((t) => t.name);
   const expectedTools = [
@@ -1695,7 +1695,8 @@ assert(snapAfterCredit.totalCreditRepayCount >= 1, 'Snapshot must report totalCr
     'vaelor_draw_credit_bnpl',
     'vaelor_post_agent_bounty',
     'vaelor_send_shielded',
-    'vaelor_send_creator_tip'
+    'vaelor_send_creator_tip',
+    'vaelor_merchant_fx_checkout'
   ];
   for (const name of expectedTools) {
     assert(toolNames.includes(name), `MCP tool '${name}' must be registered`);
@@ -1823,7 +1824,7 @@ assert(snapAfterCredit.totalCreditRepayCount >= 1, 'Snapshot must report totalCr
     params: {}
   });
   assert.strictEqual(listRes.id, 2);
-  assert(listRes.result.tools.length >= 11, 'tools/list must return at least 11 registered MCP tools');
+  assert(listRes.result.tools.length >= 12, 'tools/list must return at least 12 registered MCP tools');
 
   // 3c. tools/call
   const callRes = handleMcpRequest(nodeReloaded, {
@@ -2101,8 +2102,137 @@ assert(snapAfterCredit.totalCreditRepayCount >= 1, 'Snapshot must report totalCr
   const reloadedCitizenProfile = nodeLoyaltyReloaded.getLoyaltyProfile('@citizen');
   assert.strictEqual(reloadedCitizenProfile.tier, 'SOVEREIGN_DIAMOND', 'Citizen tier must persist as SOVEREIGN_DIAMOND');
 
+  // =========================================================================
+  // Feature 27: Programmable Merchant FX Auto-Conversion & Treasury Sweep
+  // =========================================================================
+  console.log('\n--- Running Feature 27: Programmable Merchant FX Auto-Conversion ---');
+
+  // 1. Initial Seeded Merchant FX Rules
+  const sprigRule = nodeLoyaltyReloaded.getMerchantFxRule('@sprig');
+  assert.strictEqual(sprigRule.merchant, '@sprig');
+  assert.strictEqual(sprigRule.usdPct, 70);
+  assert.strictEqual(sprigRule.vaultStakePct, 20);
+  assert.strictEqual(sprigRule.liquidVlrPct, 10);
+
+  const zothRule = nodeLoyaltyReloaded.getMerchantFxRule('@zoth');
+  assert.strictEqual(zothRule.usdPct, 40);
+  assert.strictEqual(zothRule.vaultStakePct, 40);
+  assert.strictEqual(zothRule.liquidVlrPct, 20);
+
+  const hatchRule = nodeLoyaltyReloaded.getMerchantFxRule('@hatch');
+  assert.strictEqual(hatchRule.usdPct, 50);
+  assert.strictEqual(hatchRule.vaultStakePct, 30);
+  assert.strictEqual(hatchRule.liquidVlrPct, 20);
+
+  // 2. Configure Custom Merchant FX Rule
+  // Rejection guard: split must total 100%
+  assert.throws(() => {
+    nodeLoyaltyReloaded.configureMerchantFxRule('@sprig', { usdPct: 50, vaultStakePct: 20, liquidVlrPct: 10 });
+  }, /must total exactly 100%/);
+
+  const configRes = nodeLoyaltyReloaded.configureMerchantFxRule('@sprig', { usdPct: 60, vaultStakePct: 30, liquidVlrPct: 10 });
+  assert.strictEqual(configRes.ok, true);
+  assert.strictEqual(configRes.rule.usdPct, 60);
+  assert.strictEqual(configRes.rule.vaultStakePct, 30);
+  assert.strictEqual(configRes.rule.liquidVlrPct, 10);
+
+  // 3. Execute Merchant FX Checkout
+  // @citizen pays @sprig 100 VLR with 60% USD / 30% Vault / 10% Liquid VLR split
+  const sprigBalBeforeFx = nodeLoyaltyReloaded.resolveAccount('@sprig').balanceVael;
+  const sprigStakedBeforeFx = nodeLoyaltyReloaded.resolveAccount('@sprig').stakedBalanceVael || 0;
+  const sprigUsdBeforeFx = nodeLoyaltyReloaded.resolveAccount('@sprig').usdReserveBalance || 0;
+  const citizenBalBeforeFx = nodeLoyaltyReloaded.resolveAccount('@citizen').balanceVael;
+
+  const checkoutRes = nodeLoyaltyReloaded.executeMerchantFxCheckout('@citizen', '@sprig', 100.0, 'Organic Espresso Roast & Pastries Batch');
+  assert.strictEqual(checkoutRes.ok, true);
+  assert.strictEqual(checkoutRes.buyer, '@citizen');
+  assert.strictEqual(checkoutRes.merchant, '@sprig');
+  assert.strictEqual(checkoutRes.amountVlr, 100.0);
+  assert.strictEqual(checkoutRes.fxSplit.usdPct, 60);
+  assert.strictEqual(checkoutRes.fxSplit.vaultStakePct, 30);
+  assert.strictEqual(checkoutRes.fxSplit.liquidVlrPct, 10);
+  assert.strictEqual(checkoutRes.fxSplit.usdAmount, 60.0);
+  assert.strictEqual(checkoutRes.fxSplit.vaultStakeVlr, 30.0);
+  assert.strictEqual(checkoutRes.fxSplit.liquidVlr, 10.0);
+  assert.strictEqual(checkoutRes.fxSplit.fxSpreadPct, 0.0);
+
+  // Buyer earns dynamic loyalty cashback (Citizen is Sovereign Diamond -> 5.00% = 5.0 VLR)
+  assert.strictEqual(checkoutRes.cashback.cashbackVlr, 5.0);
+  assert.strictEqual(checkoutRes.cashback.cashbackPct, 5.0);
+  assert.strictEqual(checkoutRes.cashback.loyaltyTier, 'SOVEREIGN_DIAMOND');
+
+  // Verify BFT-certified MERCHANT_FX_SETTLE block
+  assert.strictEqual(checkoutRes.fxBlock.type, 'MERCHANT_FX_SETTLE');
+  assert.strictEqual(checkoutRes.fxBlock.signatureValid, true);
+  assert(checkoutRes.fxBlock.quorumCertificate, 'MERCHANT_FX_SETTLE must have 5-validator BFT quorum certificate');
+  assert.strictEqual(checkoutRes.fxBlock.quorumCertificate.status, 'FINALIZED_BFT');
+  assert.strictEqual(checkoutRes.fxBlock.quorumCertificate.approvals, 5);
+
+  // Verify exact merchant balance updates:
+  // USD reserve increased by 60.0 USD
+  const sprigAfter = nodeLoyaltyReloaded.resolveAccount('@sprig');
+  assert.strictEqual(sprigAfter.usdReserveBalance, +(sprigUsdBeforeFx + 60.0).toFixed(4));
+  // Vault stake increased by 30 VLR (30,000,000 vael)
+  assert.strictEqual(sprigAfter.stakedBalanceVael, sprigStakedBeforeFx + 30_000_000);
+  // Liquid balance increased by 10 VLR (10,000,000 vael)
+  assert.strictEqual(sprigAfter.balanceVael, sprigBalBeforeFx + 10_000_000);
+
+  // Buyer net balance: -100 VLR (-100,000,000 vael) + 5.0 VLR (+5,000,000 vael) cashback = net -95,000,000 vael
+  const citizenAfter = nodeLoyaltyReloaded.resolveAccount('@citizen');
+  assert.strictEqual(citizenAfter.balanceVael, citizenBalBeforeFx - 95_000_000);
+
+  // 4. Test MCP Tool #12: vaelor_merchant_fx_checkout
+  const mcpFxRes = executeTool(nodeLoyaltyReloaded, 'vaelor_merchant_fx_checkout', {
+    buyer: '@citizen',
+    merchant: '@zoth',
+    amount: 50.0,
+    memo: 'AI compute cluster subscription checkout'
+  });
+  assert.strictEqual(mcpFxRes.ok, true);
+  assert.strictEqual(mcpFxRes.buyer, '@citizen');
+  assert.strictEqual(mcpFxRes.merchant, '@zoth');
+  assert.strictEqual(mcpFxRes.amountVlr, 50.0);
+  // @zoth rule: 40% USD ($20) / 40% Vault (20 ◈) / 20% Liquid (10 ◈)
+  assert.strictEqual(mcpFxRes.fxSplit.usdAmount, 20.0);
+  assert.strictEqual(mcpFxRes.fxSplit.vaultStakeVlr, 20.0);
+  assert.strictEqual(mcpFxRes.fxSplit.liquidVlr, 10.0);
+
+  // 4b. Second checkout to @sprig to test multiple settlements history
+  const checkout2 = nodeLoyaltyReloaded.executeMerchantFxCheckout('@citizen', '@sprig', 25.0, 'Second Espresso Catering');
+  assert.strictEqual(checkout2.ok, true);
+
+  // 5. Test CLI Subcommand: vaelor-cli fx
+  const cliFxRaw = execSync(`node "${cliBin}" --offline --json fx @citizen @sprig 20.0 "CLI merchant checkout test"`, execOpts).toString();
+  const cliFx = JSON.parse(cliFxRaw);
+  assert.strictEqual(cliFx.ok, true);
+  assert.strictEqual(cliFx.buyer, '@citizen');
+  assert.strictEqual(cliFx.merchant, '@sprig');
+  assert.strictEqual(cliFx.amountVlr, 20.0);
+  assert.strictEqual(cliFx.fxSplit.usdAmount, 14.0); // Default genesis rule for @sprig: 70% of 20 = 14
+  assert.strictEqual(cliFx.fxSplit.vaultStakeVlr, 4.0); // 20% of 20 = 4
+  assert.strictEqual(cliFx.fxSplit.liquidVlr, 2.0); // 10% of 20 = 2
+
+  // Verify 'fx' in vaelor-cli help
+  const cliHelpFx = execSync(`node "${cliBin}" help`, execOpts).toString();
+  assert(cliHelpFx.includes('Multi-currency merchant FX auto-split checkout'), 'CLI help must include fx command description');
+
+  // 6. Network Snapshot Integration
+  const snapWithFx = nodeLoyaltyReloaded.getNetworkSnapshot();
+  assert(Array.isArray(snapWithFx.merchantFxRules), 'Snapshot must include merchantFxRules array');
+  assert(snapWithFx.merchantFxRules.length >= 3, 'Must have at least 3 merchant FX rules');
+  assert(Array.isArray(snapWithFx.merchantFxSettlements), 'Snapshot must include merchantFxSettlements array');
+  assert(snapWithFx.totalFxSettlementsCount >= 3, 'totalFxSettlementsCount must reflect executed checkouts');
+
+  // 7. State Persistence across Save & Reload
+  const nodeFxReloaded = new VaelorLatticeNode(tmpFile);
+  const reloadedSprigRule = nodeFxReloaded.getMerchantFxRule('@sprig');
+  assert.strictEqual(reloadedSprigRule.usdPct, 60, 'Persisted rule usdPct must match');
+  assert.strictEqual(reloadedSprigRule.vaultStakePct, 30, 'Persisted rule vaultStakePct must match');
+  const reloadedSettlements = nodeFxReloaded.getMerchantFxSettlements('@sprig');
+  assert(reloadedSettlements.length >= 2, 'Settlement history for @sprig must persist across reload');
+
   if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-  console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 11-Tool MCP Server, vaelor-cli & Creator Feeless Tip Jars, Loyalty Multiplier Tiers tests PASSED (26/26)!');
+  console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 12-Tool MCP Server, vaelor-cli, Creator Feeless Tip Jars, Loyalty Multiplier Tiers & Multi-Currency Merchant FX Auto-Sweep tests PASSED (27/27)!');
 })().catch((err) => {
   console.error('Test Suite Failed:', err);
   if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);

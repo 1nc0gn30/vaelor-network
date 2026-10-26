@@ -305,6 +305,36 @@ const VAELOR_TOOLS = [
       },
       required: ['from', 'creator']
     }
+  },
+  {
+    name: 'vaelor_merchant_fx_checkout',
+    description: 'Execute an instant multi-currency merchant checkout on the Vaelor lattice with automatic programmable treasury conversion across USD Reserves, 8.5% APY Savings Vault, and Liquid VLR, plus dynamic loyalty buyer cashback.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        buyer: {
+          type: 'string',
+          description: 'Buyer @handle (e.g. "@citizen", "@neal")'
+        },
+        merchant: {
+          type: 'string',
+          description: 'Merchant @handle (e.g. "@sprig", "@zoth", "@hatch")'
+        },
+        amount: {
+          type: 'number',
+          description: 'Checkout amount in ◈ VLR'
+        },
+        amountVlr: {
+          type: 'number',
+          description: 'Alias for checkout amount in ◈ VLR'
+        },
+        memo: {
+          type: 'string',
+          description: 'Human-readable invoice or order memo'
+        }
+      },
+      required: ['buyer', 'merchant']
+    }
   }
 ];
 
@@ -607,6 +637,36 @@ function executeTool(node, toolName, args = {}) {
         cashbackVlr: res.cashbackVlr,
         gasFeeUsd: '$0.00 Gas',
         sendBlockHash: res.sendBlock.hash,
+        finalityMs: '<20ms'
+      };
+    }
+
+    case 'vaelor_merchant_fx_checkout': {
+      const buyer = String(args.buyer || args.from || '').trim();
+      const merchant = String(args.merchant || args.to || '').trim();
+      const amount = Number(args.amount !== undefined ? args.amount : args.amountVlr);
+      if (!buyer || !merchant || !Number.isFinite(amount) || amount <= 0) {
+        throw new Error('Valid "buyer", "merchant", and positive "amount" are required');
+      }
+
+      const res = node.executeMerchantFxCheckout(buyer, merchant, amount, args.memo);
+
+      return {
+        ok: true,
+        settlementId: res.settlementId,
+        buyer: res.buyer,
+        merchant: res.merchant,
+        amountVlr: res.amountVlr,
+        fxSplit: res.fxSplit,
+        cashback: res.cashback,
+        merchantBalancesAfter: {
+          usdReserve: res.merchantUsdReserve,
+          stakedSavingsVlr: res.merchantStakedVlr,
+          liquidVlr: res.merchantLiquidVlr
+        },
+        gasFeeUsd: '$0.00 Gas',
+        sendBlockHash: res.sendBlock.hash,
+        fxBlockHash: res.fxBlock.hash,
         finalityMs: '<20ms'
       };
     }

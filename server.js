@@ -1197,6 +1197,49 @@ const server = http.createServer(async (req, res) => {
         snapshot: node.getNetworkSnapshot()
       });
     }
+
+    // Feature 27: Multi-Currency Merchant FX Auto-Conversion & Treasury Sweep
+    const merchantFxMatch = pathname.match(/^\/api\/merchant-fx\/([^/]+)$/);
+    if (merchantFxMatch && req.method === 'GET') {
+      const handle = merchantFxMatch[1] ? decodeURIComponent(merchantFxMatch[1]) : '@sprig';
+      const rule = node.getMerchantFxRule(handle);
+      const settlements = node.getMerchantFxSettlements(handle);
+      return sendJson(res, 200, {
+        ok: true,
+        handle,
+        rule,
+        settlements,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/merchant-fx/config' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const merchant = body.merchant || body.handle || '@sprig';
+      const usdPct = Number(body.usdPct !== undefined ? body.usdPct : 70);
+      const vaultStakePct = Number(body.vaultStakePct !== undefined ? body.vaultStakePct : 20);
+      const liquidVlrPct = Number(body.liquidVlrPct !== undefined ? body.liquidVlrPct : 10);
+      const result = node.configureMerchantFxRule(merchant, { usdPct, vaultStakePct, liquidVlrPct });
+      return sendJson(res, 200, {
+        ok: true,
+        ...result,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/merchant-fx/checkout' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const buyer = body.buyer || body.from || '@citizen';
+      const merchant = body.merchant || body.to || '@sprig';
+      const amount = Number(body.amount !== undefined ? body.amount : (body.amountVlr || 0));
+      const memo = body.memo || 'Multi-Currency Merchant FX Checkout';
+      const result = node.executeMerchantFxCheckout(buyer, merchant, amount, memo);
+      return sendJson(res, 200, {
+        ok: true,
+        ...result,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
   } catch (err) {
     return sendJson(res, 400, {
       ok: false,

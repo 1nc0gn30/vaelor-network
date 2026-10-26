@@ -1598,7 +1598,7 @@
       <button class="tab-btn" data-tab="consensusTab" type="button">18. 🛡️ 5-Node Quorum &amp; Recovery</button>
       <button class="tab-btn" data-tab="pouwTab" type="button">19. ⛏️ PoUW Miner</button>
       <button class="tab-btn" data-tab="sdkTab" type="button">20. 📦 Merchant POS &amp; Node Config</button>
-      <button class="tab-btn" data-tab="mcpTipJarTab" type="button">21. 🤖 10-Tool MCP Inspector &amp; ☕ Tip Jar</button>
+      <button class="tab-btn" data-tab="mcpTipJarTab" type="button">21. 🤖 12-Tool MCP, ☕ Tip Jar &amp; 💱 Merchant FX</button>
     </nav>
 
     <!-- TAB 1: @HANDLE PASSKEY WALLET & SEND -->
@@ -3548,11 +3548,11 @@
             <span class="badge" style="background:rgba(168,85,247,0.15);color:#c084fc;border:1px solid rgba(168,85,247,0.4);">JSON-RPC 2.0 • Claude Ready</span>
           </div>
           <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
-            Direct interface to all 10 Vaelor Layer-1 Model Context Protocol tools for Claude Desktop, Cursor, Hermes Agent, and Grok Bot. Execute real-time queries against port 8140.
+            Direct interface to all 12 Vaelor Layer-1 Model Context Protocol tools for Claude Desktop, Cursor, Hermes Agent, and Grok Bot. Execute real-time queries against port 8140.
           </p>
 
           <div class="form-group">
-            <label for="mcpToolSelect">Select MCP Tool (10 Available)</label>
+            <label for="mcpToolSelect">Select MCP Tool (12 Available)</label>
             <select class="input" id="mcpToolSelect">
               <option value="vaelor_network_status">1. vaelor_network_status — Real-time L1 Snapshot &amp; 5-Validator BFT Quorum</option>
               <option value="vaelor_account_balance">2. vaelor_account_balance — Liquid, Staked &amp; 0% APR Credit Profile</option>
@@ -3565,6 +3565,7 @@
               <option value="vaelor_post_agent_bounty">9. vaelor_post_agent_bounty — Autonomous AI Agent M2M Micro-Contract</option>
               <option value="vaelor_send_shielded">10. vaelor_send_shielded — Confidential Pedersen Commitment Transfer</option>
               <option value="vaelor_send_creator_tip">11. vaelor_send_creator_tip — Feeless Micro-Patronage + Dynamic Cashback</option>
+              <option value="vaelor_merchant_fx_checkout">12. vaelor_merchant_fx_checkout — Multi-Currency Treasury Sweep &amp; Auto-Split</option>
             </select>
           </div>
 
@@ -3661,6 +3662,101 @@
 
           <h4 style="font-family:var(--font-display);font-size:0.95rem;margin-bottom:8px;color:var(--gold);">📜 Recent Open-Source Patronage Wall</h4>
           <div id="tipJarFeed" class="tx-list" style="max-height:220px;overflow-y:auto;">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Card 3: Multi-Currency Merchant FX Treasury Auto-Sweep Simulator -->
+        <div class="card" id="merchantFxSweepCard" style="grid-column: 1 / -1; margin-top: 14px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <h3 style="font-family:var(--font-display);font-size:1.2rem;margin:0;">💱 Merchant FX Treasury Auto-Sweep Simulator</h3>
+            <span class="badge" style="background:rgba(56,189,248,0.18);color:#38bdf8;border:1px solid rgba(56,189,248,0.5);">0.00% Spread • Real-Time Split</span>
+          </div>
+          <p style="font-size:0.83rem;color:var(--muted);margin-bottom:16px;">
+            Eliminate merchant volatility risk on-lattice. Configure your incoming checkout split rule: sweep a percentage into a <strong>1:1 USD Treasury Reserve</strong>, auto-compound in the <strong>8.50% APY Savings Vault</strong>, and retain liquid <strong>◈ VLR</strong> for operations.
+          </p>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:16px;margin-bottom:16px;">
+            <!-- Left: Rule Configurator -->
+            <div style="background:rgba(5,6,11,0.6);border:1px solid var(--border);border-radius:10px;padding:14px;">
+              <h4 style="font-family:var(--font-display);font-size:0.95rem;color:var(--gold);margin-bottom:10px;">⚙️ Configure Merchant Split Rule</h4>
+              
+              <div class="form-group" style="margin-bottom:10px;">
+                <label for="fxMerchantSelect">Select Merchant</label>
+                <select class="input" id="fxMerchantSelect">
+                  <option value="@sprig">@sprig (Sprig Kitchen • Farm-to-Table)</option>
+                  <option value="@zoth">@zoth (Zoth Studio &amp; AI Engine)</option>
+                  <option value="@hatch">@hatch (Hatch Grants Fund)</option>
+                </select>
+              </div>
+
+              <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline fx-preset-btn" data-usd="70" data-vault="20" data-vlr="10">Conservative (70/20/10)</button>
+                <button type="button" class="btn btn-outline fx-preset-btn" data-usd="40" data-vault="40" data-vlr="20">Growth (40/40/20)</button>
+                <button type="button" class="btn btn-outline fx-preset-btn" data-usd="10" data-vault="60" data-vlr="30">Max Yield (10/60/30)</button>
+              </div>
+
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px;">
+                <div class="form-group" style="margin:0;">
+                  <label for="fxUsdPctInput" style="color:#38bdf8;">USD %</label>
+                  <input class="input" id="fxUsdPctInput" type="number" min="0" max="100" value="70" />
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label for="fxVaultPctInput" style="color:#c084fc;">8.5% Vault %</label>
+                  <input class="input" id="fxVaultPctInput" type="number" min="0" max="100" value="20" />
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label for="fxVlrPctInput" style="color:var(--gold);">Liquid VLR %</label>
+                  <input class="input" id="fxVlrPctInput" type="number" min="0" max="100" value="10" />
+                </div>
+              </div>
+
+              <div style="display:flex;justify-content:space-between;align-items:center;font-family:var(--font-mono);font-size:0.75rem;margin-bottom:12px;">
+                <span>Total Split: <strong id="fxTotalPctBadge" style="color:#34d399;">100%</strong></span>
+                <span style="color:var(--muted);">Spread: <strong style="color:#34d399;">0.00%</strong></span>
+              </div>
+
+              <button type="button" class="btn btn-outline" id="saveFxRuleBtn" style="width:100%;border-color:var(--gold);color:var(--gold);">
+                💾 Save Merchant FX Rule
+              </button>
+            </div>
+
+            <!-- Right: Interactive Checkout Simulator -->
+            <div style="background:rgba(5,6,11,0.6);border:1px solid var(--border);border-radius:10px;padding:14px;">
+              <h4 style="font-family:var(--font-display);font-size:0.95rem;color:var(--cyan);margin-bottom:10px;">⚡ Simulate POS FX Checkout</h4>
+              
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+                <div class="form-group" style="margin:0;">
+                  <label for="fxBuyerInput">Customer / Buyer</label>
+                  <input class="input" id="fxBuyerInput" type="text" value="@citizen" />
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label for="fxAmountInput">Amount (◈ VLR)</label>
+                  <input class="input" id="fxAmountInput" type="number" min="1" step="0.5" value="25.0" />
+                </div>
+              </div>
+
+              <div class="form-group" style="margin-bottom:12px;">
+                <label for="fxMemoInput">Checkout Memo / Invoice</label>
+                <input class="input" id="fxMemoInput" type="text" value="Point of Sale Order — Multi-Currency Auto-Sweep" />
+              </div>
+
+              <div id="fxSplitPreview" style="background:#05060b;border:1px solid var(--border);border-radius:8px;padding:10px;font-family:var(--font-mono);font-size:0.75rem;margin-bottom:12px;line-height:1.6;">
+                <div>USD Treasury: <strong style="color:#38bdf8;" id="prevUsdVal">17.50 ◈ ($17.50 USD)</strong></div>
+                <div>8.5% Compute Vault: <strong style="color:#c084fc;" id="prevVaultVal">5.00 ◈ (Auto-Compounding)</strong></div>
+                <div>Liquid VLR: <strong style="color:var(--gold);" id="prevVlrVal">2.50 ◈ (Instant Operations)</strong></div>
+              </div>
+
+              <button type="button" class="btn btn-gold" id="executeFxCheckoutBtn" style="width:100%;">
+                ⚡ Execute Auto-Split FX Checkout ($0.00 Gas)
+              </button>
+            </div>
+          </div>
+
+          <div id="fxFeedbackBanner" style="display:none;padding:10px 14px;border-radius:8px;margin-bottom:14px;font-family:var(--font-mono);font-size:0.78rem;"></div>
+
+          <h4 style="font-family:var(--font-display);font-size:0.95rem;margin-bottom:8px;color:var(--gold);">📜 Recent Multi-Currency FX Settlements</h4>
+          <div id="fxSettlementsFeed" class="tx-list" style="max-height:200px;overflow-y:auto;">
             <!-- Populated dynamically -->
           </div>
         </div>
@@ -7854,7 +7950,184 @@
         };
       }
 
-      // 11-Tool MCP Server Client Fallback
+      // Feature 27: Multi-Currency Merchant FX Fallback
+      const fxMatch = endpoint.match(/^\/api\/merchant-fx\/([^/]+)$/);
+      if (fxMatch && method === 'GET') {
+        const handle = decodeURIComponent(fxMatch[1]);
+        if (!snap.merchantFxRules) snap.merchantFxRules = {};
+        const rule = snap.merchantFxRules[handle] || { merchant: handle, usdPct: 70, vaultStakePct: 20, liquidVlrPct: 10, totalSettledVlr: 0, totalUsdSwept: 0, totalVaultStakedVlr: 0, totalLiquidVlr: 0, settlementCount: 0 };
+        const settlements = (snap.merchantFxSettlements || []).filter(s => s.merchantHandle === handle || s.buyerHandle === handle);
+        return { ok: true, handle, rule, settlements, snapshot: snap };
+      }
+
+      if (endpoint === '/api/merchant-fx/config' && method === 'POST' && body) {
+        const merchant = body.merchant || body.handle || '@sprig';
+        const usdPct = Number(body.usdPct !== undefined ? body.usdPct : 70);
+        const vaultStakePct = Number(body.vaultStakePct !== undefined ? body.vaultStakePct : 20);
+        const liquidVlrPct = Number(body.liquidVlrPct !== undefined ? body.liquidVlrPct : 10);
+        if (!snap.merchantFxRules) snap.merchantFxRules = {};
+        const existing = snap.merchantFxRules[merchant] || { totalSettledVlr: 0, totalUsdSwept: 0, totalVaultStakedVlr: 0, totalLiquidVlr: 0, settlementCount: 0 };
+        const rule = {
+          merchant,
+          usdPct,
+          vaultStakePct,
+          liquidVlrPct,
+          totalSettledVlr: existing.totalSettledVlr || 0,
+          totalUsdSwept: existing.totalUsdSwept || 0,
+          totalVaultStakedVlr: existing.totalVaultStakedVlr || 0,
+          totalLiquidVlr: existing.totalLiquidVlr || 0,
+          settlementCount: existing.settlementCount || 0,
+          updatedAt: new Date().toISOString()
+        };
+        snap.merchantFxRules[merchant] = rule;
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, rule, snapshot: snap };
+      }
+
+      if (endpoint === '/api/merchant-fx/checkout' && method === 'POST' && body) {
+        const buyerHandle = String(body.buyer || body.from || activeHandle).trim();
+        const merchantHandle = String(body.merchant || body.to || '@sprig').trim();
+        const amt = Number(body.amount !== undefined ? body.amount : (body.amountVlr || 25));
+        if (amt <= 0) throw new Error('Checkout amount must be greater than 0');
+
+        let buyer = snap.accounts.find(a => a.handle.toLowerCase() === buyerHandle.toLowerCase());
+        if (!buyer) {
+          buyer = { address: 'vlr1_' + Date.now(), handle: buyerHandle, displayName: buyerHandle, balanceVlr: 500, lockedEscrowVlr: 0, blockHeight: 1 };
+          snap.accounts.push(buyer);
+        }
+        if (buyer.balanceVlr < amt) {
+          throw new Error(`Insufficient funds: ${buyer.handle} has ${buyer.balanceVlr} VLR, requires ${amt} VLR`);
+        }
+
+        let merchant = snap.accounts.find(a => a.handle.toLowerCase() === merchantHandle.toLowerCase());
+        if (!merchant) {
+          merchant = { address: 'vlr1_' + (Date.now() + 1), handle: merchantHandle, displayName: merchantHandle, balanceVlr: 0, lockedEscrowVlr: 0, blockHeight: 1 };
+          snap.accounts.push(merchant);
+        }
+
+        if (!snap.merchantFxRules) snap.merchantFxRules = {};
+        const rule = snap.merchantFxRules[merchant.handle] || { merchant: merchant.handle, usdPct: 70, vaultStakePct: 20, liquidVlrPct: 10, totalSettledVlr: 0, totalUsdSwept: 0, totalVaultStakedVlr: 0, totalLiquidVlr: 0, settlementCount: 0 };
+
+        const tier = buyer.loyaltyTier || ((buyer.stakedBalanceVlr || 0) >= 2500 ? 'SOVEREIGN_DIAMOND' : (buyer.stakedBalanceVlr || 0) >= 500 ? 'GOLD' : (buyer.stakedBalanceVlr || 0) >= 100 ? 'SILVER' : 'BRONZE');
+        const cbBps = tier === 'SOVEREIGN_DIAMOND' ? 500 : tier === 'GOLD' ? 350 : tier === 'SILVER' ? 300 : 250;
+        const cbPct = cbBps / 100;
+        const cashbackVlr = +(amt * (cbBps / 10000)).toFixed(4);
+
+        buyer.balanceVlr = +(buyer.balanceVlr - amt + cashbackVlr).toFixed(4);
+        buyer.totalCashbackEarnedVlr = +((buyer.totalCashbackEarnedVlr || 0) + cashbackVlr).toFixed(4);
+
+        const usdPortionVlr = +(amt * (rule.usdPct / 100)).toFixed(4);
+        const vaultPortionVlr = +(amt * (rule.vaultStakePct / 100)).toFixed(4);
+        const liquidPortionVlr = +(amt - usdPortionVlr - vaultPortionVlr).toFixed(4);
+
+        merchant.usdReserveBalance = +((merchant.usdReserveBalance || 0) + usdPortionVlr).toFixed(4);
+        merchant.stakedBalanceVlr = +((merchant.stakedBalanceVlr || 0) + vaultPortionVlr).toFixed(4);
+        merchant.balanceVlr = +(merchant.balanceVlr + liquidPortionVlr).toFixed(4);
+
+        rule.totalSettledVlr = +((rule.totalSettledVlr || 0) + amt).toFixed(4);
+        rule.totalUsdSwept = +((rule.totalUsdSwept || 0) + usdPortionVlr).toFixed(4);
+        rule.totalVaultStakedVlr = +((rule.totalVaultStakedVlr || 0) + vaultPortionVlr).toFixed(4);
+        rule.totalLiquidVlr = +((rule.totalLiquidVlr || 0) + liquidPortionVlr).toFixed(4);
+        rule.settlementCount = (rule.settlementCount || 0) + 1;
+        snap.merchantFxRules[merchant.handle] = rule;
+
+        const h = await pseudoSha256(buyer.handle + merchant.handle + amt + Date.now());
+        const sendBlk = {
+          hash: '000' + h.slice(3),
+          handle: buyer.handle,
+          type: 'SEND',
+          height: (buyer.blockHeight || 1) + 1,
+          balanceAfterVlr: buyer.balanceVlr,
+          finalityMs: 9.2,
+          data: { toHandle: merchant.handle, amountVlr: amt, cashbackVlr, memo: body.memo || 'Multi-Currency Merchant FX Auto-Sweep' },
+          timestamp: new Date().toISOString()
+        };
+        const cbBlk = {
+          hash: '000' + (await pseudoSha256('cb' + h)).slice(3),
+          handle: buyer.handle,
+          type: 'CASHBACK_REBATE',
+          height: (buyer.blockHeight || 1) + 2,
+          balanceAfterVlr: buyer.balanceVlr,
+          finalityMs: 8.8,
+          data: { merchant: merchant.handle, cashbackVlr, rebateBps: cbBps, loyaltyTier: tier, memo: `${cbPct}% Loyalty Cashback` },
+          timestamp: new Date().toISOString()
+        };
+        const fxBlk = {
+          hash: '000' + (await pseudoSha256('fx' + h)).slice(3),
+          handle: merchant.handle,
+          type: 'MERCHANT_FX_SETTLE',
+          height: (merchant.blockHeight || 1) + 1,
+          balanceAfterVlr: merchant.balanceVlr,
+          finalityMs: 8.5,
+          data: {
+            buyerHandle: buyer.handle,
+            amountVlr: amt,
+            usdPct: rule.usdPct,
+            vaultStakePct: rule.vaultStakePct,
+            liquidVlrPct: rule.liquidVlrPct,
+            usdAmount: usdPortionVlr,
+            vaultStakeVlr: vaultPortionVlr,
+            liquidVlr: liquidPortionVlr,
+            fxSpreadPct: 0.0,
+            usdReserveBalanceAfter: merchant.usdReserveBalance,
+            stakedBalanceAfterVlr: merchant.stakedBalanceVlr,
+            liquidBalanceAfterVlr: merchant.balanceVlr,
+            memo: body.memo || 'Multi-Currency Merchant FX Auto-Sweep'
+          },
+          timestamp: new Date().toISOString()
+        };
+
+        const settlementRecord = {
+          id: 'fx_' + fxBlk.hash.slice(0, 16),
+          buyerHandle: buyer.handle,
+          merchantHandle: merchant.handle,
+          amountVlr: amt,
+          usdPortionVlr,
+          vaultPortionVlr,
+          liquidPortionVlr,
+          usdPct: rule.usdPct,
+          vaultStakePct: rule.vaultStakePct,
+          liquidVlrPct: rule.liquidVlrPct,
+          cashbackVlr,
+          loyaltyTier: tier,
+          sendBlockHash: sendBlk.hash,
+          fxBlockHash: fxBlk.hash,
+          timestamp: new Date().toISOString()
+        };
+
+        if (!snap.merchantFxSettlements) snap.merchantFxSettlements = [];
+        snap.merchantFxSettlements.unshift(settlementRecord);
+        snap.totalFxSettlementsCount = (snap.totalFxSettlementsCount || 0) + 1;
+        snap.totalFxVolumeVlr = +((snap.totalFxVolumeVlr || 0) + amt).toFixed(4);
+
+        snap.recentBlocks.unshift(cbBlk);
+        snap.recentBlocks.unshift(sendBlk);
+        snap.recentBlocks.unshift(fxBlk);
+        snap.totalBlocks += 3;
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+
+        return {
+          ok: true,
+          settlementId: settlementRecord.id,
+          buyer: buyer.handle,
+          merchant: merchant.handle,
+          amountVlr: amt,
+          fxSplit: { usdPct: rule.usdPct, vaultStakePct: rule.vaultStakePct, liquidVlrPct: rule.liquidVlrPct, usdAmount: usdPortionVlr, vaultStakeVlr: vaultPortionVlr, liquidVlr: liquidPortionVlr, fxSpreadPct: 0.0 },
+          cashback: { cashbackVlr, cashbackPct: cbPct, cashbackBps: cbBps, loyaltyTier: tier },
+          fxBlock: fxBlk,
+          sendBlock: sendBlk,
+          cashbackBlock: cbBlk,
+          merchantUsdReserve: merchant.usdReserveBalance,
+          merchantStakedVlr: merchant.stakedBalanceVlr,
+          merchantLiquidVlr: merchant.balanceVlr,
+          snapshot: snap
+        };
+      }
+
+      // 12-Tool MCP Server Client Fallback
       if (endpoint === '/api/mcp/call' && method === 'POST' && body) {
         const toolName = body.tool || body.name || (body.params && body.params.name) || 'vaelor_network_status';
         const toolArgs = body.arguments || body.args || (body.params && body.params.arguments) || {};
@@ -7902,6 +8175,13 @@
           const proj = toolArgs.projectSlug || 'zoth-os';
           const tipRes = await apiCall('/api/tips/send', 'POST', { from, creator, amount: amt, message: msg, projectSlug: proj });
           result = tipRes;
+        } else if (toolName === 'vaelor_merchant_fx_checkout') {
+          const buyer = toolArgs.buyer || toolArgs.from || activeHandle;
+          const merchant = toolArgs.merchant || toolArgs.to || '@sprig';
+          const amt = Number(toolArgs.amount !== undefined ? toolArgs.amount : (toolArgs.amountVlr || 25));
+          const memo = toolArgs.memo || 'Multi-Currency Merchant FX Checkout via MCP';
+          const fxRes = await apiCall('/api/merchant-fx/checkout', 'POST', { buyer, merchant, amount: amt, memo });
+          result = fxRes;
         } else {
           result = {
             ok: true,
@@ -8168,6 +8448,8 @@
           ? `Feeless Micro-Patronage: Sent <strong>${b.data.amountVlr} ◈</strong> to <strong>${b.data.creatorHandle}</strong> (${b.data.badgeEmoji || '☕'} ${b.data.badge || 'SUPPORTER'}) — Earned <strong>+${b.data.cashbackVlr} ◈</strong> (${b.data.cashbackPct !== undefined ? b.data.cashbackPct : '2.50'}%) Instant Loyalty Cashback`
           : b.type === 'LOYALTY_BOOST'
           ? `Sovereign Loyalty Boost: <strong>${b.handle}</strong> boosted to <strong>${b.data.badgeEmoji || '💎'} ${(b.data.newTier || b.data.tier || 'BRONZE').replace('_', ' ')}</strong> (${b.data.cashbackPct}% Cashback) with ${b.data.stakeBoostVlr || 0} ◈ stake boost`
+          : b.type === 'MERCHANT_FX_SETTLE'
+          ? `Multi-Currency Merchant FX Auto-Sweep: Received <strong>${b.data.amountVlr} ◈</strong> from <strong>${b.data.buyerHandle}</strong> (${b.data.usdPct}% USD: <strong>$${b.data.usdAmount}</strong> | ${b.data.vaultStakePct}% 8.5% Vault: <strong>+${b.data.vaultStakeVlr} ◈</strong> | ${b.data.liquidVlrPct}% Liquid: <strong>+${b.data.liquidVlr} ◈</strong>) — 0.00% Spread`
           : `Account Chain Event (${b.type}) on ${b.handle}`;
 
         div.innerHTML = `
@@ -9558,7 +9840,46 @@
 
       // Render Feeless Creator Tip Jars & Patronage Wall
       renderTipJars(snap);
+
+      // Render Multi-Currency Merchant FX Settlements
+      renderMerchantFxSettlements(snap);
     };
+
+    function renderMerchantFxSettlements(snap) {
+      const feedEl = document.getElementById('fxSettlementsFeed');
+      if (!feedEl) return;
+      const settlements = (snap && (snap.merchantFxSettlements || snap.fxSettlements)) || [];
+      if (settlements.length === 0) {
+        feedEl.innerHTML = `
+          <div style="text-align:center;padding:20px 12px;color:var(--muted);font-size:0.8rem;">
+            No multi-currency merchant FX settlements recorded yet. Simulate an auto-split checkout above!
+          </div>
+        `;
+        return;
+      }
+      feedEl.innerHTML = '';
+      settlements.slice(0, 15).forEach((s) => {
+        const div = document.createElement('div');
+        div.className = 'tx-item';
+        div.innerHTML = `
+          <div class="tx-top">
+            <span>
+              <span class="badge" style="padding:2px 7px;font-size:0.7rem;background:rgba(56,189,248,0.2);color:#38bdf8;border:1px solid rgba(56,189,248,0.5);">💱 FX SETTLE</span>
+              <strong>${s.buyerHandle} → ${s.merchantHandle}</strong>
+            </span>
+            <strong style="color:var(--gold);">${Number(s.amountVlr).toFixed(2)} ◈ VLR</strong>
+          </div>
+          <div style="font-size:0.76rem;color:#cbd5e1;margin:4px 0;font-family:var(--font-mono);">
+            Split: <span style="color:#38bdf8;">${s.usdPct}% USD ($${Number(s.usdPortionVlr).toFixed(2)})</span> • <span style="color:#c084fc;">${s.vaultStakePct}% 8.5% Vault (+${Number(s.vaultPortionVlr || s.vaultStakeVlr || 0).toFixed(2)} ◈)</span> • <span style="color:var(--gold);">${s.liquidVlrPct}% Liquid (+${Number(s.liquidPortionVlr).toFixed(2)} ◈)</span>
+          </div>
+          <div style="font-family:var(--font-mono);font-size:0.69rem;color:#34d399;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;">
+            <span>✓ Buyer Loyalty Cashback: +${Number(s.cashbackVlr || 0).toFixed(4)} ◈ (${s.loyaltyTier || 'BRONZE'})</span>
+            <span style="color:var(--muted);">Block: ${(s.fxBlockHash || '').slice(0, 18)}... • 0.00% FX Spread</span>
+          </div>
+        `;
+        feedEl.appendChild(div);
+      });
+    }
 
     function renderTipJars(snap) {
       const feedEl = document.getElementById('tipJarFeed');
@@ -12028,6 +12349,24 @@
               required: ['from', 'creator', 'amount']
             }
           }
+        },
+        vaelor_merchant_fx_checkout: {
+          cli: 'vaelor-cli fx @citizen @sprig 25.0 "Artisan cold brew and pastries"',
+          args: '{\n  "buyer": "@citizen",\n  "merchant": "@sprig",\n  "amount": 25.0,\n  "memo": "Artisan cold brew and pastries"\n}',
+          schema: {
+            name: 'vaelor_merchant_fx_checkout',
+            description: 'Execute an instant multi-currency merchant checkout with automatic programmable treasury conversion across USD Reserves, 8.5% APY Savings Vault, and Liquid VLR, plus dynamic loyalty buyer cashback.',
+            parameters: {
+              type: 'object',
+              properties: {
+                buyer: { type: 'string', description: 'Buyer @handle' },
+                merchant: { type: 'string', description: 'Merchant @handle' },
+                amount: { type: 'number', description: 'Amount in ◈ VLR' },
+                memo: { type: 'string', description: 'Order memo or invoice description' }
+              },
+              required: ['buyer', 'merchant', 'amount']
+            }
+          }
         }
       };
 
@@ -12219,6 +12558,165 @@
             alert('Loyalty Tier Boost: ' + err.message);
             boostLoyaltyTierBtn.disabled = false;
             boostLoyaltyTierBtn.textContent = originalText;
+          }
+        });
+      }
+
+      // Feature 27: Multi-Currency Merchant FX Treasury Auto-Sweep Simulator
+      const fxMerchantSelect = document.getElementById('fxMerchantSelect');
+      const fxUsdPctInput = document.getElementById('fxUsdPctInput');
+      const fxVaultPctInput = document.getElementById('fxVaultPctInput');
+      const fxVlrPctInput = document.getElementById('fxVlrPctInput');
+      const fxTotalPctBadge = document.getElementById('fxTotalPctBadge');
+      const fxAmountInput = document.getElementById('fxAmountInput');
+      const prevUsdVal = document.getElementById('prevUsdVal');
+      const prevVaultVal = document.getElementById('prevVaultVal');
+      const prevVlrVal = document.getElementById('prevVlrVal');
+      const saveFxRuleBtn = document.getElementById('saveFxRuleBtn');
+      const executeFxCheckoutBtn = document.getElementById('executeFxCheckoutBtn');
+      const fxFeedback = document.getElementById('fxFeedbackBanner');
+
+      function updateFxPreview() {
+        if (!fxUsdPctInput || !fxVaultPctInput || !fxVlrPctInput || !fxAmountInput) return;
+        const u = Number(fxUsdPctInput.value || 0);
+        const v = Number(fxVaultPctInput.value || 0);
+        const l = Number(fxVlrPctInput.value || 0);
+        const sum = u + v + l;
+        if (fxTotalPctBadge) {
+          fxTotalPctBadge.textContent = sum + '%';
+          fxTotalPctBadge.style.color = sum === 100 ? '#34d399' : '#fda4af';
+        }
+
+        const amt = Number(fxAmountInput.value || 25);
+        const usdAmt = +(amt * (u / 100)).toFixed(2);
+        const vaultAmt = +(amt * (v / 100)).toFixed(2);
+        const vlrAmt = +(amt * (l / 100)).toFixed(2);
+
+        if (prevUsdVal) prevUsdVal.textContent = `${usdAmt.toFixed(2)} ◈ ($${usdAmt.toFixed(2)} USD)`;
+        if (prevVaultVal) prevVaultVal.textContent = `${vaultAmt.toFixed(2)} ◈ (Auto-Compounding)`;
+        if (prevVlrVal) prevVlrVal.textContent = `${vlrAmt.toFixed(2)} ◈ (Instant Operations)`;
+      }
+
+      if (fxUsdPctInput && fxVaultPctInput && fxVlrPctInput && fxAmountInput) {
+        [fxUsdPctInput, fxVaultPctInput, fxVlrPctInput, fxAmountInput].forEach((inp) => {
+          inp.addEventListener('input', updateFxPreview);
+        });
+      }
+
+      document.querySelectorAll('.fx-preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (fxUsdPctInput) fxUsdPctInput.value = btn.dataset.usd || '70';
+          if (fxVaultPctInput) fxVaultPctInput.value = btn.dataset.vault || '20';
+          if (fxVlrPctInput) fxVlrPctInput.value = btn.dataset.vlr || '10';
+          updateFxPreview();
+        });
+      });
+
+      if (saveFxRuleBtn && fxMerchantSelect) {
+        saveFxRuleBtn.addEventListener('click', async () => {
+          const originalText = saveFxRuleBtn.textContent;
+          saveFxRuleBtn.disabled = true;
+          saveFxRuleBtn.textContent = '⏳ Saving FX Split Rule...';
+          try {
+            const merchant = fxMerchantSelect.value;
+            const usdPct = Number(fxUsdPctInput.value);
+            const vaultStakePct = Number(fxVaultPctInput.value);
+            const liquidVlrPct = Number(fxVlrPctInput.value);
+
+            if (usdPct + vaultStakePct + liquidVlrPct !== 100) {
+              throw new Error('Split percentages must sum to exactly 100%');
+            }
+
+            const res = await apiCall('/api/merchant-fx/config', 'POST', {
+              merchant,
+              usdPct,
+              vaultStakePct,
+              liquidVlrPct
+            });
+
+            if (res && res.ok) {
+              if (fxFeedback) {
+                fxFeedback.style.display = 'block';
+                fxFeedback.style.background = 'rgba(16, 185, 129, 0.18)';
+                fxFeedback.style.border = '1px solid rgba(16, 185, 129, 0.5)';
+                fxFeedback.style.color = '#34d399';
+                fxFeedback.innerHTML = `✓ Saved FX Treasury Rule for <strong>${merchant}</strong> (${usdPct}% USD / ${vaultStakePct}% Vault / ${liquidVlrPct}% Liquid VLR)`;
+              }
+              saveFxRuleBtn.textContent = '✓ Rule Saved!';
+              saveFxRuleBtn.style.color = '#34d399';
+              renderSnapshot();
+              setTimeout(() => {
+                saveFxRuleBtn.textContent = originalText;
+                saveFxRuleBtn.disabled = false;
+                saveFxRuleBtn.style.color = '';
+              }, 2000);
+            } else {
+              throw new Error((res && res.error) || 'Failed to save rule');
+            }
+          } catch (err) {
+            if (fxFeedback) {
+              fxFeedback.style.display = 'block';
+              fxFeedback.style.background = 'rgba(244, 63, 94, 0.16)';
+              fxFeedback.style.border = '1px solid rgba(244, 63, 94, 0.4)';
+              fxFeedback.style.color = '#fda4af';
+              fxFeedback.textContent = '⚠️ ' + err.message;
+            }
+            saveFxRuleBtn.disabled = false;
+            saveFxRuleBtn.textContent = originalText;
+          }
+        });
+      }
+
+      if (executeFxCheckoutBtn && fxMerchantSelect && fxAmountInput) {
+        executeFxCheckoutBtn.addEventListener('click', async () => {
+          const originalText = executeFxCheckoutBtn.textContent;
+          executeFxCheckoutBtn.disabled = true;
+          executeFxCheckoutBtn.textContent = '⏳ Executing 0.00% Spread FX Settlement...';
+          try {
+            const buyer = (document.getElementById('fxBuyerInput').value || activeHandle).trim();
+            const merchant = fxMerchantSelect.value.trim();
+            const amount = parseFloat(fxAmountInput.value);
+            const memo = (document.getElementById('fxMemoInput').value || 'Multi-Currency Merchant FX Checkout').trim();
+
+            const res = await apiCall('/api/merchant-fx/checkout', 'POST', {
+              buyer,
+              merchant,
+              amount,
+              memo
+            });
+
+            if (res && res.ok) {
+              if (fxFeedback) {
+                fxFeedback.style.display = 'block';
+                fxFeedback.style.background = 'rgba(16, 185, 129, 0.18)';
+                fxFeedback.style.border = '1px solid rgba(16, 185, 129, 0.5)';
+                fxFeedback.style.color = '#34d399';
+                fxFeedback.innerHTML = `
+                  <div style="font-weight:700;margin-bottom:3px;">⚡ Merchant FX Treasury Auto-Sweep Finalized!</div>
+                  <div style="font-size:0.8rem;color:#e2e8f0;">
+                    Settled <strong>${amount} ◈ VLR</strong> to <strong>${merchant}</strong> (${res.fxSplit.usdPct}% USD: <strong>$${res.fxSplit.usdAmount}</strong> | ${res.fxSplit.vaultStakePct}% 8.5% Vault: <strong>+${res.fxSplit.vaultStakeVlr} ◈</strong> | ${res.fxSplit.liquidVlrPct}% Liquid: <strong>+${res.fxSplit.liquidVlr} ◈</strong>)
+                  </div>
+                  <div style="font-size:0.75rem;color:#6ee7b7;margin-top:2px;">
+                    ✓ Credited <strong>+${res.cashback.cashbackVlr} ◈</strong> (${res.cashback.cashbackPct}%) Instant Buyer Loyalty Cashback • 0.00% FX Spread ($0.00 Gas)!
+                  </div>
+                `;
+              }
+              animatedArcs.push({ fromIdx: 0, toIdx: 3, color: '#38bdf8', progress: 0 });
+              renderSnapshot();
+            } else {
+              throw new Error((res && res.error) || 'Failed to execute FX checkout');
+            }
+          } catch (err) {
+            if (fxFeedback) {
+              fxFeedback.style.display = 'block';
+              fxFeedback.style.background = 'rgba(244, 63, 94, 0.16)';
+              fxFeedback.style.border = '1px solid rgba(244, 63, 94, 0.4)';
+              fxFeedback.style.color = '#fda4af';
+              fxFeedback.textContent = '⚠️ ' + err.message;
+            }
+          } finally {
+            executeFxCheckoutBtn.disabled = false;
+            executeFxCheckoutBtn.textContent = originalText;
           }
         });
       }
