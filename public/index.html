@@ -1468,12 +1468,138 @@
       border-radius: 4px;
     }
 
+    /* =========================================================================
+       TEKNIUM.IO / UNCOMMON WEB DESIGN SYSTEM (ASCII + BAYER DITHER + BRAILLE)
+       ========================================================================= */
+    :root {
+      --tk-void: #07090a;
+      --tk-panel: #0b0f11;
+      --tk-hair: #182220;
+      --tk-phosphor: #3dffa8;
+      --tk-phosphor-dim: #1d9a66;
+      --tk-phosphor-glow: rgba(61, 255, 168, 0.24);
+      --tk-amber: #ffb454;
+      --tk-cyan: #55ffff;
+    }
+
+    body.teknium-crt-mode {
+      background-color: #07090a;
+      background-image:
+        radial-gradient(rgba(61, 255, 168, 0.08) 1px, transparent 1px),
+        linear-gradient(180deg, rgba(7, 9, 10, 0.98), rgba(5, 8, 9, 1));
+      background-size: 16px 16px, 100% 100%;
+    }
+    body.teknium-crt-mode::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9998;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0) 0px,
+        rgba(255, 255, 255, 0) 2px,
+        rgba(0, 0, 0, 0.24) 3px,
+        rgba(0, 0, 0, 0.24) 4px
+      );
+      mix-blend-mode: multiply;
+    }
+
+    .teknium-marquee-bar {
+      background: #06090a;
+      border-bottom: 1px solid rgba(61, 255, 168, 0.22);
+      overflow: hidden;
+      white-space: nowrap;
+      padding: 5px 0;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.14em;
+      color: #7a8c84;
+      position: relative;
+    }
+    .teknium-marquee-track {
+      display: inline-block;
+      animation: tekniumMarqueeScroll 34s linear infinite;
+    }
+    .teknium-marquee-track b {
+      color: var(--tk-phosphor);
+      text-shadow: 0 0 8px rgba(61, 255, 168, 0.55);
+      font-weight: 700;
+    }
+    .teknium-marquee-track em {
+      color: var(--tk-amber);
+      font-style: normal;
+    }
+    @keyframes tekniumMarqueeScroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    .tk-dotted-card {
+      background-color: #080c0e;
+      background-image: radial-gradient(rgba(61, 255, 168, 0.11) 1px, transparent 1px);
+      background-size: 10px 10px;
+      border: 1px solid rgba(61, 255, 168, 0.28);
+      border-radius: 12px;
+      position: relative;
+      overflow: hidden;
+    }
+    .tk-phosphor-text {
+      color: var(--tk-phosphor);
+      text-shadow: 0 0 8px rgba(61, 255, 168, 0.6), 0 0 20px rgba(61, 255, 168, 0.2);
+    }
+    .tk-braille-box {
+      font-family: "JetBrains Mono", "Cascadia Mono", "DejaVu Sans Mono", monospace;
+      font-variant-ligatures: none;
+      font-kerning: none;
+      line-height: 1.08;
+      letter-spacing: 0.02em;
+      color: var(--tk-phosphor);
+      text-shadow: 0 0 6px rgba(61, 255, 168, 0.45);
+      white-space: pre;
+      overflow-x: auto;
+      user-select: none;
+    }
+    .tk-mode-pill {
+      background: rgba(7, 11, 13, 0.9);
+      border: 1px solid rgba(61, 255, 168, 0.28);
+      color: #9fb5ab;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tk-mode-pill:hover, .tk-mode-pill.active {
+      background: rgba(61, 255, 168, 0.15);
+      border-color: var(--tk-phosphor);
+      color: var(--tk-phosphor);
+      box-shadow: 0 0 12px rgba(61, 255, 168, 0.22);
+    }
+    .tk-lab-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .tk-terminal-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 14px;
+    }
+
     @media (max-width: 1024px) {
-      .hero-grid, .workstation-grid {
+      .hero-grid, .workstation-grid, .tk-lab-grid, .tk-terminal-grid {
         grid-template-columns: 1fr;
       }
       .kpi-grid {
         grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    @media (max-width: 640px) {
+      .portal-form-grid {
+        grid-template-columns: 1fr !important;
       }
     }
     @media (max-width: 480px) {
@@ -1486,7 +1612,15 @@
     }
   </style>
 </head>
-<body>
+<body class="teknium-crt-mode">
+
+  <!-- Teknium.io Cyber-Kana & Sub-Pixel Braille Telemetry Marquee -->
+  <div class="teknium-marquee-bar" role="region" aria-label="Teknium & Vaelor L1 Telemetry Stream">
+    <div class="teknium-marquee-track">
+      <span>&nbsp;· <b>TEKNIUM // NOUS RESEARCH</b> · 予測的直交性 · <b>HERMES-3 LOCAL GPU (:11434)</b> · 電脳化 · <em>BAYER 4×4 ORDERED DITHER</em> · 強化学習 · <b>UNICODE U+2800 BRAILLE OSCILLOSCOPE</b> · 潜在空間 · <em>VAELOR L1 ACCOUNT-LATTICE (:8140)</em> · <b>ZOTH PRIME STARGATE (:9393)</b> · 5/5 ED25519 BFT QUORUM · <b>THE WIRED</b> ·&nbsp;</span>
+      <span>&nbsp;· <b>TEKNIUM // NOUS RESEARCH</b> · 予測的直交性 · <b>HERMES-3 LOCAL GPU (:11434)</b> · 電脳化 · <em>BAYER 4×4 ORDERED DITHER</em> · 強化学習 · <b>UNICODE U+2800 BRAILLE OSCILLOSCOPE</b> · 潜在空間 · <em>VAELOR L1 ACCOUNT-LATTICE (:8140)</em> · <b>ZOTH PRIME STARGATE (:9393)</b> · 5/5 ED25519 BFT QUORUM · <b>THE WIRED</b> ·&nbsp;</span>
+    </div>
+  </div>
 
   <!-- Header -->
   <header class="site-header">
@@ -1501,6 +1635,7 @@
       <div class="header-badges">
         <span class="badge emerald" id="nodeStatusBadge">● MAINNET-1 LATTICE LIVE</span>
         <span class="badge" id="licenseStatusBadge">🔒 FREE CITIZEN TIER</span>
+        <button class="btn btn-outline" id="toggleTekniumCrtBtn" type="button" style="border-color:rgba(61,255,168,0.55);color:#3dffa8;" title="Toggle Teknium Phosphor CRT & Bayer Dither Scanlines">▓▒░ CRT Dither: ON</button>
         <button class="btn btn-outline" id="openShowreelBtn" type="button">🎬 15s Architecture Reel</button>
         <button class="btn btn-outline" id="openLicenseModalBtn" type="button">🔑 Activate Pro Key</button>
       </div>
@@ -1642,7 +1777,7 @@
       </div>
 
       <!-- Custom Peer World Teleport Form -->
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:10px;align-items:end;">
+      <div class="portal-form-grid" style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:10px;align-items:end;">
         <div>
           <label for="portalVisitorHandle" style="display:block;font-family:var(--font-mono);font-size:0.68rem;color:var(--muted);margin-bottom:4px;">YOUR ZOTH NODE @HANDLE</label>
           <input class="input" id="portalVisitorHandle" type="text" value="@neal" style="padding:7px 10px;font-size:0.78rem;" />
@@ -1667,6 +1802,139 @@
       </div>
 
       <div id="portalJoinFeedback" style="display:none;margin-top:10px;padding:10px 14px;border-radius:10px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.4);font-family:var(--font-mono);font-size:0.76rem;color:#a7f3d0;"></div>
+    </section>
+
+    <!-- ======================================================================
+         TEKNIUM.IO // NOUS RESEARCH LOCAL HERMES-3 ENGINE, BAYER 4x4 DITHER,
+         UNICODE U+2800 2x4 BRAILLE OSCILLOSCOPE & PARAMETRIC MODEL EQUALIZER
+         ====================================================================== -->
+    <section class="tk-dotted-card" id="tekniumHermesWorkstation" style="margin-bottom:20px;padding:18px 20px;box-shadow:0 12px 42px rgba(0,0,0,0.65), inset 0 0 36px rgba(61,255,168,0.04);">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;border-bottom:1px solid rgba(61,255,168,0.2);padding-bottom:12px;">
+        <div>
+          <div style="font-family:var(--font-mono);font-size:0.71rem;letter-spacing:0.1em;font-weight:700;" class="tk-phosphor-text">
+            ▓▒░ TEKNIUM // NOUS RESEARCH LOCAL HERMES-3 ENGINE • ORDERED BAYER 4×4 DITHER • UNICODE 2×4 BRAILLE TELEMETRY
+          </div>
+          <h2 style="font-family:var(--font-display);font-size:1.24rem;margin:4px 0 0 0;color:#e6f4ee;">
+            Local Hermes-3 &amp; NousCoder GPU Inference + Sub-Pixel Braille &amp; ASCII Dither Lab
+          </h2>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <span class="badge emerald" id="tkOllamaStatusBadge" style="border-color:rgba(61,255,168,0.5);color:#3dffa8;background:rgba(61,255,168,0.1);">● OLLAMA GPU ONLINE (:11434)</span>
+          <span class="badge" style="font-family:var(--font-mono);font-size:0.68rem;color:#ffb454;border-color:rgba(255,180,84,0.4);">QUADRO P1000 • 4GB VRAM • ~42 TOK/S</span>
+        </div>
+      </div>
+
+      <!-- Row 1: Ordered Bayer 4x4 + ASCII Shader Canvas  AND  Teknium 5-Band Parametric Model Equalizer -->
+      <div class="tk-lab-grid">
+        <!-- Left: Live 3D Stargate Torus -> Bayer 4x4 Ordered Dither + Sobel ASCII Shader -->
+        <div style="padding:12px 14px;border-radius:10px;background:rgba(5,8,9,0.92);border:1px solid rgba(61,255,168,0.25);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <span style="font-family:var(--font-mono);font-size:0.72rem;font-weight:700;color:#3dffa8;">
+              ▓▒░ LIVE ORDERED BAYER 4×4 + SOBEL ASCII SHADER
+            </span>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button type="button" class="tk-mode-pill active" data-shader-mode="bayer-ascii">▓▒░ Bayer+ASCII</button>
+              <button type="button" class="tk-mode-pill" data-shader-mode="braille-field">⣿ 2×4 Braille</button>
+              <button type="button" class="tk-mode-pill" data-shader-mode="amber-crt">◐ Amber Phosphor</button>
+            </div>
+          </div>
+          <canvas id="tekniumAsciiCanvas" width="520" height="210" aria-label="Teknium Ordered Bayer 4x4 Dither and ASCII Stargate Field" style="width:100%;height:210px;display:block;border-radius:8px;background:#050708;border:1px solid rgba(61,255,168,0.2);cursor:crosshair;"></canvas>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:7px;font-family:var(--font-mono);font-size:0.67rem;color:#7a8c84;">
+            <span id="tkShaderGlyphRamp">RAMP: " .:-=+*#%@░▒▓█" (14-step luminance + Bayer 4×4)</span>
+            <span id="tkShaderTelemetry" style="color:#3dffa8;">60 FPS • MOVE CURSOR TO WARP FIELD</span>
+          </div>
+        </div>
+
+        <!-- Right: Teknium 5-Band Parametric Frequency-Response Equalizer (Models-mimb-Xfo.js style) -->
+        <div style="padding:12px 14px;border-radius:10px;background:rgba(5,8,9,0.92);border:1px solid rgba(61,255,168,0.25);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <span style="font-family:var(--font-mono);font-size:0.72rem;font-weight:700;color:#ffb454;">
+              🎚️ NOUS // TEKNIUM 5-BAND MODEL EQUALIZER (20Hz–20kHz)
+            </span>
+            <select id="tkEqualizerModelSelect" class="input" style="width:auto;padding:4px 8px;font-size:0.7rem;height:28px;background:#070b0d;border-color:rgba(61,255,168,0.35);color:#3dffa8;">
+              <option value="hermes3-teknium:latest">🟢 Hermes 3 · Teknium Local (986 MB GPU)</option>
+              <option value="nouscoder-teknium:latest">🔵 NousCoder · Atropos Local (1.3 GB GPU)</option>
+              <option value="qwen2.5-coder:1.5b">🟡 Qwen 2.5 Coder · 1.5B Local</option>
+              <option value="hermes-4-3-36b">🟣 Hermes 4.3 · 36B (Nous Reference)</option>
+              <option value="hermes-agent-wired">🟠 Hermes Agent · The Wired</option>
+            </select>
+          </div>
+          <canvas id="tekniumModelEqCanvas" width="520" height="165" aria-label="Teknium 5-Band Parametric Model Frequency Equalizer" style="width:100%;height:165px;display:block;border-radius:8px;background:#050708;border:1px solid rgba(61,255,168,0.2);"></canvas>
+          <div id="tkEqualizerModelNotes" style="margin-top:8px;font-family:var(--font-mono);font-size:0.68rem;color:#9fb5ab;line-height:1.4;">
+            <strong>Hermes 3 · Teknium Local:</strong> Steerability <code>94dB</code> · Context <code>82dB</code> · Tool Use <code>92dB</code> · Reasoning <code>86dB</code> · Character <code>96dB</code> — Zero-sycophancy local GPU validator.
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 2: Unicode U+2800 2x4 Sub-Pixel Braille Live L1 Oscilloscope  AND  Live root@zoth-node:~$ Hermes-3 Terminal -->
+      <div class="tk-terminal-grid">
+        <!-- Left: Unicode U+2800 2x4 Sub-Pixel Braille Oscilloscope -->
+        <div style="padding:12px 14px;border-radius:10px;background:rgba(5,8,9,0.94);border:1px solid rgba(61,255,168,0.25);display:flex;flex-direction:column;justify-content:space-between;">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <span style="font-family:var(--font-mono);font-size:0.71rem;font-weight:700;color:#55ffff;">
+                ⣿ UNICODE U+2800 2×4 SUB-PIXEL BRAILLE OSCILLOSCOPE
+              </span>
+              <span style="font-family:var(--font-mono);font-size:0.68rem;color:#3dffa8;" id="tkBrailleSpinnerBadge">
+                ⠋ L1 STREAMING
+              </span>
+            </div>
+            <div style="font-family:var(--font-mono);font-size:0.66rem;color:#7a8c84;margin-bottom:6px;">
+              Each character cell encodes a <code>2×4</code> boolean dot matrix (<code>0x2800 + bitmask</code>) for 8× sub-pixel resolution:
+            </div>
+            <pre id="tekniumBrailleScope" class="tk-braille-box" style="margin:0;padding:10px 12px;border-radius:8px;background:#040607;border:1px solid rgba(61,255,168,0.22);font-size:0.76rem;min-height:142px;">⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿</pre>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px;font-family:var(--font-mono);font-size:0.67rem;">
+            <div style="padding:6px 8px;border-radius:6px;background:rgba(61,255,168,0.06);border:1px solid rgba(61,255,168,0.2);">
+              <div style="color:#7a8c84;">L1 BLOCK RATE</div>
+              <div style="color:#3dffa8;font-weight:700;" id="tkBrailleMetricTps">18.4 blk/min</div>
+            </div>
+            <div style="padding:6px 8px;border-radius:6px;background:rgba(85,255,255,0.06);border:1px solid rgba(85,255,255,0.2);">
+              <div style="color:#7a8c84;">HERMES GPU VELOCITY</div>
+              <div style="color:#55ffff;font-weight:700;" id="tkBrailleMetricToks">41.8 tok/s</div>
+            </div>
+            <div style="padding:6px 8px;border-radius:6px;background:rgba(255,180,84,0.06);border:1px solid rgba(255,180,84,0.2);">
+              <div style="color:#7a8c84;">SUB-PIXEL DENSITY</div>
+              <div style="color:#ffb454;font-weight:700;">88×32 Dots (2×4)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Live root@zoth-node:~$ Local Hermes-3 / NousCoder Terminal + PoUW Minter -->
+        <div style="padding:12px 14px;border-radius:10px;background:rgba(5,8,9,0.95);border:1px solid rgba(61,255,168,0.32);display:flex;flex-direction:column;justify-content:space-between;">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+              <span style="font-family:var(--font-mono);font-size:0.73rem;font-weight:700;color:#3dffa8;">
+                💻 root@zoth-node:~$ LOCAL HERMES-3 // NOUSCODER PoUW TERMINAL
+              </span>
+              <span style="font-family:var(--font-mono);font-size:0.66rem;color:#ffb454;" id="tkTerminalMetricsBadge">
+                ⚡ Ready • Mints +5.00 ◈ VLR per Inference
+              </span>
+            </div>
+
+            <!-- Preset Prompt Chips -->
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+              <button type="button" class="tk-mode-pill tk-preset-prompt" data-prompt="Audit Zoth Node L1 Account-Lattice finality, Ed25519 BFT quorum, and Merkle root in 2 sharp terminal lines.">🛡️ Audit L1 Lattice</button>
+              <button type="button" class="tk-mode-pill tk-preset-prompt" data-prompt="Write a concise GLSL Ordered Bayer 4x4 dithering threshold formula for green phosphor CRT shaders.">▓▒░ Bayer 4×4 Shader</button>
+              <button type="button" class="tk-mode-pill tk-preset-prompt" data-prompt="Give a strategic directive for Zoth Prime's 23 Pantheon agents to expand Sol Crypta and Vaelor economy.">🏛️ Pantheon Directive</button>
+            </div>
+
+            <!-- Terminal Output Screen -->
+            <div id="tkTerminalOutput" style="padding:10px 12px;border-radius:8px;background:#030506;border:1px solid rgba(61,255,168,0.25);font-family:var(--font-mono);font-size:0.74rem;line-height:1.48;color:#d6e2dc;min-height:108px;max-height:145px;overflow-y:auto;">
+              <div style="color:#7a8c84;">[SYSTEM] Connected to local Ollama GPU daemon (<code>127.0.0.1:11434</code>) • Models loaded: <strong style="color:#3dffa8;">hermes3-teknium:latest</strong>, <strong style="color:#55ffff;">nouscoder-teknium:latest</strong>.</div>
+              <div style="margin-top:4px;color:#3dffa8;">root@zoth-node:~$ <span id="tkScrambleWelcome">HERMES-3 PO-UW VALIDATOR ONLINE — READY FOR LOCAL INFERENCE &amp; L1 BLOCK MINTING.</span></div>
+            </div>
+          </div>
+
+          <!-- Terminal Input & Execute Button -->
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+            <input id="tkTerminalPromptInput" class="input" type="text" value="Audit Zoth Node L1 Account-Lattice finality and Hermes-3 PoUW readiness in 2 crisp terminal lines." aria-label="Hermes-3 Local Inference Prompt" style="flex:1;min-width:200px;padding:7px 10px;font-family:var(--font-mono);font-size:0.75rem;background:#06090b;border-color:rgba(61,255,168,0.35);color:#e6f4ee;" />
+            <button type="button" class="btn btn-emerald" id="tkTerminalRunBtn" style="padding:7px 14px;min-height:36px;font-family:var(--font-mono);font-size:0.74rem;background:linear-gradient(135deg,#059669,#10b981);border:1px solid #3dffa8;">
+              ⚡ Run Hermes-3 + Mint PoUW (+5 ◈)
+            </button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- ======================================================================
@@ -11269,6 +11537,503 @@
 
       refreshBlockchainExplorer();
       setInterval(refreshBlockchainExplorer, 8000);
+
+      // =======================================================================
+      // TEKNIUM // NOUS RESEARCH LOCAL HERMES-3 ENGINE, BAYER 4x4 DITHER,
+      // UNICODE U+2800 2x4 BRAILLE OSCILLOSCOPE & 5-BAND MODEL EQUALIZER
+      // =======================================================================
+      (function initTekniumHermesWorkstation() {
+        const crtToggleBtn = document.getElementById('toggleTekniumCrtBtn');
+        if (crtToggleBtn) {
+          crtToggleBtn.addEventListener('click', () => {
+            const active = document.body.classList.toggle('teknium-crt-mode');
+            crtToggleBtn.textContent = active ? '▓▒░ CRT Dither: ON' : '▓▒░ CRT Dither: OFF';
+            crtToggleBtn.style.color = active ? '#3dffa8' : 'var(--muted)';
+          });
+        }
+
+        // 1. Ordered Bayer 4x4 Dither + Directional ASCII & Braille Field Canvas
+        const BAYER_4X4 = [
+          [ 0 / 16,  8 / 16,  2 / 16, 10 / 16],
+          [12 / 16,  4 / 16, 14 / 16,  6 / 16],
+          [ 3 / 16, 11 / 16,  1 / 16,  9 / 16],
+          [15 / 16,  7 / 16, 13 / 16,  5 / 16]
+        ];
+        const GLYPH_RAMP = ' .:-=+*#%@░▒▓█';
+        const asciiCanvas = document.getElementById('tekniumAsciiCanvas');
+        const asciiCtx = asciiCanvas ? asciiCanvas.getContext('2d') : null;
+        let shaderMode = 'bayer-ascii';
+        let mouseUV = { x: 0.5, y: 0.5, active: false };
+        let shaderTick = 0;
+
+        if (asciiCanvas) {
+          asciiCanvas.addEventListener('mousemove', (e) => {
+            const rect = asciiCanvas.getBoundingClientRect();
+            mouseUV.x = (e.clientX - rect.left) / Math.max(1, rect.width);
+            mouseUV.y = (e.clientY - rect.top) / Math.max(1, rect.height);
+            mouseUV.active = true;
+          });
+          asciiCanvas.addEventListener('mouseleave', () => { mouseUV.active = false; });
+        }
+
+        document.querySelectorAll('[data-shader-mode]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('[data-shader-mode]').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            shaderMode = btn.getAttribute('data-shader-mode') || 'bayer-ascii';
+            const rampEl = document.getElementById('tkShaderGlyphRamp');
+            if (rampEl) {
+              if (shaderMode === 'braille-field') {
+                rampEl.textContent = 'RAMP: Unicode U+2800–U+28FF (2×4 sub-pixel bitmask packing)';
+              } else if (shaderMode === 'amber-crt') {
+                rampEl.textContent = 'RAMP: " 01░▒▓█" (Amber P3 Phosphor + Bayer 4×4 matrix)';
+              } else {
+                rampEl.textContent = 'RAMP: " .:-=+*#%@░▒▓█" (14-step luminance + Bayer 4×4)';
+              }
+            }
+          });
+        });
+
+        function packBraille2x4(dots) {
+          const weights = [
+            [0x01, 0x08],
+            [0x02, 0x10],
+            [0x04, 0x20],
+            [0x40, 0x80]
+          ];
+          let mask = 0;
+          for (let r = 0; r < 4; r++) {
+            for (let c = 0; c < 2; c++) {
+              if (dots[r][c]) mask |= weights[r][c];
+            }
+          }
+          return String.fromCharCode(0x2800 + mask);
+        }
+
+        function sampleStargateField(nx, ny, t) {
+          // Centered aspect-corrected coordinates
+          const cx = (nx - 0.5) * 2.2;
+          const cy = (ny - 0.5) * 1.35;
+          const dist = Math.hypot(cx, cy);
+          const angle = Math.atan2(cy, cx);
+          // Rotating 5-lobe BFT Stargate Torus + harmonic inner core
+          const ringRadius = 0.62 + 0.12 * Math.cos(5 * angle - t * 1.8) + 0.06 * Math.sin(3 * angle + t * 2.4);
+          const ringBand = Math.exp(-Math.pow((dist - ringRadius) / 0.17, 2));
+          const coreGlow = Math.exp(-Math.pow(dist / 0.26, 2)) * (0.65 + 0.35 * Math.sin(t * 3.2));
+          // Cursor wave perturbation
+          let ripple = 0;
+          if (mouseUV.active) {
+            const md = Math.hypot(nx - mouseUV.x, ny - mouseUV.y);
+            ripple = Math.max(0, 0.38 * Math.cos(md * 28 - t * 6) * Math.exp(-md * 4.5));
+          }
+          return Math.max(0, Math.min(1, ringBand * 0.85 + coreGlow * 0.75 + ripple));
+        }
+
+        function renderAsciiBayerCanvas() {
+          if (!asciiCtx || !asciiCanvas) return;
+          shaderTick += 0.035;
+          const W = asciiCanvas.width;
+          const H = asciiCanvas.height;
+          asciiCtx.fillStyle = '#050708';
+          asciiCtx.fillRect(0, 0, W, H);
+
+          const cellW = 8;
+          const cellH = 12;
+          const cols = Math.floor(W / cellW);
+          const rows = Math.floor(H / cellH);
+          asciiCtx.font = '700 10.5px "JetBrains Mono", monospace';
+          asciiCtx.textBaseline = 'top';
+
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const nx = (c + 0.5) / cols;
+              const ny = (r + 0.5) / rows;
+              const lum = sampleStargateField(nx, ny, shaderTick);
+              const bayer = BAYER_4X4[r & 3][c & 3];
+              const dithered = Math.max(0, Math.min(1, lum + (bayer - 0.5) * 0.28));
+
+              if (dithered < 0.08) continue;
+
+              let ch = '';
+              if (shaderMode === 'braille-field') {
+                const subDots = [[false, false], [false, false], [false, false], [false, false]];
+                for (let sr = 0; sr < 4; sr++) {
+                  for (let sc = 0; sc < 2; sc++) {
+                    const snx = (c + (sc + 0.5) / 2) / cols;
+                    const sny = (r + (sr + 0.5) / 4) / rows;
+                    const slum = sampleStargateField(snx, sny, shaderTick);
+                    const sbayer = BAYER_4X4[(r * 4 + sr) & 3][(c * 2 + sc) & 3];
+                    subDots[sr][sc] = (slum + (sbayer - 0.5) * 0.25) > 0.34;
+                  }
+                }
+                ch = packBraille2x4(subDots);
+              } else {
+                const ramp = shaderMode === 'amber-crt' ? ' .01░▒▓█' : GLYPH_RAMP;
+                const idx = Math.min(ramp.length - 1, Math.floor(dithered * ramp.length));
+                ch = ramp[idx];
+              }
+
+              if (shaderMode === 'amber-crt') {
+                asciiCtx.fillStyle = dithered > 0.72 ? '#ffd280' : `rgba(255, 180, 84, ${(0.28 + dithered * 0.72).toFixed(2)})`;
+              } else if (dithered > 0.78) {
+                asciiCtx.fillStyle = '#55ffff';
+              } else {
+                asciiCtx.fillStyle = `rgba(61, 255, 168, ${(0.25 + dithered * 0.75).toFixed(2)})`;
+              }
+              asciiCtx.fillText(ch, c * cellW, r * cellH);
+            }
+          }
+
+          // HUD Corner Overlay inside Shader Canvas
+          asciiCtx.fillStyle = 'rgba(5, 7, 8, 0.78)';
+          asciiCtx.fillRect(8, 8, 218, 22);
+          asciiCtx.strokeStyle = 'rgba(61, 255, 168, 0.35)';
+          asciiCtx.strokeRect(8, 8, 218, 22);
+          asciiCtx.fillStyle = '#3dffa8';
+          asciiCtx.font = '700 9.5px "JetBrains Mono", monospace';
+          asciiCtx.fillText(`BAYER 4×4 // ${cols}×${rows} GLYPH MATRIX`, 14, 14);
+        }
+
+        // 2. Teknium 5-Band Parametric Frequency-Response Equalizer (Models-mimb-Xfo.js style)
+        let equalizerModels = [
+          {
+            id: 'hermes3-teknium:latest',
+            name: 'Hermes 3 · Teknium Local',
+            color: '#3dffa8',
+            bands: { steerability: 94, context: 82, toolUse: 92, reasoning: 86, character: 96 },
+            notes: 'Teknium Hermes-3 system persona tuned for zero-sycophancy Zoth Node L1 cryptographic reasoning, sub-second GPU inference on Quadro P1000, and real-time PoUW block minting.'
+          },
+          {
+            id: 'nouscoder-teknium:latest',
+            name: 'NousCoder · Atropos Local',
+            color: '#55ffff',
+            bands: { steerability: 90, context: 85, toolUse: 95, reasoning: 89, character: 88 },
+            notes: 'High-velocity local systems & cryptography model specialized in Ed25519 signature verification, Ordered Bayer 4x4/8x8 dithering shaders, and Unicode U+2800 Braille telemetry.'
+          },
+          {
+            id: 'qwen2.5-coder:1.5b',
+            name: 'Qwen 2.5 Coder · 1.5B',
+            color: '#ffb454',
+            bands: { steerability: 86, context: 84, toolUse: 91, reasoning: 88, character: 78 },
+            notes: 'Base local code synthesis engine backing Zoth Node smart-contract verification and AST compilation.'
+          },
+          {
+            id: 'hermes-4-3-36b',
+            name: 'Hermes 4.3 · 36B (Nous Reference)',
+            color: '#c084fc',
+            bands: { steerability: 98, context: 95, toolUse: 97, reasoning: 96, character: 98 },
+            notes: 'Teknium reference profile from teknium.io: 36B dense hybrid reasoner with native subagent delegation and zero refusal drift.'
+          },
+          {
+            id: 'hermes-agent-wired',
+            name: 'Hermes Agent · The Wired',
+            color: '#f5b841',
+            bands: { steerability: 96, context: 92, toolUse: 99, reasoning: 93, character: 97 },
+            notes: 'Self-improving autonomous agent loop wired directly into Zoth Civilization (:9393) and Vaelor Account-Lattice (:8140).'
+          }
+        ];
+
+        const eqCanvas = document.getElementById('tekniumModelEqCanvas');
+        const eqCtx = eqCanvas ? eqCanvas.getContext('2d') : null;
+        const eqSelect = document.getElementById('tkEqualizerModelSelect');
+
+        function drawModelEqualizer() {
+          if (!eqCtx || !eqCanvas) return;
+          const W = eqCanvas.width;
+          const H = eqCanvas.height;
+          eqCtx.fillStyle = '#050708';
+          eqCtx.fillRect(0, 0, W, H);
+
+          const padL = 38, padR = 36, padT = 18, padB = 28;
+          const plotW = W - padL - padR;
+          const plotH = H - padT - padB;
+
+          // Frequency Grid Lines
+          eqCtx.strokeStyle = 'rgba(61, 255, 168, 0.12)';
+          eqCtx.lineWidth = 1;
+          for (let i = 0; i <= 4; i++) {
+            const y = padT + (plotH * i) / 4;
+            eqCtx.beginPath();
+            eqCtx.moveTo(padL, y);
+            eqCtx.lineTo(W - padR, y);
+            eqCtx.stroke();
+            const dbVal = 100 - i * 10;
+            eqCtx.fillStyle = '#6c8077';
+            eqCtx.font = '600 9px "JetBrains Mono", monospace';
+            eqCtx.fillText(`${dbVal}dB`, 4, y + 3);
+          }
+
+          const bandsMeta = [
+            { key: 'steerability', label: 'STEERABILITY', freq: '60Hz' },
+            { key: 'context',      label: 'CONTEXT',      freq: '250Hz' },
+            { key: 'toolUse',      label: 'TOOL USE',     freq: '1kHz' },
+            { key: 'reasoning',    label: 'REASONING',    freq: '4kHz' },
+            { key: 'character',    label: 'CHARACTER',    freq: '16kHz' }
+          ];
+
+          bandsMeta.forEach((b, idx) => {
+            const x = padL + (plotW * idx) / (bandsMeta.length - 1);
+            eqCtx.strokeStyle = 'rgba(61, 255, 168, 0.12)';
+            eqCtx.beginPath();
+            eqCtx.moveTo(x, padT);
+            eqCtx.lineTo(x, padT + plotH);
+            eqCtx.stroke();
+            eqCtx.fillStyle = '#9fb5ab';
+            eqCtx.font = '700 8.5px "JetBrains Mono", monospace';
+            eqCtx.textAlign = 'center';
+            eqCtx.fillText(b.label, x, H - 14);
+            eqCtx.fillStyle = '#5c7068';
+            eqCtx.fillText(b.freq, x, H - 4);
+          });
+          eqCtx.textAlign = 'left';
+
+          const selectedId = eqSelect ? eqSelect.value : 'hermes3-teknium:latest';
+
+          // Draw non-selected curves first, then selected curve with phosphor glow
+          const sorted = [...equalizerModels].sort((a, b) => (a.id === selectedId ? 1 : b.id === selectedId ? -1 : 0));
+          sorted.forEach((m) => {
+            const isSel = m.id === selectedId;
+            const pts = bandsMeta.map((b, idx) => {
+              const x = padL + (plotW * idx) / (bandsMeta.length - 1);
+              const val = Math.max(60, Math.min(100, m.bands[b.key] || 85));
+              const y = padT + plotH * (1 - (val - 60) / 40);
+              return { x, y, val };
+            });
+
+            eqCtx.save();
+            eqCtx.beginPath();
+            pts.forEach((p, idx) => {
+              if (idx === 0) eqCtx.moveTo(p.x, p.y);
+              else {
+                const prev = pts[idx - 1];
+                const cx = (prev.x + p.x) / 2;
+                eqCtx.bezierCurveTo(cx, prev.y, cx, p.y, p.x, p.y);
+              }
+            });
+            eqCtx.strokeStyle = m.color || '#3dffa8';
+            eqCtx.globalAlpha = isSel ? 1.0 : 0.26;
+            eqCtx.lineWidth = isSel ? 2.6 : 1.2;
+            if (isSel) {
+              eqCtx.shadowColor = m.color || '#3dffa8';
+              eqCtx.shadowBlur = 12;
+            }
+            eqCtx.stroke();
+
+            if (isSel) {
+              eqCtx.lineTo(pts[pts.length - 1].x, padT + plotH);
+              eqCtx.lineTo(pts[0].x, padT + plotH);
+              eqCtx.closePath();
+              eqCtx.fillStyle = m.color || '#3dffa8';
+              eqCtx.globalAlpha = 0.13;
+              eqCtx.fill();
+
+              eqCtx.globalAlpha = 1.0;
+              pts.forEach((p) => {
+                eqCtx.fillStyle = '#050708';
+                eqCtx.beginPath();
+                eqCtx.arc(p.x, p.y, 4.2, 0, Math.PI * 2);
+                eqCtx.fill();
+                eqCtx.strokeStyle = m.color || '#3dffa8';
+                eqCtx.lineWidth = 2;
+                eqCtx.stroke();
+
+                eqCtx.fillStyle = '#e6f4ee';
+                eqCtx.font = '700 8.5px "JetBrains Mono", monospace';
+                eqCtx.fillText(`${p.val}`, p.x - 7, p.y - 7);
+              });
+            }
+            eqCtx.restore();
+          });
+
+          const selModel = equalizerModels.find((m) => m.id === selectedId) || equalizerModels[0];
+          const notesEl = document.getElementById('tkEqualizerModelNotes');
+          if (notesEl && selModel) {
+            notesEl.innerHTML = `<strong style="color:${selModel.color};">${selModel.name}:</strong> Steerability <code>${selModel.bands.steerability}dB</code> · Context <code>${selModel.bands.context}dB</code> · Tool Use <code>${selModel.bands.toolUse}dB</code> · Reasoning <code>${selModel.bands.reasoning}dB</code> · Character <code>${selModel.bands.character}dB</code> — ${selModel.notes}`;
+          }
+        }
+
+        if (eqSelect) {
+          eqSelect.addEventListener('change', drawModelEqualizer);
+        }
+
+        fetch('/api/teknium/status')
+          .then((r) => r.json())
+          .then((d) => {
+            if (d && Array.isArray(d.equalizerModels) && d.equalizerModels.length) {
+              equalizerModels = d.equalizerModels;
+            }
+            const badge = document.getElementById('tkOllamaStatusBadge');
+            if (badge && d) {
+              badge.textContent = d.ollamaOnline
+                ? `● OLLAMA GPU ONLINE (${(d.localModels || []).length} LOCAL MODELS)`
+                : '● OLLAMA STANDBY';
+            }
+            drawModelEqualizer();
+          })
+          .catch(() => drawModelEqualizer());
+
+        // 3. Unicode U+2800 2x4 Sub-Pixel Braille Oscilloscope
+        const brailleScopeEl = document.getElementById('tekniumBrailleScope');
+        const spinnerBadgeEl = document.getElementById('tkBrailleSpinnerBadge');
+        const BRAILLE_SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+        let brailleTick = 0;
+
+        function updateBrailleOscilloscope() {
+          brailleTick++;
+          if (spinnerBadgeEl) {
+            const frame = BRAILLE_SPINNER[brailleTick % BRAILLE_SPINNER.length];
+            spinnerBadgeEl.textContent = `${frame} L1 SUB-PIXEL STREAM`;
+          }
+          if (!brailleScopeEl) return;
+
+          const charCols = 44;
+          const charRows = 7;
+          const subW = charCols * 2; // 88 horizontal sub-pixels
+          const subH = charRows * 4; // 28 vertical sub-pixels
+          const grid = Array.from({ length: subH }, () => Array(subW).fill(false));
+
+          for (let x = 0; x < subW; x++) {
+            const t = brailleTick * 0.18 + x * 0.14;
+            // Trace 1: L1 Block Hashrate & Quorum Pulse
+            const wave1 = 0.5 + 0.36 * Math.sin(t) * Math.cos(t * 0.45) + 0.1 * Math.sin(t * 2.7);
+            const y1 = Math.max(0, Math.min(subH - 1, Math.floor((1 - wave1) * (subH - 1))));
+            grid[y1][x] = true;
+            if (y1 + 1 < subH) grid[y1 + 1][x] = true;
+
+            // Trace 2: Hermes GPU Token Velocity Envelope
+            const wave2 = 0.25 + 0.18 * Math.cos(t * 0.8 - 1.2);
+            const y2 = Math.max(0, Math.min(subH - 1, Math.floor((1 - wave2) * (subH - 1))));
+            grid[y2][x] = true;
+          }
+
+          const lines = [];
+          for (let cr = 0; cr < charRows; cr++) {
+            let rowStr = '';
+            for (let cc = 0; cc < charCols; cc++) {
+              const dots = [
+                [grid[cr * 4 + 0][cc * 2 + 0], grid[cr * 4 + 0][cc * 2 + 1]],
+                [grid[cr * 4 + 1][cc * 2 + 0], grid[cr * 4 + 1][cc * 2 + 1]],
+                [grid[cr * 4 + 2][cc * 2 + 0], grid[cr * 4 + 2][cc * 2 + 1]],
+                [grid[cr * 4 + 3][cc * 2 + 0], grid[cr * 4 + 3][cc * 2 + 1]]
+              ];
+              rowStr += packBraille2x4(dots);
+            }
+            lines.push(rowStr);
+          }
+          brailleScopeEl.textContent = lines.join('\n');
+        }
+
+        // 4. Character-Scramble Decode + Local Hermes-3 / NousCoder Terminal Execution
+        function scrambleDecodeText(targetEl, finalStr, durationMs = 420) {
+          if (!targetEl) return;
+          const glyphs = '01▓▒░#@*+=-:.';
+          const start = performance.now();
+          function step(now) {
+            const p = Math.min(1, (now - start) / durationMs);
+            const revealCount = Math.floor(p * finalStr.length);
+            let out = finalStr.slice(0, revealCount);
+            for (let i = revealCount; i < Math.min(finalStr.length, revealCount + 18); i++) {
+              out += finalStr[i] === ' ' ? ' ' : glyphs[(i + Math.floor(now / 30)) % glyphs.length];
+            }
+            targetEl.textContent = out;
+            if (p < 1) requestAnimationFrame(step);
+          }
+          requestAnimationFrame(step);
+        }
+
+        async function executeLocalHermesInference(promptText) {
+          const outBox = document.getElementById('tkTerminalOutput');
+          const runBtn = document.getElementById('tkTerminalRunBtn');
+          const metricsBadge = document.getElementById('tkTerminalMetricsBadge');
+          const modelSel = document.getElementById('tkEqualizerModelSelect');
+          const chosenModel = modelSel && modelSel.value.includes(':') ? modelSel.value : 'hermes3-teknium:latest';
+
+          if (!outBox) return;
+          const origBtnText = runBtn ? runBtn.textContent : '';
+          if (runBtn) {
+            runBtn.disabled = true;
+            runBtn.textContent = '⠙ Running Local GPU + Minting L1 Block...';
+          }
+
+          const entryDiv = document.createElement('div');
+          entryDiv.style.marginTop = '8px';
+          entryDiv.style.paddingTop = '6px';
+          entryDiv.style.borderTop = '1px dashed rgba(61,255,168,0.2)';
+          entryDiv.innerHTML = `<div style="color:#ffb454;">root@zoth-node:~$ <code>ollama run ${chosenModel} "${promptText.replace(/</g, '&lt;')}"</code></div><div class="tk-resp-line" style="color:#3dffa8;margin-top:3px;">⠋ Synthesizing on local Quadro P1000 GPU...</div>`;
+          outBox.appendChild(entryDiv);
+          outBox.scrollTop = outBox.scrollHeight;
+
+          try {
+            const res = await fetch('/api/teknium/infer', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                model: chosenModel,
+                prompt: promptText,
+                worker: '@zoth',
+                mintPoUW: true
+              })
+            });
+            const data = await res.json();
+            const respLine = entryDiv.querySelector('.tk-resp-line');
+            if (data && data.ok) {
+              scrambleDecodeText(respLine, data.response || 'Zoth Node L1 verified.', 480);
+              const blockHash = data.pouwBlock ? data.pouwBlock.hash : '';
+              const blockHeight = data.pouwBlock ? data.pouwBlock.height : '';
+              const metaDiv = document.createElement('div');
+              metaDiv.style.fontSize = '0.67rem';
+              metaDiv.style.color = '#55ffff';
+              metaDiv.style.marginTop = '3px';
+              metaDiv.innerHTML = `✅ <strong>[POUW_MINT #${blockHeight} FORGED: +${(data.rewardVlr || 5).toFixed(2)} ◈ VLR]</strong> • Speed: <strong>${data.metrics.tokensPerSec} tok/s</strong> (${data.metrics.latencyMs}ms) • Hash: <code>${blockHash.slice(0, 16)}…</code>`;
+              entryDiv.appendChild(metaDiv);
+
+              if (metricsBadge) {
+                metricsBadge.textContent = `⚡ ${data.metrics.tokensPerSec} tok/s • +${(data.rewardVlr || 5).toFixed(2)} ◈ Minted (#${blockHeight})`;
+              }
+              const toksEl = document.getElementById('tkBrailleMetricToks');
+              if (toksEl) toksEl.textContent = `${data.metrics.tokensPerSec} tok/s`;
+
+              if (blockHash) {
+                currentInspectedHash = blockHash;
+                await inspectBlockByHash(blockHash, true);
+              }
+              await refreshBlockchainExplorer();
+            } else {
+              if (respLine) respLine.textContent = `[ERROR] ${data && data.error ? data.error : 'Inference failed'}`;
+            }
+          } catch (err) {
+            const respLine = entryDiv.querySelector('.tk-resp-line');
+            if (respLine) respLine.textContent = `[ERROR] ${err.message}`;
+          } finally {
+            if (runBtn) {
+              runBtn.disabled = false;
+              runBtn.textContent = origBtnText || '⚡ Run Hermes-3 + Mint PoUW (+5 ◈)';
+            }
+            outBox.scrollTop = outBox.scrollHeight;
+          }
+        }
+
+        document.getElementById('tkTerminalRunBtn')?.addEventListener('click', () => {
+          const inp = document.getElementById('tkTerminalPromptInput');
+          const prompt = inp && inp.value.trim() ? inp.value.trim() : 'Audit Zoth Node L1 finality in 2 lines.';
+          executeLocalHermesInference(prompt);
+        });
+
+        document.querySelectorAll('.tk-preset-prompt').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const p = btn.getAttribute('data-prompt') || '';
+            const inp = document.getElementById('tkTerminalPromptInput');
+            if (inp) inp.value = p;
+            executeLocalHermesInference(p);
+          });
+        });
+
+        drawModelEqualizer();
+        updateBrailleOscilloscope();
+        setInterval(updateBrailleOscilloscope, 110);
+        setInterval(renderAsciiBayerCanvas, 45);
+        renderAsciiBayerCanvas();
+      })();
 
       requestAnimationFrame(draw);
     }
