@@ -1160,10 +1160,40 @@ const server = http.createServer(async (req, res) => {
         tip: result.tip,
         tipEntry: result.tipEntry,
         badge: result.badge,
+        badgeEmoji: result.badgeEmoji,
+        loyaltyTier: result.loyaltyTier,
+        cashbackPct: result.cashbackPct,
         sendBlock: result.sendBlock,
         receiveBlock: result.receiveBlock,
         cashbackBlock: result.cashbackBlock,
         cashbackVlr: result.cashbackVlr,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    // ==========================================
+    // Sovereign Consumer Loyalty & Dynamic Cashback Multiplier Tiers
+    // ==========================================
+    const loyaltyMatch = pathname.match(/^\/api\/loyalty(?:\/([^/]+))?$/);
+    if (loyaltyMatch && req.method === 'GET') {
+      const handle = loyaltyMatch[1] ? decodeURIComponent(loyaltyMatch[1]) : '@citizen';
+      const profile = node.getLoyaltyProfile(handle);
+      return sendJson(res, 200, {
+        ok: true,
+        handle: profile.handle,
+        profile,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/loyalty/boost' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const handle = body.handle || body.caller || '@citizen';
+      const stakeBoostVlr = Number(body.stakeBoostVlr !== undefined ? body.stakeBoostVlr : (body.amount || body.amountVlr || 0));
+      const result = node.boostLoyaltyTier(handle, stakeBoostVlr);
+      return sendJson(res, 200, {
+        ok: true,
+        ...result,
         snapshot: node.getNetworkSnapshot()
       });
     }

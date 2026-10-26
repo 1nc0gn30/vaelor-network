@@ -271,6 +271,40 @@ const VAELOR_TOOLS = [
       },
       required: ['from', 'to', 'amount']
     }
+  },
+  {
+    name: 'vaelor_send_creator_tip',
+    description: 'Send an instant, feeless micro-patronage tip to an open-source creator or project with dynamic Patronage Badge minting and instant dynamic buyer cashback rebate.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        from: {
+          type: 'string',
+          description: 'Supporter @handle (e.g. "@citizen", "@neal")'
+        },
+        creator: {
+          type: 'string',
+          description: 'Creator @handle (e.g. "@zoth", "@sprig", "@hatch")'
+        },
+        amount: {
+          type: 'number',
+          description: 'Tip amount in ◈ VLR (e.g. 1, 25, 100)'
+        },
+        amountVlr: {
+          type: 'number',
+          description: 'Alias for tip amount in ◈ VLR'
+        },
+        message: {
+          type: 'string',
+          description: 'Optional patronage message or grant note'
+        },
+        projectSlug: {
+          type: 'string',
+          description: 'Project slug (e.g. "zoth-os", "sprig-pos", "hatch-grants")'
+        }
+      },
+      required: ['from', 'creator']
+    }
   }
 ];
 
@@ -540,6 +574,40 @@ function executeTool(node, toolName, args = {}) {
         viewKey: res.viewKey,
         sendBlockHash: res.sendBlock.hash,
         receiveBlockHash: res.receiveBlock.hash
+      };
+    }
+
+    case 'vaelor_send_creator_tip': {
+      const from = String(args.from || args.supporter || '').trim();
+      const creator = String(args.creator || args.to || '').trim();
+      const amount = Number(args.amount !== undefined ? args.amount : args.amountVlr);
+      if (!from || !creator || !Number.isFinite(amount) || amount <= 0) {
+        throw new Error('Valid "from", "creator", and positive "amount" are required');
+      }
+
+      const res = node.sendCreatorTip({
+        from,
+        creator,
+        amount,
+        message: args.message || 'Supporting sovereign open-source computing!',
+        projectSlug: args.projectSlug || 'zoth-os'
+      });
+
+      return {
+        ok: true,
+        tip: res.tip,
+        tipId: res.tip.id,
+        from: res.tip.fromHandle,
+        creator: res.tip.creatorHandle,
+        amountVlr: res.tip.amountVlr,
+        badge: res.badge,
+        badgeEmoji: res.badgeEmoji,
+        loyaltyTier: res.loyaltyTier,
+        cashbackPct: res.cashbackPct,
+        cashbackVlr: res.cashbackVlr,
+        gasFeeUsd: '$0.00 Gas',
+        sendBlockHash: res.sendBlock.hash,
+        finalityMs: '<20ms'
       };
     }
 

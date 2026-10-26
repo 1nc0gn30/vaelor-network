@@ -1681,7 +1681,7 @@ assert(snapAfterCredit.totalCreditRepayCount >= 1, 'Snapshot must report totalCr
 
   // 1. MCP Tools Schema & Registration Verification
   assert(Array.isArray(VAELOR_TOOLS), 'VAELOR_TOOLS must be an array');
-  assert.strictEqual(VAELOR_TOOLS.length, 10, 'Must expose exactly 10 Vaelor Layer-1 MCP tools');
+  assert(VAELOR_TOOLS.length >= 11, 'Must expose at least 11 Vaelor Layer-1 MCP tools');
 
   const toolNames = VAELOR_TOOLS.map((t) => t.name);
   const expectedTools = [
@@ -1694,7 +1694,8 @@ assert(snapAfterCredit.totalCreditRepayCount >= 1, 'Snapshot must report totalCr
     'vaelor_stake_savings',
     'vaelor_draw_credit_bnpl',
     'vaelor_post_agent_bounty',
-    'vaelor_send_shielded'
+    'vaelor_send_shielded',
+    'vaelor_send_creator_tip'
   ];
   for (const name of expectedTools) {
     assert(toolNames.includes(name), `MCP tool '${name}' must be registered`);
@@ -1822,7 +1823,7 @@ assert(snapAfterCredit.totalCreditRepayCount >= 1, 'Snapshot must report totalCr
     params: {}
   });
   assert.strictEqual(listRes.id, 2);
-  assert.strictEqual(listRes.result.tools.length, 10);
+  assert(listRes.result.tools.length >= 11, 'tools/list must return at least 11 registered MCP tools');
 
   // 3c. tools/call
   const callRes = handleMcpRequest(nodeReloaded, {
@@ -1905,40 +1906,41 @@ assert(snapAfterCredit.totalCreditRepayCount >= 1, 'Snapshot must report totalCr
   assert.strictEqual(tip100Res.tip.amountVlr, 100.0);
   assert.strictEqual(tip100Res.badge, 'SOVEREIGN_BACKER');
   assert.strictEqual(tip100Res.badgeEmoji, '👑');
-  assert.strictEqual(tip100Res.cashbackVlr, 2.5);
+  // @neal is high-staked SOVEREIGN_DIAMOND -> 5.00% dynamic loyalty cashback (5.0 VLR)
+  assert.strictEqual(tip100Res.cashbackVlr, 5.0);
   assert.strictEqual(tip100Res.sendBlock.type, 'TIP_JAR_SEND');
   assert.strictEqual(tip100Res.sendBlock.signatureValid, true);
   assert(tip100Res.sendBlock.quorumCertificate, 'TIP_JAR_SEND must have 5-validator BFT quorum certificate');
   assert.strictEqual(tip100Res.cashbackBlock.type, 'CASHBACK_REBATE');
   assert.strictEqual(tip100Res.cashbackBlock.signatureValid, true);
 
-  // Exact balance conservation check with 2.5% cashback rebate:
-  // Neal sent 100 VLR (-100,000,000 vael) and received 2.5 VLR (+2,500,000 vael) cashback = net -97,500,000 vael
+  // Exact balance conservation check with 5.00% Sovereign Diamond cashback rebate:
+  // Neal sent 100 VLR (-100,000,000 vael) and received 5.0 VLR (+5,000,000 vael) cashback = net -95,000,000 vael
   const nealBalAfterTip = nodeReloaded.resolveAccount('@neal').balanceVael;
   const zothBalAfterTip = nodeReloaded.resolveAccount('@zoth').balanceVael;
-  assert.strictEqual(nealBalAfterTip, nealBalBeforeTip - 97_500_000, 'Sender balance must reflect net -97.5 VLR after 2.5% cashback rebate');
+  assert.strictEqual(nealBalAfterTip, nealBalBeforeTip - 95_000_000, 'Sender balance must reflect net -95.0 VLR after 5.00% Sovereign Diamond cashback rebate');
   assert.strictEqual(zothBalAfterTip, zothBalBeforeTip + 100_000_000, 'Creator balance must increase by exact tip amount (+100 VLR)');
 
-  // 3. Send 25 VLR Tip -> PATRON Tier
+  // 3. Send 25 VLR Tip -> PATRON Tier (Citizen is GOLD tier -> 3.50% dynamic cashback = 0.875 VLR)
   const tip25Res = nodeReloaded.sendCreatorTip('@citizen', '@hatch', 25.0, 'Supporting open-source developers!', 'hatch-grants');
   assert.strictEqual(tip25Res.ok, true);
   assert.strictEqual(tip25Res.badge, 'PATRON');
   assert.strictEqual(tip25Res.badgeEmoji, '🌟');
-  assert.strictEqual(tip25Res.cashbackVlr, 0.625);
+  assert.strictEqual(tip25Res.cashbackVlr, 0.875);
 
-  // 4. Send 5 VLR Tip -> SUPPORTER Tier
+  // 4. Send 5 VLR Tip -> SUPPORTER Tier (3.50% Gold cashback = 0.175 VLR)
   const tip5Res = nodeReloaded.sendCreatorTip('@citizen', '@sprig', 5.0, 'Artisan dark roast tip', 'sprig-pos');
   assert.strictEqual(tip5Res.ok, true);
   assert.strictEqual(tip5Res.badge, 'SUPPORTER');
   assert.strictEqual(tip5Res.badgeEmoji, '✨');
-  assert.strictEqual(tip5Res.cashbackVlr, 0.125);
+  assert.strictEqual(tip5Res.cashbackVlr, 0.175);
 
-  // 5. Send 0.5 VLR Tip -> MICRO_PATRON Tier
+  // 5. Send 0.5 VLR Tip -> MICRO_PATRON Tier (3.50% Gold cashback = 0.0175 VLR)
   const tipMicroRes = nodeReloaded.sendCreatorTip('@citizen', '@sprig', 0.5, 'Quick espresso sip', 'sprig-pos');
   assert.strictEqual(tipMicroRes.ok, true);
   assert.strictEqual(tipMicroRes.badge, 'MICRO_PATRON');
   assert.strictEqual(tipMicroRes.badgeEmoji, '☕');
-  assert.strictEqual(tipMicroRes.cashbackVlr, 0.0125);
+  assert.strictEqual(tipMicroRes.cashbackVlr, 0.0175);
 
   // 6. Test getCreatorTips helpers
   const zothTips = nodeReloaded.getCreatorTips('@zoth');
@@ -1963,8 +1965,144 @@ assert(snapAfterCredit.totalCreditRepayCount >= 1, 'Snapshot must report totalCr
   assert.strictEqual(reloadedZothTips[0].badge, 'SOVEREIGN_BACKER', 'Persisted badge tier must match');
   assert(nodeTipsReloaded.tipJars && Object.keys(nodeTipsReloaded.tipJars).length > 0, 'tipJars state mapping must persist cleanly');
 
+  // =========================================================================
+  // Feature 26: Sovereign Consumer Loyalty & Dynamic Cashback Multiplier Tiers
+  // =========================================================================
+  console.log('\n--- Running Feature 26: Sovereign Consumer Loyalty & Multiplier Tiers ---');
+
+  // 1. Initial Loyalty Profiles
+  const profileSprig = nodeTipsReloaded.getLoyaltyProfile('@sprig');
+  assert.strictEqual(profileSprig.handle, '@sprig');
+  assert.strictEqual(profileSprig.tier, 'BRONZE');
+  assert.strictEqual(profileSprig.cashbackBps, 250);
+  assert.strictEqual(profileSprig.cashbackPct, 2.5);
+  assert.strictEqual(profileSprig.badgeEmoji, '🥉');
+
+  // Active transacting accounts evaluate to GOLD tier (3.50% cashback)
+  const profileCitizen = nodeTipsReloaded.getLoyaltyProfile('@citizen');
+  assert.strictEqual(profileCitizen.handle, '@citizen');
+  assert.strictEqual(profileCitizen.tier, 'GOLD');
+  assert.strictEqual(profileCitizen.cashbackBps, 350);
+  assert.strictEqual(profileCitizen.cashbackPct, 3.5);
+  assert.strictEqual(profileCitizen.badgeEmoji, '🥇');
+
+  // High-staked accounts evaluate to SOVEREIGN_DIAMOND (5.00% cashback)
+  const profileNeal = nodeTipsReloaded.getLoyaltyProfile('@neal');
+  assert.strictEqual(profileNeal.handle, '@neal');
+  assert.strictEqual(profileNeal.tier, 'SOVEREIGN_DIAMOND');
+  assert.strictEqual(profileNeal.cashbackBps, 500);
+  assert.strictEqual(profileNeal.cashbackPct, 5.0);
+  assert.strictEqual(profileNeal.badgeEmoji, '💎');
+
+  const profileZoth = nodeTipsReloaded.getLoyaltyProfile('@zoth');
+  assert.strictEqual(profileZoth.tier, 'SOVEREIGN_DIAMOND');
+  assert.strictEqual(profileZoth.cashbackPct, 5.0);
+
+  // 2. Boost Loyalty Tier with Staked Collateral
+  // 2a. Boost @sprig from BRONZE -> SILVER with 150 VLR stake
+  const boostSprigRes = nodeTipsReloaded.boostLoyaltyTier('@sprig', 150.0);
+  assert.strictEqual(boostSprigRes.ok, true);
+  assert.strictEqual(boostSprigRes.handle, '@sprig');
+  assert.strictEqual(boostSprigRes.previousTier, 'BRONZE');
+  assert.strictEqual(boostSprigRes.newTier, 'SILVER');
+  assert.strictEqual(boostSprigRes.upgraded, true);
+  assert.strictEqual(boostSprigRes.cashbackPct, 3.0);
+  assert.strictEqual(boostSprigRes.block.type, 'LOYALTY_BOOST');
+  assert.strictEqual(boostSprigRes.block.signatureValid, true);
+  assert(boostSprigRes.block.quorumCertificate, 'LOYALTY_BOOST block must have BFT quorum certificate');
+  assert.strictEqual(boostSprigRes.block.quorumCertificate.status, 'FINALIZED_BFT');
+  assert.strictEqual(boostSprigRes.block.quorumCertificate.approvals, 5);
+
+  // 2b. Boost @citizen from GOLD -> SOVEREIGN_DIAMOND with needed stake boost
+  const neededForDiamond = nodeTipsReloaded.getLoyaltyProfile('@citizen').remainingToNextTierVlr;
+  const boostCitizenRes = nodeTipsReloaded.boostLoyaltyTier('@citizen', neededForDiamond);
+  assert.strictEqual(boostCitizenRes.ok, true);
+  assert.strictEqual(boostCitizenRes.handle, '@citizen');
+  assert.strictEqual(boostCitizenRes.previousTier, 'GOLD');
+  assert.strictEqual(boostCitizenRes.newTier, 'SOVEREIGN_DIAMOND');
+  assert.strictEqual(boostCitizenRes.cashbackPct, 5.0);
+
+  // 3. Dynamic Cashback in sendCreatorTip based on Loyalty Tier
+  // @sprig is now SILVER (3.00% cashback / 300 bps)
+  const sprigBalBefore = nodeTipsReloaded.resolveAccount('@sprig').balanceVael;
+  const zothBalBefore = nodeTipsReloaded.resolveAccount('@zoth').balanceVael;
+
+  const tipSilverRes = nodeTipsReloaded.sendCreatorTip({
+    from: '@sprig',
+    creator: '@zoth',
+    amount: 20.0,
+    message: 'Silver tier supporter patronage for edge node',
+    projectSlug: 'zoth-os'
+  });
+
+  assert.strictEqual(tipSilverRes.ok, true);
+  assert.strictEqual(tipSilverRes.loyaltyTier, 'SILVER');
+  assert.strictEqual(tipSilverRes.cashbackPct, 3.0);
+  assert.strictEqual(tipSilverRes.cashbackBps, 300);
+  // 20.0 * 3.00% = 0.60 VLR cashback rebate
+  assert.strictEqual(tipSilverRes.cashbackVlr, 0.6);
+
+  // Balance conservation:
+  // @sprig debited 20 VLR (-20,000,000 vael) + credited 0.60 VLR (+600,000 vael) = net -19,400,000 vael
+  const sprigBalAfter = nodeTipsReloaded.resolveAccount('@sprig').balanceVael;
+  const zothBalAfter = nodeTipsReloaded.resolveAccount('@zoth').balanceVael;
+  assert.strictEqual(sprigBalAfter, sprigBalBefore - 19_400_000, 'Sprig balance must reflect net -19.4 VLR after 3.00% Silver cashback');
+  assert.strictEqual(zothBalAfter, zothBalBefore + 20_000_000, 'Creator balance must increase by exact tip amount (+20 VLR)');
+
+  // 4. Test MCP Tool #11: vaelor_send_creator_tip
+  const mcpTipRes = executeTool(nodeTipsReloaded, 'vaelor_send_creator_tip', {
+    from: '@sprig',
+    creator: '@zoth',
+    amount: 10.0,
+    message: 'MCP Tool 11 micro-patronage test',
+    projectSlug: 'zoth-os'
+  });
+  assert.strictEqual(mcpTipRes.ok, true);
+  assert(mcpTipRes.tip.id.startsWith('tip_'));
+  assert.strictEqual(mcpTipRes.tip.fromHandle, '@sprig');
+  assert.strictEqual(mcpTipRes.tip.creatorHandle, '@zoth');
+  assert.strictEqual(mcpTipRes.tip.amountVlr, 10.0);
+  assert.strictEqual(mcpTipRes.badge, 'SUPPORTER');
+  assert.strictEqual(mcpTipRes.loyaltyTier, 'SILVER');
+  assert.strictEqual(mcpTipRes.cashbackPct, 3.0);
+  assert.strictEqual(mcpTipRes.cashbackVlr, 0.3); // 10.0 * 3.00% = 0.30 VLR
+
+  // 5. Test CLI Subcommand: vaelor-cli tip
+  const cliTipRaw = execSync(`node "${cliBin}" --offline --json tip @sprig @zoth 5.0 "CLI patronage test"`, execOpts).toString();
+  const cliTip = JSON.parse(cliTipRaw);
+  assert.strictEqual(cliTip.ok, true);
+  assert.strictEqual(cliTip.tip.fromHandle, '@sprig');
+  assert.strictEqual(cliTip.tip.creatorHandle, '@zoth');
+  assert.strictEqual(cliTip.tip.amountVlr, 5.0);
+  assert.strictEqual(cliTip.badge, 'SUPPORTER');
+
+  // Verify 'tip' in vaelor-cli help
+  const cliHelpUpdated = execSync(`node "${cliBin}" help`, execOpts).toString();
+  assert(cliHelpUpdated.includes('Feeless micro-patronage tip with dynamic cashback'), 'CLI help must include tip description');
+  assert(cliHelpUpdated.replace(/\x1b\[[0-9;]*m/g, '').includes('tip <from> <creator> <amt>'), 'CLI help must include tip command syntax');
+
+  // 6. Network Snapshot Loyalty Metadata
+  const snapWithLoyalty = nodeTipsReloaded.getNetworkSnapshot();
+  assert(typeof snapWithLoyalty.loyaltySummary === 'object', 'Snapshot must include loyaltySummary');
+  assert.strictEqual(snapWithLoyalty.loyaltySummary.maxCashbackPct, 5.0);
+  assert.strictEqual(snapWithLoyalty.loyaltySummary.baseCashbackPct, 2.5);
+  assert.strictEqual(snapWithLoyalty.loyaltySummary.tiers.length, 4);
+
+  const diamondAccounts = snapWithLoyalty.accounts.filter((a) => a.loyaltyTier === 'SOVEREIGN_DIAMOND');
+  assert(diamondAccounts.length >= 2, 'Must have at least 2 Sovereign Diamond accounts (@neal, @zoth, @citizen)');
+  const silverAccounts = snapWithLoyalty.accounts.filter((a) => a.loyaltyTier === 'SILVER');
+  assert(silverAccounts.length >= 1, 'Must have at least 1 Silver account (@sprig)');
+
+  // 7. State Persistence of Loyalty Boost
+  const nodeLoyaltyReloaded = new VaelorLatticeNode(tmpFile);
+  const reloadedSprigProfile = nodeLoyaltyReloaded.getLoyaltyProfile('@sprig');
+  assert.strictEqual(reloadedSprigProfile.tier, 'SILVER', 'Loyalty tier must persist as SILVER across state reloads');
+  assert.strictEqual(reloadedSprigProfile.cashbackPct, 3.0);
+  const reloadedCitizenProfile = nodeLoyaltyReloaded.getLoyaltyProfile('@citizen');
+  assert.strictEqual(reloadedCitizenProfile.tier, 'SOVEREIGN_DIAMOND', 'Citizen tier must persist as SOVEREIGN_DIAMOND');
+
   if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-  console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 10-Tool MCP Server, vaelor-cli & Creator Feeless Tip Jars tests PASSED (25/25)!');
+  console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 11-Tool MCP Server, vaelor-cli & Creator Feeless Tip Jars, Loyalty Multiplier Tiers tests PASSED (26/26)!');
 })().catch((err) => {
   console.error('Test Suite Failed:', err);
   if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);

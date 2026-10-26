@@ -3564,6 +3564,7 @@
               <option value="vaelor_draw_credit_bnpl">8. vaelor_draw_credit_bnpl — 30-Day 0% APR BNPL Merchant Checkout</option>
               <option value="vaelor_post_agent_bounty">9. vaelor_post_agent_bounty — Autonomous AI Agent M2M Micro-Contract</option>
               <option value="vaelor_send_shielded">10. vaelor_send_shielded — Confidential Pedersen Commitment Transfer</option>
+              <option value="vaelor_send_creator_tip">11. vaelor_send_creator_tip — Feeless Micro-Patronage + Dynamic Cashback</option>
             </select>
           </div>
 
@@ -3602,6 +3603,18 @@
             <span class="badge" style="background:rgba(245,197,66,0.2);color:var(--gold);border:1px solid rgba(245,197,66,0.5);">👑 SOVEREIGN_BACKER (≥100 ◈)</span>
             <span class="badge" style="background:rgba(168,85,247,0.2);color:#c084fc;border:1px solid rgba(168,85,247,0.5);">🌟 PATRON (≥25 ◈)</span>
             <span class="badge" style="background:rgba(6,182,212,0.2);color:#38bdf8;border:1px solid rgba(6,182,212,0.5);">✨ SUPPORTER (≥1 ◈)</span>
+          </div>
+
+          <div id="loyaltyTierPillContainer" style="display:flex;align-items:center;justify-content:space-between;background:rgba(245,197,66,0.08);border:1px solid rgba(245,197,66,0.3);border-radius:10px;padding:8px 12px;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span id="activeLoyaltyTierBadge" class="badge" style="background:rgba(245,197,66,0.25);color:var(--gold);border:1px solid rgba(245,197,66,0.6);">
+                🥉 BRONZE (2.50% Cashback)
+              </span>
+              <span id="loyaltyPerkSummary" style="font-size:0.75rem;color:var(--muted);">Default Supporter Tier</span>
+            </div>
+            <button type="button" id="boostLoyaltyTierBtn" class="btn btn-outline" style="padding:4px 10px;font-size:0.75rem;border-color:var(--gold);color:var(--gold);">
+              💎 Boost Loyalty Tier
+            </button>
           </div>
 
           <form id="creatorTipForm">
@@ -7681,7 +7694,10 @@
         else if (amt >= 25) { badge = 'PATRON'; badgeEmoji = '🌟'; }
         else if (amt >= 1) { badge = 'SUPPORTER'; badgeEmoji = '✨'; }
 
-        const cashbackVlr = +(amt * 0.025).toFixed(4);
+        const loyaltyTier = sender.loyaltyTier || ((sender.stakedBalanceVlr || 0) >= 2500 ? 'SOVEREIGN_DIAMOND' : (sender.stakedBalanceVlr || 0) >= 500 ? 'GOLD' : (sender.stakedBalanceVlr || 0) >= 100 ? 'SILVER' : 'BRONZE');
+        const cashbackBps = loyaltyTier === 'SOVEREIGN_DIAMOND' ? 500 : loyaltyTier === 'GOLD' ? 350 : loyaltyTier === 'SILVER' ? 300 : 250;
+        const cashbackPct = cashbackBps / 100;
+        const cashbackVlr = +(amt * (cashbackBps / 10000)).toFixed(4);
 
         sender.balanceVlr = +(sender.balanceVlr - amt + cashbackVlr).toFixed(4);
         sender.totalCashbackEarnedVlr = +((sender.totalCashbackEarnedVlr || 0) + cashbackVlr).toFixed(4);
@@ -7701,7 +7717,9 @@
           badge,
           badgeEmoji,
           cashbackVlr,
-          cashbackBps: 250,
+          cashbackBps,
+          cashbackPct,
+          loyaltyTier,
           timestamp: new Date().toISOString(),
           sendBlockHash
         };
@@ -7759,10 +7777,84 @@
 
         localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
         networkSnapshot = snap;
-        return { ok: true, tip: tipEntry, tipEntry, badge, badgeEmoji, cashbackVlr, sendBlock: tipBlk, cashbackBlock: cbBlk, snapshot: snap };
+        return { ok: true, tip: tipEntry, tipEntry, badge, badgeEmoji, cashbackVlr, cashbackPct, loyaltyTier, sendBlock: tipBlk, cashbackBlock: cbBlk, snapshot: snap };
       }
 
-      // 10-Tool MCP Server Client Fallback
+      // Feature 26: Sovereign Loyalty & Multiplier Tiers Fallback
+      const loyaltyMatch = endpoint.match(/^\/api\/loyalty\/([^/]+)$/);
+      if (loyaltyMatch && method === 'GET') {
+        const handle = decodeURIComponent(loyaltyMatch[1]);
+        const acc = snap.accounts.find((a) => a.handle.toLowerCase() === handle.toLowerCase()) || snap.accounts[0];
+        const tier = acc.loyaltyTier || ((acc.stakedBalanceVlr || 0) >= 2500 ? 'SOVEREIGN_DIAMOND' : (acc.stakedBalanceVlr || 0) >= 500 ? 'GOLD' : (acc.stakedBalanceVlr || 0) >= 100 ? 'SILVER' : 'BRONZE');
+        const cbBps = tier === 'SOVEREIGN_DIAMOND' ? 500 : tier === 'GOLD' ? 350 : tier === 'SILVER' ? 300 : 250;
+        return {
+          ok: true,
+          handle: acc.handle,
+          profile: {
+            handle: acc.handle,
+            tier,
+            cashbackBps: cbBps,
+            cashbackPct: cbBps / 100,
+            badgeEmoji: tier === 'SOVEREIGN_DIAMOND' ? '💎' : tier === 'GOLD' ? '🥇' : tier === 'SILVER' ? '🥈' : '🥉',
+            score: (acc.stakedBalanceVlr || 0) + (acc.balanceVlr || 0)
+          },
+          snapshot: snap
+        };
+      }
+
+      if (endpoint === '/api/loyalty/boost' && method === 'POST' && body) {
+        const handle = body.handle || body.caller || activeHandle;
+        const boostAmt = Number(body.stakeBoostVlr || body.amount || 0);
+        const acc = snap.accounts.find((a) => a.handle.toLowerCase() === handle.toLowerCase()) || snap.accounts[0];
+        if (boostAmt > 0 && (acc.balanceVlr || 0) >= boostAmt) {
+          acc.balanceVlr = +(acc.balanceVlr - boostAmt).toFixed(4);
+          acc.stakedBalanceVlr = +((acc.stakedBalanceVlr || 0) + boostAmt).toFixed(4);
+        }
+        const score = (acc.stakedBalanceVlr || 0) + (acc.loyaltyVolumeVlr || 0);
+        let newTier = 'BRONZE';
+        let emoji = '🥉';
+        let cbBps = 250;
+        if (score >= 2500) { newTier = 'SOVEREIGN_DIAMOND'; emoji = '💎'; cbBps = 500; }
+        else if (score >= 500) { newTier = 'GOLD'; emoji = '🥇'; cbBps = 350; }
+        else if (score >= 100) { newTier = 'SILVER'; emoji = '🥈'; cbBps = 300; }
+
+        acc.loyaltyTier = newTier;
+        acc.loyaltyCashbackPct = cbBps / 100;
+        acc.loyaltyBadgeEmoji = emoji;
+
+        const h = await pseudoSha256(handle + newTier + Date.now());
+        const blk = {
+          hash: '000' + h.slice(3),
+          handle: acc.handle,
+          type: 'LOYALTY_BOOST',
+          height: (acc.blockHeight || 1) + 1,
+          balanceAfterVlr: acc.balanceVlr,
+          finalityMs: 9.1,
+          data: {
+            newTier,
+            badgeEmoji: emoji,
+            cashbackPct: cbBps / 100,
+            cashbackBps: cbBps,
+            stakeBoostVlr: boostAmt
+          },
+          timestamp: new Date().toISOString()
+        };
+        snap.recentBlocks.unshift(blk);
+        snap.totalBlocks += 1;
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return {
+          ok: true,
+          handle: acc.handle,
+          newTier,
+          cashbackPct: cbBps / 100,
+          badgeEmoji: emoji,
+          block: blk,
+          snapshot: snap
+        };
+      }
+
+      // 11-Tool MCP Server Client Fallback
       if (endpoint === '/api/mcp/call' && method === 'POST' && body) {
         const toolName = body.tool || body.name || (body.params && body.params.name) || 'vaelor_network_status';
         const toolArgs = body.arguments || body.args || (body.params && body.params.arguments) || {};
@@ -7802,6 +7894,14 @@
             phishingRisk: h.includes('0') || h.includes('1') ? 'MODERATE_SUSPICION' : 'LOW_RISK',
             merchantCategory: match ? match.category : 'Community Peer'
           };
+        } else if (toolName === 'vaelor_send_creator_tip') {
+          const from = toolArgs.from || activeHandle;
+          const creator = toolArgs.creator || '@sprig';
+          const amt = Number(toolArgs.amount || toolArgs.amountVlr || 5.0);
+          const msg = toolArgs.message || 'Feeless tip';
+          const proj = toolArgs.projectSlug || 'zoth-os';
+          const tipRes = await apiCall('/api/tips/send', 'POST', { from, creator, amount: amt, message: msg, projectSlug: proj });
+          result = tipRes;
         } else {
           result = {
             ok: true,
@@ -7938,6 +8038,44 @@
         if (inhOwner) inhOwner.value = currentAcc.handle;
         const crdB = document.getElementById('creditBorrowerInput');
         if (crdB) crdB.value = currentAcc.handle;
+        const tipFrom = document.getElementById('tipFromInput');
+        if (tipFrom) tipFrom.value = currentAcc.handle;
+
+        const loyaltyBadgeEl = document.getElementById('activeLoyaltyTierBadge');
+        const loyaltyPerkEl = document.getElementById('loyaltyPerkSummary');
+        if (loyaltyBadgeEl) {
+          const tier = currentAcc.loyaltyTier || 'BRONZE';
+          const emoji = currentAcc.loyaltyBadgeEmoji || (tier === 'SOVEREIGN_DIAMOND' ? '💎' : tier === 'GOLD' ? '🥇' : tier === 'SILVER' ? '🥈' : '🥉');
+          const cbPct = currentAcc.loyaltyCashbackPct || (tier === 'SOVEREIGN_DIAMOND' ? 5.00 : tier === 'GOLD' ? 3.50 : tier === 'SILVER' ? 3.00 : 2.50);
+          loyaltyBadgeEl.innerHTML = `${emoji} ${tier.replace('_', ' ')} (${Number(cbPct).toFixed(2)}% Cashback)`;
+          if (tier === 'SOVEREIGN_DIAMOND') {
+            loyaltyBadgeEl.style.background = 'rgba(56, 189, 248, 0.25)';
+            loyaltyBadgeEl.style.color = '#38bdf8';
+            loyaltyBadgeEl.style.borderColor = 'rgba(56, 189, 248, 0.6)';
+          } else if (tier === 'GOLD') {
+            loyaltyBadgeEl.style.background = 'rgba(245, 197, 66, 0.25)';
+            loyaltyBadgeEl.style.color = 'var(--gold)';
+            loyaltyBadgeEl.style.borderColor = 'rgba(245, 197, 66, 0.6)';
+          } else if (tier === 'SILVER') {
+            loyaltyBadgeEl.style.background = 'rgba(226, 232, 240, 0.25)';
+            loyaltyBadgeEl.style.color = '#e2e8f0';
+            loyaltyBadgeEl.style.borderColor = 'rgba(226, 232, 240, 0.6)';
+          } else {
+            loyaltyBadgeEl.style.background = 'rgba(245, 197, 66, 0.25)';
+            loyaltyBadgeEl.style.color = 'var(--gold)';
+            loyaltyBadgeEl.style.borderColor = 'rgba(245, 197, 66, 0.6)';
+          }
+        }
+        if (loyaltyPerkEl) {
+          const tier = currentAcc.loyaltyTier || 'BRONZE';
+          loyaltyPerkEl.textContent = tier === 'SOVEREIGN_DIAMOND'
+            ? 'Top Tier: Max 5.00% Patronage Cashback'
+            : tier === 'GOLD'
+            ? 'Gold Tier: 3.50% Patronage Cashback'
+            : tier === 'SILVER'
+            ? 'Silver Tier: 3.00% Patronage Cashback'
+            : 'Default Supporter Tier (2.50%)';
+        }
       }
 
       // Render Recent Blocks
@@ -8026,6 +8164,10 @@
           ? `0% APR Revolving Credit Draw: Borrowed <strong>${b.data.amountVlr} ◈</strong> ${b.data.recipient ? `(BNPL checkout to <strong>${b.data.recipient}</strong>)` : '(Liquid Credit Facility)'} — "${b.data.memo || ''}"`
           : b.type === 'CREDIT_REPAY'
           ? `Credit Line Repayment: Repaid <strong>${b.data.amountVlr} ◈</strong> (Remaining balance: ${b.data.remainingDrawnCreditVlr || 0} ◈, On-Lattice Score: <strong>${b.data.creditScoreBoost || '+15 Points'}</strong>)`
+          : b.type === 'TIP_JAR_SEND'
+          ? `Feeless Micro-Patronage: Sent <strong>${b.data.amountVlr} ◈</strong> to <strong>${b.data.creatorHandle}</strong> (${b.data.badgeEmoji || '☕'} ${b.data.badge || 'SUPPORTER'}) — Earned <strong>+${b.data.cashbackVlr} ◈</strong> (${b.data.cashbackPct !== undefined ? b.data.cashbackPct : '2.50'}%) Instant Loyalty Cashback`
+          : b.type === 'LOYALTY_BOOST'
+          ? `Sovereign Loyalty Boost: <strong>${b.handle}</strong> boosted to <strong>${b.data.badgeEmoji || '💎'} ${(b.data.newTier || b.data.tier || 'BRONZE').replace('_', ' ')}</strong> (${b.data.cashbackPct}% Cashback) with ${b.data.stakeBoostVlr || 0} ◈ stake boost`
           : `Account Chain Event (${b.type}) on ${b.handle}`;
 
         div.innerHTML = `
@@ -11867,6 +12009,25 @@
             name: 'vaelor_send_shielded',
             description: 'Execute a confidential shielded transfer using Pedersen Commitments with optional selective auditor view-key disclosure.'
           }
+        },
+        vaelor_send_creator_tip: {
+          cli: 'vaelor-cli tip @citizen @sprig 25.0 "Patronage for artisan cold brew"',
+          args: '{\n  "from": "@citizen",\n  "creator": "@sprig",\n  "amount": 25.0,\n  "message": "Patronage for artisan cold brew",\n  "projectSlug": "zoth-os"\n}',
+          schema: {
+            name: 'vaelor_send_creator_tip',
+            description: 'Send feeless micro-patronage tips to open-source creators/merchants with zero gas and earn loyalty tier cashback rebates.',
+            parameters: {
+              type: 'object',
+              properties: {
+                from: { type: 'string', description: 'Sender @handle or vlr1_ address' },
+                creator: { type: 'string', description: 'Creator or merchant @handle or vlr1_ address' },
+                amount: { type: 'number', description: 'Amount of VLR to tip' },
+                message: { type: 'string', description: 'Optional patron memo / appreciation message' },
+                projectSlug: { type: 'string', description: 'Project or cause slug' }
+              },
+              required: ['from', 'creator', 'amount']
+            }
+          }
         }
       };
 
@@ -12003,7 +12164,7 @@
                     Sent <strong>${amount} ◈ VLR</strong> to <strong>${creator}</strong> • Patronage Badge: <strong>${res.badgeEmoji || ''} ${res.badge}</strong>
                   </div>
                   <div style="font-size:0.75rem;color:#6ee7b7;margin-top:2px;">
-                    ✓ Credited <strong>+${(res.cashbackVlr !== undefined ? res.cashbackVlr : amount * 0.025).toFixed(4)} ◈</strong> (2.5%) Instant Supporter Cashback Rebate ($0.00 Gas)!
+                    ✓ Credited <strong>+${(res.cashbackVlr !== undefined ? res.cashbackVlr : amount * 0.025).toFixed(4)} ◈</strong> (${(res.cashbackPct !== undefined ? Number(res.cashbackPct).toFixed(2) : '2.50')}%) Instant Supporter Cashback Rebate ($0.00 Gas)!
                   </div>
                 `;
               }
@@ -12021,8 +12182,43 @@
           } finally {
             if (submitBtn) {
               submitBtn.disabled = false;
-              submitBtn.textContent = '🎁 Send Feeless Micro-Tip (+2.5% Instant Cashback)';
+              submitBtn.textContent = '🎁 Send Feeless Micro-Tip (+ Loyalty Cashback)';
             }
+          }
+        });
+      }
+
+      // 💎 Boost Loyalty Tier Action
+      const boostLoyaltyTierBtn = document.getElementById('boostLoyaltyTierBtn');
+      if (boostLoyaltyTierBtn) {
+        boostLoyaltyTierBtn.addEventListener('click', async () => {
+          const originalText = boostLoyaltyTierBtn.textContent;
+          boostLoyaltyTierBtn.disabled = true;
+          boostLoyaltyTierBtn.textContent = '⏳ Boosting Tier...';
+          try {
+            const res = await apiCall('/api/loyalty/boost', 'POST', {
+              handle: activeHandle,
+              stakeBoostVlr: 150.0
+            });
+            if (res && res.ok) {
+              boostLoyaltyTierBtn.textContent = '✓ Boosted to ' + (res.newTier || 'SILVER').replace('_', ' ') + '!';
+              boostLoyaltyTierBtn.style.borderColor = '#34d399';
+              boostLoyaltyTierBtn.style.color = '#34d399';
+              animatedArcs.push({ fromIdx: 0, toIdx: 2, color: '#38bdf8', progress: 0 });
+              renderSnapshot();
+              setTimeout(() => {
+                boostLoyaltyTierBtn.textContent = originalText;
+                boostLoyaltyTierBtn.disabled = false;
+                boostLoyaltyTierBtn.style.borderColor = '';
+                boostLoyaltyTierBtn.style.color = '';
+              }, 2200);
+            } else {
+              throw new Error((res && res.error) || 'Failed to boost loyalty tier');
+            }
+          } catch (err) {
+            alert('Loyalty Tier Boost: ' + err.message);
+            boostLoyaltyTierBtn.disabled = false;
+            boostLoyaltyTierBtn.textContent = originalText;
           }
         });
       }

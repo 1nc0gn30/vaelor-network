@@ -364,8 +364,50 @@ Vaelor eliminates credit card interchange fees (2.9% + 30¢) on micro-donations 
   - `🌟 PATRON`: $\ge 25$ ◈ VLR
   - `✨ SUPPORTER`: $\ge 1$ ◈ VLR
   - `☕ MICRO_PATRON`: $< 1$ ◈ VLR
-- **Instant 2.5% Buyer Cashback Rebate**: Automatically mints a `CASHBACK_REBATE` micro-block returning 2.5% liquid VLR back into the supporter's wallet.
+- **Instant Dynamic Loyalty Cashback Rebate**: Automatically mints a `CASHBACK_REBATE` micro-block returning dynamic cashback (2.50% - 5.00%) liquid VLR back into the supporter's wallet based on their Sovereign Loyalty Tier.
 - **On-Lattice Patronage Wall Feed**: Real-time immutable record of open-source grants and creator patronage across `@zoth`, `@sprig`, and `@hatch`.
+
+---
+
+## 💎 Sovereign Consumer Loyalty & Dynamic Cashback Multipliers (`LOYALTY_BOOST`)
+
+Vaelor Wave 19 introduces protocol-level consumer loyalty and cashback multiplier tiers that automatically enhance supporter rewards on every creator tip, merchant checkout, and POS smart receipt:
+
+| Loyalty Tier | Minimum Volume / Stake | Instant Cashback Rebate | Perks & Network Standing |
+| :--- | :--- | :--- | :--- |
+| 🥉 **BRONZE** | $0\text{ ◈ VLR}$ | **2.50%** (250 bps) | Baseline feeless micro-transfers, sub-20ms finality |
+| 🥈 **SILVER** | $\ge 100\text{ ◈ VLR}$ | **3.00%** (300 bps) | Enhanced 0% APR credit limit (+500 ◈), verified directory badge |
+| 🥇 **GOLD** | $\ge 500\text{ ◈ VLR}$ | **3.50%** (350 bps) | 8.5% APY savings vault accelerator, priority M2M AI bounty settlement |
+| 💎 **SOVEREIGN_DIAMOND** | $\ge 2,500\text{ ◈ VLR}$ | **5.00%** (500 bps) | Max 5% cashback, VIP credit facility, quorum endorsement & wall attestation |
+
+Supporters can view their active tier directly in the Tip Jar UI and execute a 1-click `[💎 Boost Loyalty Tier]` action (`POST /api/loyalty/boost`) which appends an Ed25519-signed `LOYALTY_BOOST` micro-block finalized by 5-validator BFT quorum.
+
+---
+
+## 🤖 11-Tool Model Context Protocol (MCP) Server & CLI
+
+Vaelor exposes an official 11-tool Model Context Protocol server enabling Cursor, Claude Code, Windsurf, and autonomous AI agents to interact with the Account-Lattice:
+
+- `vaelor_network_status`: Circulating supply, 5-validator BFT quorum status, savings TVL, gas saved.
+- `vaelor_account_balance`: Liquid balance, staked savings, credit score, recent blocks.
+- `vaelor_send_feeless`: Instant feeless transfer (<20ms, $0.00 gas).
+- `vaelor_verify_handle_safety`: Homoglyph & Levenshtein anti-phishing defense.
+- `vaelor_create_smart_receipt`: Itemized cryptographic smart receipt with 365d warranty.
+- `vaelor_mine_pouw`: Proof-of-Useful-Work computational audit reward minting.
+- `vaelor_stake_savings`: 8.5% APY zero-lockup compute vault deposit.
+- `vaelor_draw_credit_bnpl`: 30-day 0% APR revolving credit / BNPL checkout.
+- `vaelor_post_agent_bounty`: Autonomous AI agent M2M micro-contract escrow.
+- `vaelor_send_shielded`: Confidential transfer using Pedersen commitments.
+- `vaelor_send_creator_tip`: Feeless micro-patronage with dynamic loyalty cashback rebate.
+
+### Sovereign CLI: `vaelor-cli tip`
+```bash
+# Send feeless tip with dynamic cashback rebate
+vaelor-cli tip @citizen @sprig 25.0 "Patronage for artisan cold brew"
+
+# Machine-readable JSON output
+vaelor-cli --json tip @citizen @sprig 25.0 "Patronage for artisan cold brew"
+```
 
 ---
 
@@ -373,7 +415,7 @@ Vaelor eliminates credit card interchange fees (2.9% + 30¢) on micro-donations 
 
 ### 1. Run the Cryptographic & DAG Verification Suite
 
-The comprehensive automated test suite validates all 25 features, including Ed25519 signatures, Pedersen commitments, 5-Validator BFT Quorum certificates, credit line underwriting, drop-in SDK, 10 MCP tools, `vaelor-cli`, and feeless creator tip jars:
+The comprehensive automated test suite validates all 26 features, including Ed25519 signatures, Pedersen commitments, 5-Validator BFT Quorum certificates, credit line underwriting, drop-in SDK, 11 MCP tools, `vaelor-cli`, creator feeless tip jars, and dynamic loyalty cashback tiers:
 
 ```bash
 cd /home/zoth/NullAITech/vaelor-network
@@ -396,7 +438,9 @@ Testing Feature 23: Drop-In 1-Line Merchant POS SDK (VaelorPay)...
 Testing Feature 24: 10-Tool Vaelor L1 MCP Server & Sovereign Terminal CLI...
 
 --- Running Feature 25: Feeless Creator Tip Jars & Open-Source Patronage ---
-✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 10-Tool MCP Server, vaelor-cli & Creator Feeless Tip Jars tests PASSED (25/25)!
+
+--- Running Feature 26: Sovereign Consumer Loyalty & Multiplier Tiers ---
+✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 11-Tool MCP Server, vaelor-cli & Creator Feeless Tip Jars, Loyalty Multiplier Tiers tests PASSED (26/26)!
 ```
 
 ### 2. Launch the Vaelor Sovereign Node & Explorer

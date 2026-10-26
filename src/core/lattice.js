@@ -4998,12 +4998,14 @@ class VaelorLatticeNode {
       memo: `Feeless Tip from ${fromAcc.handle} (${badge})`
     });
 
-    // 3. Credit 2.5% instant buyer cashback rebate
-    const cashbackBps = 250; // 2.5%
+    // 3. Dynamic Cashback Rebate based on supporter's Sovereign Loyalty Tier (BRONZE: 2.5%, SILVER: 3.0%, GOLD: 3.5%, SOVEREIGN_DIAMOND: 5.0%)
+    const loyalty = this.getLoyaltyProfile(fromAcc.handle);
+    const cashbackBps = loyalty.cashbackBps || 250;
     const cashbackVael = Math.floor((amountVael * cashbackBps) / 10000);
     const cashbackVlr = +(cashbackVael / VAEL_PER_VLR).toFixed(4);
 
     fromAcc.balanceVael += cashbackVael;
+    fromAcc.totalCashbackEarnedVael = (fromAcc.totalCashbackEarnedVael || 0) + cashbackVael;
     this.state.totalCashbackDistributedVael = (this.state.totalCashbackDistributedVael || 0) + cashbackVael;
 
     const cashbackBlock = this._appendAccountBlock(fromAcc, 'CASHBACK_REBATE', {
@@ -5011,7 +5013,8 @@ class VaelorLatticeNode {
       creator: creatorAcc.handle,
       rebateBps: cashbackBps,
       cashbackVlr,
-      memo: `2.5% Instant Micro-Patronage Cashback for ${creatorAcc.handle} tip`
+      loyaltyTier: loyalty.tier,
+      memo: `${loyalty.cashbackPct.toFixed(2)}% Instant Micro-Patronage Cashback (${loyalty.tier}) for ${creatorAcc.handle} tip`
     });
 
     // 4. Record tip entry in this.tipJars
@@ -5026,6 +5029,8 @@ class VaelorLatticeNode {
       amountVael,
       badge,
       badgeEmoji,
+      loyaltyTier: loyalty.tier,
+      cashbackPct: loyalty.cashbackPct,
       message: msgArg || 'Thank you for your sovereign open-source work!',
       projectSlug: slugArg || 'zoth-os',
       txHash: sendBlock.hash,
@@ -5047,11 +5052,177 @@ class VaelorLatticeNode {
       tipEntry,
       badge,
       badgeEmoji,
+      loyaltyTier: loyalty.tier,
+      cashbackPct: loyalty.cashbackPct,
+      cashbackBps,
       sendBlock,
       receiveBlock,
       cashbackBlock,
       cashbackVlr,
       gasFeeUsd: '$0.00 Gas'
+    };
+  }
+
+  getLoyaltyProfile(handleInput) {
+    const handle = this.normalizeHandle(handleInput);
+    const acc = this.resolveAccount(handle);
+    if (!acc) throw new Error(`Account '${handle}' not found on lattice`);
+
+    // 1. Calculate cumulative tips sent by this account
+    const allTips = Object.values(this.state.tipJars || {});
+    const myTips = allTips.filter((t) => (t.from === acc.handle || t.fromHandle === acc.handle));
+    const cumulativeTipsVlr = myTips.reduce((sum, t) => sum + Number(t.amountVlr || 0), 0);
+
+    // 2. Calculate cumulative spend from account chain
+    let cumulativeSpendVlr = 0;
+    const chain = acc.chain || [];
+    for (const b of chain) {
+      if (b.type === 'SEND' || b.type === 'TIP_JAR_SEND' || b.type === 'SPLIT_SEND' || b.type === 'SMART_RECEIPT') {
+        const amt = b.data ? Number(b.data.amountVlr || b.data.grossVlr || b.data.totalAmountVlr || 0) : 0;
+        cumulativeSpendVlr += amt;
+      }
+    }
+    if (acc.totalCreditDrawnVael) {
+      cumulativeSpendVlr += +(acc.totalCreditDrawnVael / VAEL_PER_VLR);
+    }
+
+    // 3. Staked savings balance & explicit boost score
+    const stakedBalanceVlr = +((acc.stakedBalanceVael || 0) / VAEL_PER_VLR).toFixed(4);
+    const boostedVlr = Number(acc.loyaltyBoostScoreVlr || 0);
+
+    // Cumulative volume or stake metric
+    const volumeOrStakeScore = Math.max(cumulativeSpendVlr + cumulativeTipsVlr, stakedBalanceVlr) + boostedVlr;
+    const totalScoreVlr = +(cumulativeSpendVlr + cumulativeTipsVlr + stakedBalanceVlr + boostedVlr).toFixed(4);
+    const qualifyingMetric = Math.max(volumeOrStakeScore, totalScoreVlr);
+
+    // Dynamic tiers:
+    // BRONZE: 2.50% (Default for all accounts)
+    // SILVER: 3.00% (>= 100 VLR volume or stake)
+    // GOLD: 3.50% (>= 500 VLR volume or stake)
+    // SOVEREIGN_DIAMOND: 5.00% (>= 2,500 VLR volume or stake)
+    let tier = 'BRONZE';
+    let badgeEmoji = '🥉';
+    let cashbackBps = 250;
+    let cashbackPct = 2.50;
+    let nextTier = 'SILVER';
+    let nextTierThresholdVlr = 100.0;
+    let perks = [
+      '2.50% Instant Cashback on All Creator Tips & POS Receipts',
+      'Instant Feeless Micro-Transfers ($0.00 Gas Forever)',
+      'Sub-20ms 5-Validator BFT Quorum Finality'
+    ];
+
+    if (qualifyingMetric >= 2500.0) {
+      tier = 'SOVEREIGN_DIAMOND';
+      badgeEmoji = '💎';
+      cashbackBps = 500;
+      cashbackPct = 5.00;
+      nextTier = null;
+      nextTierThresholdVlr = 2500.0;
+      perks = [
+        '5.00% Maximum Diamond Cashback on All Creator Tips & POS Receipts',
+        'VIP 0% APR Revolving Credit Facility & Unlimited BNPL',
+        'Zero-Fee Dedicated Micro-Validator Quorum Endorsement',
+        'Gold & Diamond Founder Patronage Attestation on Lattice Wall'
+      ];
+    } else if (qualifyingMetric >= 500.0) {
+      tier = 'GOLD';
+      badgeEmoji = '🥇';
+      cashbackBps = 350;
+      cashbackPct = 3.50;
+      nextTier = 'SOVEREIGN_DIAMOND';
+      nextTierThresholdVlr = 2500.0;
+      perks = [
+        '3.50% Gold Multiplier Cashback on All Creator Tips & POS Receipts',
+        '8.5% APY Zero-Lockup Savings Vault Yield Accelerator',
+        'Priority M2M AI Compute Bounty Settlement'
+      ];
+    } else if (qualifyingMetric >= 100.0) {
+      tier = 'SILVER';
+      badgeEmoji = '🥈';
+      cashbackBps = 300;
+      cashbackPct = 3.00;
+      nextTier = 'GOLD';
+      nextTierThresholdVlr = 500.0;
+      perks = [
+        '3.00% Silver Multiplier Cashback on All Creator Tips & POS Receipts',
+        'Enhanced 0% APR Revolving Credit Limit Floor (+500 ◈)',
+        'Verified Merchant & Supporter Directory Badge'
+      ];
+    }
+
+    const remainingToNextTierVlr = nextTier ? Math.max(0, +(nextTierThresholdVlr - qualifyingMetric).toFixed(2)) : 0;
+
+    return {
+      handle: acc.handle,
+      displayName: acc.displayName || acc.handle,
+      tier,
+      badgeEmoji,
+      cashbackPct,
+      cashbackBps,
+      qualifyingMetric: +qualifyingMetric.toFixed(2),
+      totalScoreVlr,
+      stakedBalanceVlr,
+      cumulativeSpendVlr: +cumulativeSpendVlr.toFixed(2),
+      cumulativeTipsVlr: +cumulativeTipsVlr.toFixed(2),
+      boostedVlr: +boostedVlr.toFixed(2),
+      nextTier,
+      nextTierThresholdVlr,
+      remainingToNextTierVlr,
+      totalCashbackEarnedVlr: +((acc.totalCashbackEarnedVael || 0) / VAEL_PER_VLR).toFixed(4),
+      perks
+    };
+  }
+
+  boostLoyaltyTier(handleInput, stakeBoostVlr = 0) {
+    const handle = this.normalizeHandle(handleInput);
+    const acc = this.resolveAccount(handle);
+    if (!acc) throw new Error(`Account '${handle}' not found on lattice`);
+
+    const boostAmt = Number(stakeBoostVlr);
+    const oldProfile = this.getLoyaltyProfile(acc.handle);
+
+    if (boostAmt > 0) {
+      const boostVael = Math.round(boostAmt * VAEL_PER_VLR);
+      if (acc.balanceVael >= boostVael) {
+        acc.balanceVael -= boostVael;
+        acc.stakedBalanceVael = (acc.stakedBalanceVael || 0) + boostVael;
+      }
+      acc.loyaltyBoostScoreVlr = (acc.loyaltyBoostScoreVlr || 0) + boostAmt;
+    } else {
+      const targetThreshold = oldProfile.nextTierThresholdVlr || 100.0;
+      const needed = Math.max(100.0, targetThreshold - oldProfile.qualifyingMetric);
+      acc.loyaltyBoostScoreVlr = (acc.loyaltyBoostScoreVlr || 0) + needed;
+    }
+
+    const newProfile = this.getLoyaltyProfile(acc.handle);
+
+    const boostBlock = this._appendAccountBlock(acc, 'LOYALTY_BOOST', {
+      previousTier: oldProfile.tier,
+      newTier: newProfile.tier,
+      cashbackPct: newProfile.cashbackPct,
+      cashbackBps: newProfile.cashbackBps,
+      stakeBoostVlr: boostAmt,
+      loyaltyScoreVlr: newProfile.qualifyingMetric,
+      memo: `Sovereign Loyalty Boost: Upgraded to ${newProfile.tier} (${newProfile.cashbackPct}% Cashback)`
+    });
+
+    this._save();
+
+    return {
+      ok: true,
+      handle: acc.handle,
+      tier: newProfile.tier,
+      newTier: newProfile.tier,
+      badgeEmoji: newProfile.badgeEmoji,
+      cashbackPct: newProfile.cashbackPct,
+      cashbackBps: newProfile.cashbackBps,
+      previousTier: oldProfile.tier,
+      upgraded: newProfile.tier !== oldProfile.tier,
+      boostBlock,
+      block: boostBlock,
+      profile: newProfile,
+      loyaltyProfile: newProfile
     };
   }
 
@@ -5149,6 +5320,9 @@ class VaelorLatticeNode {
       drawnCreditVlr: +((acc.drawnCreditVael || 0) / VAEL_PER_VLR).toFixed(6),
       totalCreditDrawnVlr: +((acc.totalCreditDrawnVael || 0) / VAEL_PER_VLR).toFixed(6),
       repaidCreditCount: acc.repaidCreditCount || 0,
+      loyaltyTier: this.getLoyaltyProfile ? this.getLoyaltyProfile(acc.handle).tier : 'BRONZE',
+      loyaltyCashbackPct: this.getLoyaltyProfile ? this.getLoyaltyProfile(acc.handle).cashbackPct : 2.5,
+      loyaltyBadgeEmoji: this.getLoyaltyProfile ? this.getLoyaltyProfile(acc.handle).badgeEmoji : '🥉',
       pouwScore: acc.pouwScore,
       pouwBlocksMinted: acc.pouwBlocksMinted || 0,
       blockHeight: acc.chain.length,
@@ -5300,6 +5474,16 @@ class VaelorLatticeNode {
       groupTabs: groupTabsList.slice(0, 50),
       inheritancePlans: inheritanceList.slice(0, 50),
       tipJars: this.getCreatorTips(),
+      loyaltySummary: {
+        tiers: [
+          { name: 'BRONZE', emoji: '🥉', cashbackPct: 2.50, minVolumeVlr: 0, desc: 'Default Supporter Tier' },
+          { name: 'SILVER', emoji: '🥈', cashbackPct: 3.00, minVolumeVlr: 100, desc: 'Active Backer Multiplier' },
+          { name: 'GOLD', emoji: '🥇', cashbackPct: 3.50, minVolumeVlr: 500, desc: 'Ecosystem Gold Multiplier' },
+          { name: 'SOVEREIGN_DIAMOND', emoji: '💎', cashbackPct: 5.00, minVolumeVlr: 2500, desc: 'Maximum Diamond Multiplier' }
+        ],
+        maxCashbackPct: 5.0,
+        baseCashbackPct: 2.5
+      },
       bridgeSwaps: bridgeSwapsList.slice(0, 30),
       bridgeRates: this.getBridgeAssetConfig(),
       pouwReceipts: (this.state.pouwReceipts || []).slice(0, 30),
