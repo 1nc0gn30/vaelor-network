@@ -12,7 +12,7 @@
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.style.cssText = 'background:linear-gradient(135deg,#f5c542,#10b981);color:#05060b;font-family:sans-serif;font-weight:800;padding:12px 20px;border-radius:10px;border:none;cursor:pointer;box-shadow:0 4px 18px rgba(245,197,66,0.35);';
-  btn.textContent = `Ꝟ Pay ${amount} VLR to ${merchant} (${hours}h Protected Escrow • $0 Gas)`;
+  btn.textContent = `◈ Pay ${amount} VLR to ${merchant} (${hours}h Protected Escrow • $0 Gas)`;
   btn.addEventListener('click', () => {
     window.open(`https://vaelor-network.netlify.app/?to=${encodeURIComponent(merchant)}&amount=${encodeURIComponent(amount)}`, '_blank');
   });

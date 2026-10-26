@@ -14,7 +14,7 @@
   <rect width="1200" height="360" rx="22" fill="url(#bg)" stroke="#f5c542" stroke-opacity="0.35" stroke-width="2"/>
   <circle cx="1020" cy="180" r="115" fill="none" stroke="url(#gold)" stroke-width="2" stroke-dasharray="8 6" opacity="0.5"/>
   <circle cx="1020" cy="180" r="68" fill="#0d1526" stroke="#f5c542" stroke-width="3"/>
-  <text x="1020" y="198" text-anchor="middle" fill="#f5c542" font-family="sans-serif" font-weight="900" font-size="56">Ꝟ</text>
+  <text x="1020" y="198" text-anchor="middle" fill="#f5c542" font-family="sans-serif" font-weight="900" font-size="56">◈</text>
   <text x="64" y="88" fill="#34d399" font-family="monospace" font-weight="700" font-size="15" letter-spacing="2">LAYER-1 ACCOUNT-LATTICE DAG • $0.00 GAS • &lt;15ms FINALITY</text>
   <text x="64" y="156" fill="#ffffff" font-family="sans-serif" font-weight="900" font-size="54">VAELOR NETWORK (VLR)</text>
   <text x="64" y="205" fill="#cbd5e1" font-family="sans-serif" font-size="21">Everyday Crypto That Beats Credit Cards: @Human Handles, Biometric Passkeys,</text>

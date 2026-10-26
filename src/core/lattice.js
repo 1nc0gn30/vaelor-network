@@ -1,7 +1,7 @@
 /**
  * VAELOR (VLR) — Layer-1 Account-Lattice DAG & Proof-of-Useful-Work Engine
  * =========================================================================
- * Symbol: Ꝟ (VLR) | Base Sub-Unit: 1 VLR = 1,000,000 vael
+ * Symbol: ◈ (VLR) | Base Sub-Unit: 1 VLR = 1,000,000 vael
  * Consensus: Asynchronous Account-Lattice DAG + Proof-of-Useful-Work (PoUW)
  * Gas Fees: $0.00 (Feeless forever; protected by sub-25ms SHA-256 micro-stamp)
  *
@@ -101,7 +101,7 @@ class VaelorLatticeNode {
     this.state = {
       protocol: 'Vaelor Account-Lattice L1',
       symbol: 'VLR',
-      glyph: 'Ꝟ',
+      glyph: '◈',
       subUnit: 'vael',
       vaelPerVlr: VAEL_PER_VLR,
       chainId: 'vaelor-mainnet-1',

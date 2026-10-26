@@ -2,15 +2,15 @@
   <img src="assets/hero-banner.svg" alt="Vaelor Network (VLR) — Feeless Account-Lattice DAG & Proof-of-Useful-Work Cryptocurrency" width="100%" />
 </div>
 
-# Ꝟ VAELOR (`VLR`) — Sovereign Account-Lattice DAG & Proof-of-Useful-Work Protocol
+# ◈ VAELOR (`VLR`) — Sovereign Account-Lattice DAG & Proof-of-Useful-Work Protocol
 
-**Vaelor (`VLR`, symbol `Ꝟ`, sub-unit `1 VLR = 1,000,000 vael`)** is a from-scratch Layer-1 cryptocurrency and payment protocol engineered to solve the exact reasons everyday consumers and merchants still use credit cards over legacy blockchains.
+**Vaelor (`VLR`, symbol `◈`, sub-unit `1 VLR = 1,000,000 vael`)** is a from-scratch Layer-1 cryptocurrency and payment protocol engineered to solve the exact reasons everyday consumers and merchants still use credit cards over legacy blockchains.
 
 ---
 
 ## ⚡ Why Vaelor Beats Legacy Blockchains & Credit Cards
 
-| Dimension | Legacy Crypto (`BTC` / `ETH`) | Credit Cards (`Visa` / `Stripe`) | **Vaelor (`Ꝟ VLR`)** |
+| Dimension | Legacy Crypto (`BTC` / `ETH`) | Credit Cards (`Visa` / `Stripe`) | **Vaelor (`◈ VLR`)** |
 | :--- | :--- | :--- | :--- |
 | **Transaction Fee** | `$0.50 – $15.00` variable gas | `2.9% + $0.30` merchant fee | **`$0.00` Feeless Forever** *(sub-15ms SHA-256 micro-stamp)* |
 | **Settlement Finality** | `12 sec – 60 min` global queue | `2 – 7 business days` T+2 ACH | **`~10ms` Asynchronous Account-Lattice DAG** |
