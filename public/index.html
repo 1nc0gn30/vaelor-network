@@ -527,6 +527,9 @@
     .tx-type.BOUNTY_SETTLE { background: rgba(52, 211, 153, 0.22); color: #34d399; font-weight: 800; }
     .tx-type.BOUNTY_CANCEL { background: rgba(239, 68, 68, 0.2); color: #f87171; }
     .tx-type.MERCHANT_REVIEW { background: rgba(245, 158, 11, 0.22); color: #fbbf24; font-weight: 700; }
+    .tx-type.SUBACCOUNT_CREATE { background: rgba(14, 165, 233, 0.22); color: #38bdf8; font-weight: 700; }
+    .tx-type.SUBACCOUNT_SPEND { background: rgba(52, 211, 153, 0.22); color: #34d399; font-weight: 800; }
+    .tx-type.SUBACCOUNT_FREEZE { background: rgba(147, 197, 253, 0.25); color: #93c5fd; font-weight: 700; }
     .tx-type.POUW_MINT { background: var(--emerald-soft); color: #34d399; }
     .tx-type.BRIDGE_MINT, .tx-type.BRIDGE_BURN, .tx-type.BRIDGE_SWAP { background: rgba(59, 130, 246, 0.18); color: #60a5fa; }
     .tx-type.KEY_ROTATE, .tx-type.SET_GUARDIANS { background: rgba(236, 72, 153, 0.18); color: #f472b6; }
@@ -1061,6 +1064,108 @@
       color: var(--cyan);
     }
 
+    /* Delegated Virtual Cards & Sub-Accounts UI */
+    .subacc-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 16px;
+      margin-top: 14px;
+    }
+    .subacc-card {
+      position: relative;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.88) 0%, rgba(30, 41, 59, 0.72) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: all 0.25s ease;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+    .subacc-card::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(circle at 80% 20%, rgba(34, 211, 238, 0.08), transparent 40%);
+      pointer-events: none;
+    }
+    .subacc-card:hover {
+      border-color: rgba(34, 211, 238, 0.4);
+      transform: translateY(-2px);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6);
+    }
+    .subacc-card.frozen {
+      border-color: rgba(147, 197, 253, 0.35);
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.94) 0%, rgba(23, 37, 84, 0.75) 100%);
+      filter: grayscale(0.2);
+    }
+    .subacc-chip-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .virtual-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 26px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #f5c542, #b8860b);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.5), 0 2px 4px rgba(0, 0, 0, 0.3);
+      font-size: 0.8rem;
+    }
+    .subacc-progress-wrap {
+      background: rgba(0, 0, 0, 0.4);
+      border-radius: 999px;
+      height: 8px;
+      width: 100%;
+      overflow: hidden;
+      margin: 6px 0 10px 0;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .subacc-progress-bar {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+    .subacc-status-active {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      background: rgba(52, 211, 153, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+    .subacc-status-frozen {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      background: rgba(147, 197, 253, 0.18);
+      color: #93c5fd;
+      border: 1px solid rgba(147, 197, 253, 0.4);
+      animation: freezePulse 2.5s infinite ease-in-out;
+    }
+    @keyframes freezePulse {
+      0%, 100% { opacity: 0.85; }
+      50% { opacity: 1; box-shadow: 0 0 12px rgba(147, 197, 253, 0.35); }
+    }
+
     footer.site-footer {
       border-top: 1px solid var(--border);
       padding: 24px 0 36px;
@@ -1207,10 +1312,11 @@
       <button class="tab-btn" data-tab="receiptsTab" type="button">9. 🧾 Smart Receipts &amp; Tax Export</button>
       <button class="tab-btn" data-tab="bountiesTab" type="button">10. 🤖 AI Agent M2M Bounties</button>
       <button class="tab-btn" data-tab="directoryTab" type="button">11. 🔎 Verified Directory &amp; Anti-Phishing</button>
-      <button class="tab-btn" data-tab="bridgeTab" type="button">12. 🌉 Cross-Chain Bridge</button>
-      <button class="tab-btn" data-tab="consensusTab" type="button">13. 🛡️ 5-Node Quorum &amp; Recovery</button>
-      <button class="tab-btn" data-tab="pouwTab" type="button">14. ⛏️ PoUW Miner</button>
-      <button class="tab-btn" data-tab="sdkTab" type="button">15. 📦 Merchant POS &amp; Node Config</button>
+      <button class="tab-btn" data-tab="subaccountsTab" type="button">12. 💳 Team &amp; Agent Sub-Accounts</button>
+      <button class="tab-btn" data-tab="bridgeTab" type="button">13. 🌉 Cross-Chain Bridge</button>
+      <button class="tab-btn" data-tab="consensusTab" type="button">14. 🛡️ 5-Node Quorum &amp; Recovery</button>
+      <button class="tab-btn" data-tab="pouwTab" type="button">15. ⛏️ PoUW Miner</button>
+      <button class="tab-btn" data-tab="sdkTab" type="button">16. 📦 Merchant POS &amp; Node Config</button>
     </nav>
 
     <!-- TAB 1: @HANDLE PASSKEY WALLET & SEND -->
@@ -2237,7 +2343,103 @@
       </div>
     </section>
 
-    <!-- TAB 12: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
+    <!-- TAB 12: DELEGATED TEAM & AGENT SUB-ACCOUNTS (DAILY CAPS + 1-CLICK FREEZE) -->
+    <section id="subaccountsTab" class="tab-panel" style="display:none;">
+      <div class="workstation-grid">
+        <!-- Left Column: Issue Virtual Card / Delegated Sub-Account -->
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <h3 style="font-family:var(--font-display);font-size:1.2rem;margin:0;">
+              💳 Issue Delegated Virtual Card
+            </h3>
+            <span class="badge" style="background:rgba(14, 165, 233, 0.16);color:#38bdf8;border:1px solid rgba(14, 165, 233, 0.4);">
+              🛡️ Zero Private Key Risk
+            </span>
+          </div>
+          <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
+            Never hand autonomous AI agents, employees, or children raw private keys. Provision sub-accounts with strict <strong>daily spending caps</strong>. If an agent goes rogue or a card is lost, <strong>1-click instant freeze</strong> locks spending immediately without draining your treasury.
+          </p>
+
+          <form id="createSubAccountForm">
+            <div class="form-group">
+              <label for="subParentHandleSelect">Parent Treasury Wallet (@Handle)</label>
+              <select class="input" id="subParentHandleSelect" required>
+                <!-- Populated dynamically with current accounts -->
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="newSubHandleInput">Sub-Account @Handle (e.g. @zoth.hermes or travel)</label>
+              <input class="input" id="newSubHandleInput" type="text" placeholder="@zoth.agent or @neal.travel" required autocomplete="off" />
+            </div>
+
+            <div class="form-group">
+              <label for="newSubLabelInput">Card Label / Purpose</label>
+              <input class="input" id="newSubLabelInput" type="text" placeholder="e.g. Autonomous LLM Inference Agent" required />
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div class="form-group">
+                <label for="newSubLimitInput">Daily Limit (◈ VLR)</label>
+                <input class="input" id="newSubLimitInput" type="number" step="1" min="1" max="100000" value="100" required />
+              </div>
+              <div class="form-group">
+                <label for="newSubCategorySelect">Allowed Category</label>
+                <select class="input" id="newSubCategorySelect">
+                  <option value="ALL" selected>🌐 All Categories</option>
+                  <option value="AI &amp; Compute">🤖 AI &amp; Compute</option>
+                  <option value="Cloud &amp; Infrastructure">☁️ Cloud &amp; Infra</option>
+                  <option value="Food &amp; Dining">☕ Food &amp; Dining</option>
+                  <option value="Retail">🛍️ Retail &amp; Supplies</option>
+                </select>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-gold" style="width:100%;margin-top:8px;">
+              💳 Mint Delegated Virtual Card ($0.00 Gas, BFT Signed)
+            </button>
+          </form>
+
+          <div id="subAccountFeedbackBanner" style="display:none;margin-top:12px;padding:10px 14px;border-radius:8px;font-size:0.8rem;"></div>
+        </div>
+
+        <!-- Right Column: Active Delegated Virtual Cards -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+            <div>
+              <h3 style="font-family:var(--font-display);font-size:1.2rem;margin:0;">
+                Active Virtual Cards &amp; Agent Wallets
+              </h3>
+              <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">
+                Deducts directly from parent treasury • Daily reset • 1-click kill switch
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="badge" style="background:rgba(52, 211, 153, 0.16);color:#34d399;font-size:0.75rem;" id="totalSubaccountsBadge">
+                3 Sub-Accounts
+              </span>
+              <span class="badge" style="background:rgba(34, 211, 238, 0.16);color:var(--cyan);font-size:0.75rem;" id="activeSubaccountsBadge">
+                3 Active
+              </span>
+            </div>
+          </div>
+
+          <!-- Filter Pills -->
+          <div style="display:flex;gap:6px;margin-bottom:12px;">
+            <button type="button" class="btn btn-outline sub-filter-btn active" data-filter="ALL" style="padding:4px 10px;font-size:0.75rem;min-height:28px;">All Cards</button>
+            <button type="button" class="btn btn-outline sub-filter-btn" data-filter="ACTIVE" style="padding:4px 10px;font-size:0.75rem;min-height:28px;">Active Only</button>
+            <button type="button" class="btn btn-outline sub-filter-btn" data-filter="FROZEN" style="padding:4px 10px;font-size:0.75rem;min-height:28px;">❄️ Frozen Only</button>
+          </div>
+
+          <!-- Virtual Cards Container -->
+          <div id="subaccountsGridContainer" class="subacc-grid" style="max-height:560px;overflow-y:auto;padding-right:4px;">
+            <!-- Dynamically populated by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 13: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
     <section id="bridgeTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -2759,6 +2961,58 @@
     </div>
   </div>
 
+  <!-- Test Delegated Sub-Account Spend Modal -->
+  <div class="modal-backdrop" id="subSpendModal">
+    <div class="modal-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <h3 style="font-family:var(--font-display);font-size:1.3rem;color:var(--gold);margin:0;">
+          ⚡ Test Delegated Sub-Account Spend
+        </h3>
+        <span class="badge" style="background:rgba(52, 211, 153, 0.18);color:#34d399;border:1px solid rgba(52, 211, 153, 0.4);" id="subSpendCapBadge">
+          Cap: 0.00 ◈ VLR/day
+        </span>
+      </div>
+      <p style="font-size:0.84rem;color:var(--muted);margin-bottom:14px;">
+        Simulate an employee or autonomous AI agent making a payment under this virtual card's daily cap.
+      </p>
+
+      <form id="subSpendForm">
+        <input type="hidden" id="spendSubAccountIdInput" />
+        <div class="form-group">
+          <label for="spendSubHandleDisplay">Delegated Virtual Card</label>
+          <input class="input" id="spendSubHandleDisplay" type="text" readonly style="font-weight:700;color:var(--cyan);" />
+        </div>
+        <div class="form-group">
+          <label for="spendRecipientInput">Merchant / Recipient (@Handle)</label>
+          <input class="input" id="spendRecipientInput" type="text" value="@sprig" placeholder="@merchant or @zoth" required />
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="form-group">
+            <label for="spendAmountInput">Amount (◈ VLR)</label>
+            <input class="input" id="spendAmountInput" type="number" step="0.01" min="0.01" value="15.00" required />
+          </div>
+          <div class="form-group">
+            <label for="spendCategorySelect">Spend Category</label>
+            <select class="input" id="spendCategorySelect">
+              <option value="AI &amp; Compute">🤖 AI &amp; Compute</option>
+              <option value="Cloud &amp; Infrastructure">☁️ Cloud &amp; Infra</option>
+              <option value="Food &amp; Dining" selected>☕ Food &amp; Dining</option>
+              <option value="Retail">🛍️ Retail &amp; Supplies</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="spendMemoInput">Payment Memo</label>
+          <input class="input" id="spendMemoInput" type="text" value="Automated API compute allocation" placeholder="e.g. Flour delivery or API cluster usage" />
+        </div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
+          <button class="btn btn-outline" id="closeSubSpendModalBtn" type="button">Cancel</button>
+          <button class="btn btn-emerald" type="submit">⚡ Execute Delegated Spend ($0.00 Gas)</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- 15s Architecture Showreel Modal -->
   <div class="modal-backdrop" id="showreelModal">
     <div class="modal-card">
@@ -3053,6 +3307,72 @@
             }
             if (parsed.totalVerifiedMerchantsCount === undefined) parsed.totalVerifiedMerchantsCount = parsed.directory.length;
             if (parsed.totalReviewsCount === undefined) parsed.totalReviewsCount = parsed.merchantReviews.length;
+            if (!parsed.subaccounts) {
+              parsed.subaccounts = [
+                {
+                  id: 'sub_zothhermes_c01',
+                  parentHandle: '@zoth',
+                  parentAddress: 'vlr1_3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b',
+                  subHandle: '@zoth.hermes',
+                  label: 'Hermes Autonomous AI Compute Agent',
+                  dailyLimitVlr: 250.0,
+                  spentTodayVlr: 45.0,
+                  remainingTodayVlr: 205.0,
+                  utilizationPct: 18.0,
+                  status: 'ACTIVE',
+                  isFrozen: false,
+                  allowedCategories: ['AI & Compute', 'Inference', 'ALL'],
+                  spendCount: 1,
+                  totalSpentVlr: 45.0,
+                  createdAt: new Date(Date.now() - 86400000).toISOString(),
+                  history: [
+                    { txHash: '000subzothhermes45001', amountVlr: 45.0, recipientHandle: '@sprig', memo: 'Edge compute cluster hosting & power quota', category: 'AI & Compute', timestamp: new Date(Date.now() - 3600000 * 2).toISOString() }
+                  ]
+                },
+                {
+                  id: 'sub_nealops_c02',
+                  parentHandle: '@neal',
+                  parentAddress: 'vlr1_1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d',
+                  subHandle: '@neal.ops',
+                  label: 'Neal Frazier DevOps & Cloud Infra Virtual Card',
+                  dailyLimitVlr: 500.0,
+                  spentTodayVlr: 120.0,
+                  remainingTodayVlr: 380.0,
+                  utilizationPct: 24.0,
+                  status: 'ACTIVE',
+                  isFrozen: false,
+                  allowedCategories: ['Cloud & Infrastructure', 'Security', 'ALL'],
+                  spendCount: 1,
+                  totalSpentVlr: 120.0,
+                  createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+                  history: [
+                    { txHash: '000subnealops120002', amountVlr: 120.0, recipientHandle: '@zoth', memo: 'Dedicated ARM64 Bare-Metal Server Allocation', category: 'Cloud & Infrastructure', timestamp: new Date(Date.now() - 3600000 * 4).toISOString() }
+                  ]
+                },
+                {
+                  id: 'sub_citizenfam_c03',
+                  parentHandle: '@citizen',
+                  parentAddress: 'vlr1_9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c',
+                  subHandle: '@citizen.family',
+                  label: 'Family Daily Allowance & Minor Protection Card',
+                  dailyLimitVlr: 50.0,
+                  spentTodayVlr: 14.5,
+                  remainingTodayVlr: 35.5,
+                  utilizationPct: 29.0,
+                  status: 'ACTIVE',
+                  isFrozen: false,
+                  allowedCategories: ['Food & Dining', 'Retail', 'ALL'],
+                  spendCount: 1,
+                  totalSpentVlr: 14.5,
+                  createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
+                  history: [
+                    { txHash: '000subcitfam145003', amountVlr: 14.5, recipientHandle: '@sprig', memo: 'Sprig Kitchen Cold-Brew & Pastry', category: 'Food & Dining', timestamp: new Date(Date.now() - 3600000 * 1).toISOString() }
+                  ]
+                }
+              ];
+            }
+            if (parsed.totalSubAccountsCount === undefined) parsed.totalSubAccountsCount = parsed.subaccounts.length;
+            if (parsed.activeSubAccountsCount === undefined) parsed.activeSubAccountsCount = parsed.subaccounts.filter(s => !s.isFrozen).length;
             if (parsed.totalReceiptsCount === undefined) parsed.totalReceiptsCount = 3;
             if (parsed.totalReceiptsVolumeVlr === undefined) parsed.totalReceiptsVolumeVlr = 134.5;
             if (parsed.activeWarrantiesCount === undefined) parsed.activeWarrantiesCount = 3;
@@ -3470,6 +3790,70 @@
           { id: 'rev_gen_neal2', reviewer: '@sprig', merchant: '@neal', rating: 5, comment: 'One-line POS integration took less than 2 minutes. Flawless!', createdAt: '2025-03-01T15:30:00Z' },
           { id: 'rev_gen_zoth1', reviewer: '@neal', merchant: '@zoth', rating: 5, comment: 'High-throughput AST verification with sub-second execution.', createdAt: '2025-02-20T10:00:00Z' },
           { id: 'rev_gen_sprig1', reviewer: '@citizen', merchant: '@sprig', rating: 5, comment: 'Best pour-over in 757, paid in ◈ VLR with $0.00 fees and 2.5% cashback.', createdAt: '2025-03-05T09:15:00Z' }
+        ],
+        totalSubAccountsCount: 3,
+        activeSubAccountsCount: 3,
+        subaccounts: [
+          {
+            id: 'sub_zothhermes_c01',
+            parentHandle: '@zoth',
+            parentAddress: 'vlr1_3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b',
+            subHandle: '@zoth.hermes',
+            label: 'Hermes Autonomous AI Compute Agent',
+            dailyLimitVlr: 250.0,
+            spentTodayVlr: 45.0,
+            remainingTodayVlr: 205.0,
+            utilizationPct: 18.0,
+            status: 'ACTIVE',
+            isFrozen: false,
+            allowedCategories: ['AI & Compute', 'Inference', 'ALL'],
+            spendCount: 1,
+            totalSpentVlr: 45.0,
+            createdAt: new Date(Date.now() - 86400000).toISOString(),
+            history: [
+              { txHash: '000subzothhermes45001', amountVlr: 45.0, recipientHandle: '@sprig', memo: 'Edge compute cluster hosting & power quota', category: 'AI & Compute', timestamp: new Date(Date.now() - 3600000 * 2).toISOString() }
+            ]
+          },
+          {
+            id: 'sub_nealops_c02',
+            parentHandle: '@neal',
+            parentAddress: 'vlr1_1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d',
+            subHandle: '@neal.ops',
+            label: 'Neal Frazier DevOps & Cloud Infra Virtual Card',
+            dailyLimitVlr: 500.0,
+            spentTodayVlr: 120.0,
+            remainingTodayVlr: 380.0,
+            utilizationPct: 24.0,
+            status: 'ACTIVE',
+            isFrozen: false,
+            allowedCategories: ['Cloud & Infrastructure', 'Security', 'ALL'],
+            spendCount: 1,
+            totalSpentVlr: 120.0,
+            createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+            history: [
+              { txHash: '000subnealops120002', amountVlr: 120.0, recipientHandle: '@zoth', memo: 'Dedicated ARM64 Bare-Metal Server Allocation', category: 'Cloud & Infrastructure', timestamp: new Date(Date.now() - 3600000 * 4).toISOString() }
+            ]
+          },
+          {
+            id: 'sub_citizenfam_c03',
+            parentHandle: '@citizen',
+            parentAddress: 'vlr1_9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c',
+            subHandle: '@citizen.family',
+            label: 'Family Daily Allowance & Minor Protection Card',
+            dailyLimitVlr: 50.0,
+            spentTodayVlr: 14.5,
+            remainingTodayVlr: 35.5,
+            utilizationPct: 29.0,
+            status: 'ACTIVE',
+            isFrozen: false,
+            allowedCategories: ['Food & Dining', 'Retail', 'ALL'],
+            spendCount: 1,
+            totalSpentVlr: 14.5,
+            createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
+            history: [
+              { txHash: '000subcitfam145003', amountVlr: 14.5, recipientHandle: '@sprig', memo: 'Sprig Kitchen Cold-Brew & Pastry', category: 'Food & Dining', timestamp: new Date(Date.now() - 3600000 * 1).toISOString() }
+            ]
+          }
         ]
       };
       localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(init));
@@ -4428,6 +4812,220 @@
         return { ok: true, review: reviewRecord, reviewBlock: blk, merchantDirectory: dirEntry, snapshot: snap };
       }
 
+      // Delegated Team/Family Sub-Accounts Fallback
+      if (endpoint.startsWith('/api/subaccounts') && !endpoint.includes('/spend') && !endpoint.includes('/freeze') && method === 'GET') {
+        const urlParams = new URLSearchParams(endpoint.split('?')[1] || '');
+        const parentHandle = urlParams.get('parentHandle');
+        let list = snap.subaccounts || [];
+        if (parentHandle && parentHandle !== '@all') {
+          list = list.filter((s) => s.parentHandle.toLowerCase() === parentHandle.toLowerCase());
+        }
+        return {
+          ok: true,
+          count: list.length,
+          subaccounts: list,
+          snapshot: snap
+        };
+      }
+
+      if (endpoint === '/api/subaccounts' && method === 'POST' && body) {
+        const parent = snap.accounts.find((a) => a.handle === (body.parentHandle || body.caller || activeHandle));
+        if (!parent) throw new Error('Parent account not found');
+
+        let rawSub = String(body.subHandle || '').trim();
+        if (!rawSub) throw new Error('Sub-account handle is required');
+        let normSub = '@' + rawSub.replace(/^@+/, '').toLowerCase();
+        if (!normSub.includes('.')) {
+          normSub = `${parent.handle}.${normSub.replace(/^@+/, '')}`;
+        }
+
+        const limitNum = Number(body.dailyLimitVlr !== undefined ? body.dailyLimitVlr : body.dailyLimit || 100);
+        if (limitNum <= 0) throw new Error('Daily spending limit must be greater than 0 VLR');
+
+        if (!snap.subaccounts) snap.subaccounts = [];
+        const existing = snap.subaccounts.find((s) => s.subHandle.toLowerCase() === normSub.toLowerCase());
+        if (existing) throw new Error(`Sub-account with handle '${normSub}' already exists`);
+
+        const h = await pseudoSha256(parent.address + normSub + Date.now());
+        const subId = 'sub_' + h.slice(0, 16);
+        const categories = Array.isArray(body.allowedCategories) ? body.allowedCategories : [body.allowedCategories || 'ALL'];
+
+        const subAcc = {
+          id: subId,
+          parentHandle: parent.handle,
+          parentAddress: parent.address,
+          subHandle: normSub,
+          label: String(body.label || normSub).trim(),
+          dailyLimitVlr: +limitNum.toFixed(2),
+          spentTodayVlr: 0,
+          remainingTodayVlr: +limitNum.toFixed(2),
+          utilizationPct: 0,
+          status: 'ACTIVE',
+          isFrozen: false,
+          allowedCategories: categories,
+          spendCount: 0,
+          totalSpentVlr: 0,
+          createdAt: new Date().toISOString(),
+          history: []
+        };
+
+        const blk = {
+          hash: '000' + h.slice(3),
+          handle: parent.handle,
+          type: 'SUBACCOUNT_CREATE',
+          height: (parent.blockHeight || 1) + 1,
+          balanceAfterVlr: parent.balanceVlr,
+          finalityMs: 8.4,
+          data: {
+            subAccountId: subId,
+            subHandle: normSub,
+            label: subAcc.label,
+            dailyLimitVlr: subAcc.dailyLimitVlr,
+            allowedCategories: categories
+          },
+          timestamp: new Date().toISOString()
+        };
+
+        snap.subaccounts.unshift(subAcc);
+        snap.recentBlocks.unshift(blk);
+        snap.totalBlocks += 1;
+        snap.totalSubAccountsCount = snap.subaccounts.length;
+        snap.activeSubAccountsCount = snap.subaccounts.filter((s) => !s.isFrozen).length;
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, subAccount: subAcc, createBlock: blk, snapshot: snap };
+      }
+
+      const matchSubSpend = endpoint.match(/^\/api\/subaccounts\/([^/]+)\/spend$/);
+      if (matchSubSpend && method === 'POST' && body) {
+        const subId = decodeURIComponent(matchSubSpend[1]);
+        const subAcc = (snap.subaccounts || []).find((s) => s.id === subId || s.subHandle.toLowerCase() === subId.toLowerCase());
+        if (!subAcc) throw new Error(`Sub-account not found: ${subId}`);
+        if (subAcc.status === 'FROZEN' || subAcc.isFrozen) {
+          throw new Error(`Sub-account ${subAcc.subHandle} is FROZEN. All delegated spending is locked.`);
+        }
+
+        const amt = Number(body.amount !== undefined ? body.amount : body.amountVlr || 0);
+        if (amt <= 0) throw new Error('Spend amount must be greater than 0 VLR');
+
+        if (subAcc.spentTodayVlr + amt > subAcc.dailyLimitVlr) {
+          const rem = +(subAcc.dailyLimitVlr - subAcc.spentTodayVlr).toFixed(2);
+          throw new Error(`Exceeds daily spending limit: requested ${amt} VLR, remaining today is ${rem} VLR (daily limit: ${subAcc.dailyLimitVlr} VLR)`);
+        }
+
+        const parent = snap.accounts.find((a) => a.handle === subAcc.parentHandle);
+        if (!parent || parent.balanceVlr < amt) {
+          throw new Error(`Parent treasury ${subAcc.parentHandle} has insufficient liquid balance`);
+        }
+
+        const recHandle = body.recipient || body.toHandle || body.to || '@sprig';
+        let rec = snap.accounts.find((a) => a.handle === recHandle);
+        if (!rec) {
+          rec = {
+            address: 'vlr1_' + (await pseudoSha256(recHandle + Date.now())).slice(0, 32),
+            handle: recHandle,
+            displayName: recHandle,
+            balanceVlr: 0,
+            lockedEscrowVlr: 0,
+            pouwScore: 0,
+            blockHeight: 1
+          };
+          snap.accounts.push(rec);
+        }
+
+        parent.balanceVlr = +(parent.balanceVlr - amt).toFixed(4);
+        rec.balanceVlr = +(rec.balanceVlr + amt).toFixed(4);
+
+        subAcc.spentTodayVlr = +(subAcc.spentTodayVlr + amt).toFixed(4);
+        subAcc.remainingTodayVlr = Math.max(0, +(subAcc.dailyLimitVlr - subAcc.spentTodayVlr).toFixed(4));
+        subAcc.utilizationPct = Math.min(100, +((subAcc.spentTodayVlr / subAcc.dailyLimitVlr) * 100).toFixed(1));
+        subAcc.spendCount = (subAcc.spendCount || 0) + 1;
+        subAcc.totalSpentVlr = +(subAcc.totalSpentVlr + amt).toFixed(4);
+
+        const h = await pseudoSha256(subId + recHandle + Date.now());
+        const memo = body.memo || `Delegated spend via ${subAcc.subHandle}`;
+        const cat = body.category || 'General';
+
+        if (!subAcc.history) subAcc.history = [];
+        subAcc.history.unshift({
+          txHash: '000' + h.slice(3),
+          amountVlr: amt,
+          recipientHandle: recHandle,
+          memo,
+          category: cat,
+          timestamp: new Date().toISOString()
+        });
+
+        const blk = {
+          hash: '000' + h.slice(3),
+          handle: parent.handle,
+          type: 'SUBACCOUNT_SPEND',
+          height: (parent.blockHeight || 1) + 1,
+          balanceAfterVlr: parent.balanceVlr,
+          finalityMs: 8.7,
+          data: {
+            subAccountId: subAcc.id,
+            subHandle: subAcc.subHandle,
+            recipientHandle: recHandle,
+            amountVlr: amt,
+            spentTodayVlr: subAcc.spentTodayVlr,
+            dailyLimitVlr: subAcc.dailyLimitVlr,
+            category: cat,
+            memo
+          },
+          timestamp: new Date().toISOString()
+        };
+        snap.recentBlocks.unshift(blk);
+        snap.totalBlocks += 1;
+        snap.totalFeelessTxCount += 1;
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, subAccount: subAcc, spendBlock: blk, remainingTodayVlr: subAcc.remainingTodayVlr, snapshot: snap };
+      }
+
+      const matchSubFreeze = endpoint.match(/^\/api\/subaccounts\/([^/]+)\/freeze$/);
+      if (matchSubFreeze && method === 'POST') {
+        const subId = decodeURIComponent(matchSubFreeze[1]);
+        const subAcc = (snap.subaccounts || []).find((s) => s.id === subId || s.subHandle.toLowerCase() === subId.toLowerCase());
+        if (!subAcc) throw new Error(`Sub-account not found: ${subId}`);
+
+        const caller = (body && (body.caller || body.parentHandle)) || activeHandle;
+        if (caller.toLowerCase() !== subAcc.parentHandle.toLowerCase()) {
+          throw new Error(`Only parent account (${subAcc.parentHandle}) can freeze or unfreeze this sub-account`);
+        }
+
+        const shouldFreeze = (body && body.frozen !== undefined) ? !!body.frozen : (subAcc.status === 'ACTIVE');
+        subAcc.status = shouldFreeze ? 'FROZEN' : 'ACTIVE';
+        subAcc.isFrozen = shouldFreeze;
+
+        const parent = snap.accounts.find((a) => a.handle === subAcc.parentHandle);
+        const h = await pseudoSha256(subId + 'freeze' + Date.now());
+        const blk = {
+          hash: '000' + h.slice(3),
+          handle: subAcc.parentHandle,
+          type: 'SUBACCOUNT_FREEZE',
+          height: (parent ? parent.blockHeight : 1) + 1,
+          balanceAfterVlr: parent ? parent.balanceVlr : 0,
+          finalityMs: 8.2,
+          data: {
+            subAccountId: subAcc.id,
+            subHandle: subAcc.subHandle,
+            status: subAcc.status,
+            frozen: shouldFreeze
+          },
+          timestamp: new Date().toISOString()
+        };
+        snap.recentBlocks.unshift(blk);
+        snap.totalBlocks += 1;
+        snap.activeSubAccountsCount = snap.subaccounts.filter((s) => !s.isFrozen).length;
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, subAccount: subAcc, freezeBlock: blk, status: subAcc.status, snapshot: snap };
+      }
+
       if (endpoint === '/api/escrow/create' && body) {
         const buyer = snap.accounts.find((a) => a.handle === body.buyer);
         const amt = Number(body.amountVlr || 0);
@@ -5093,6 +5691,8 @@
           if (rcpB) rcpB.value = activeHandle;
           const btyP = document.getElementById('bountyPosterInput');
           if (btyP) btyP.value = activeHandle;
+          const subP = document.getElementById('subParentHandleSelect');
+          if (subP) subP.value = activeHandle;
           renderSnapshot();
           if (typeof window.refreshBridgeQuote === 'function') window.refreshBridgeQuote();
         });
@@ -5150,6 +5750,8 @@
         if (rcpB) rcpB.value = currentAcc.handle;
         const btyP = document.getElementById('bountyPosterInput');
         if (btyP) btyP.value = currentAcc.handle;
+        const subP = document.getElementById('subParentHandleSelect');
+        if (subP) subP.value = currentAcc.handle;
       }
 
       // Render Recent Blocks
@@ -5214,6 +5816,12 @@
           ? `Cancelled M2M Bounty: Refunded <strong>+${b.data.refundVlr} ◈</strong> to poster <strong>${b.handle}</strong>`
           : b.type === 'MERCHANT_REVIEW'
           ? `Verified Merchant Review: <strong>${b.handle}</strong> rated <strong>${b.data.merchantHandle}</strong> ${'★'.repeat(b.data.rating || 5)}${'☆'.repeat(5 - (b.data.rating || 5))} — "${b.data.comment || 'Verified Merchant Review'}"`
+          : b.type === 'SUBACCOUNT_CREATE'
+          ? `Issued Delegated Virtual Card <strong>${b.data.subHandle}</strong> (Daily Cap: <strong>${b.data.dailyLimitVlr} ◈/day</strong>, Label: "${b.data.label || ''}")`
+          : b.type === 'SUBACCOUNT_SPEND'
+          ? `Delegated Spend of <strong>${b.data.amountVlr} ◈</strong> to <strong>${b.data.recipient}</strong> via <strong>${b.data.subHandle}</strong> (${b.data.category || 'General'}) — "${b.data.memo || ''}"`
+          : b.type === 'SUBACCOUNT_FREEZE'
+          ? `${b.data.frozen ? '❄️ Frozen Virtual Card' : '🔥 Unfrozen Virtual Card'} <strong>${b.data.subHandle}</strong> by parent <strong>${b.data.caller || b.handle}</strong>`
           : `Account Chain Event (${b.type}) on ${b.handle}`;
 
         div.innerHTML = `
@@ -5967,6 +6575,130 @@
           `;
           valContainer.appendChild(div);
         });
+      }
+
+      // Populate & Render Delegated Sub-Accounts (Tab 12)
+      const subParentSelect = document.getElementById('subParentHandleSelect');
+      if (subParentSelect) {
+        const prevVal = subParentSelect.value;
+        subParentSelect.innerHTML = '';
+        snap.accounts.forEach((acc) => {
+          const opt = document.createElement('option');
+          opt.value = acc.handle;
+          opt.textContent = `${acc.handle} (${acc.balanceVlr.toFixed(1)} ◈ available)`;
+          subParentSelect.appendChild(opt);
+        });
+        if (prevVal && Array.from(subParentSelect.options).some((o) => o.value === prevVal)) {
+          subParentSelect.value = prevVal;
+        } else if (activeHandle && Array.from(subParentSelect.options).some((o) => o.value === activeHandle)) {
+          subParentSelect.value = activeHandle;
+        }
+      }
+
+      const allSubaccounts = snap.subaccounts || [];
+      const totalSubBadge = document.getElementById('totalSubaccountsBadge');
+      if (totalSubBadge) {
+        totalSubBadge.textContent = `${snap.totalSubAccountsCount !== undefined ? snap.totalSubAccountsCount : allSubaccounts.length} Sub-Accounts`;
+      }
+      const activeSubBadge = document.getElementById('activeSubaccountsBadge');
+      if (activeSubBadge) {
+        const activeCount = snap.activeSubAccountsCount !== undefined
+          ? snap.activeSubAccountsCount
+          : allSubaccounts.filter((s) => s.status === 'ACTIVE' || !s.isFrozen).length;
+        activeSubBadge.textContent = `${activeCount} Active`;
+      }
+
+      const subGridContainer = document.getElementById('subaccountsGridContainer');
+      if (subGridContainer) {
+        subGridContainer.innerHTML = '';
+        const currentFilter = window.currentSubFilter || 'ALL';
+        const filteredSubs = allSubaccounts.filter((sub) => {
+          const isFrozen = sub.isFrozen || sub.status === 'FROZEN';
+          if (currentFilter === 'ACTIVE') return !isFrozen;
+          if (currentFilter === 'FROZEN') return isFrozen;
+          return true;
+        });
+
+        if (filteredSubs.length === 0) {
+          subGridContainer.innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted);font-size:0.83rem;">No delegated virtual cards found for this filter. Issue one using the form on the left!</div>';
+        } else {
+          filteredSubs.forEach((sub) => {
+            const isFrozen = sub.isFrozen || sub.status === 'FROZEN';
+            const dailyLimit = Number(sub.dailyLimitVlr || 100);
+            const spentToday = Number(sub.spentTodayVlr || 0);
+            const remainingToday = Math.max(0, dailyLimit - spentToday);
+            const utilizationPct = Math.min(100, Math.round((spentToday / (dailyLimit || 1)) * 100)) || 0;
+            const barColor = utilizationPct > 90 ? '#f43f5e' : (utilizationPct > 70 ? '#f59e0b' : '#10b981');
+            const safeSubId = (sub.id || '').replace(/'/g, "\\'");
+            const safeSubHandle = (sub.subHandle || '').replace(/'/g, "\\'");
+            const categoryLabel = (sub.allowedCategories && sub.allowedCategories.length) ? sub.allowedCategories[0] : 'ALL';
+
+            const card = document.createElement('div');
+            card.className = `subacc-card${isFrozen ? ' frozen' : ''}`;
+            card.innerHTML = `
+              <div>
+                <div class="subacc-chip-row">
+                  <div style="display:flex;align-items:center;gap:10px;">
+                    <span class="virtual-chip">💳</span>
+                    <span style="font-size:1.1rem;opacity:0.65;" title="NFC Contactless Waveform">📶</span>
+                  </div>
+                  <div>
+                    ${isFrozen
+                      ? '<span class="subacc-status-frozen">❄️ FROZEN</span>'
+                      : '<span class="subacc-status-active">● ACTIVE</span>'}
+                  </div>
+                </div>
+
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;gap:8px;">
+                  <div>
+                    <div style="font-family:var(--font-mono);font-size:1.08rem;font-weight:800;color:#fff;letter-spacing:0.5px;">
+                      ${sub.subHandle}
+                    </div>
+                    <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">
+                      Linked to <strong style="color:var(--cyan);">${sub.parentHandle}</strong>
+                    </div>
+                  </div>
+                  <span class="badge" style="background:rgba(212,175,55,0.12);color:var(--gold);font-size:0.68rem;">
+                    ${categoryLabel}
+                  </span>
+                </div>
+
+                <div style="font-size:0.8rem;color:#cbd5e1;margin-bottom:12px;font-style:italic;">
+                  "${sub.label || 'Delegated Virtual Card'}"
+                </div>
+
+                <div style="margin-top:10px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.75rem;margin-bottom:3px;">
+                    <span style="color:var(--muted);text-transform:uppercase;font-size:0.66rem;letter-spacing:0.5px;">Daily Spend Limit</span>
+                    <span style="font-family:var(--font-mono);font-weight:700;color:${utilizationPct > 90 ? '#fda4af' : (utilizationPct > 70 ? '#f59e0b' : '#34d399')};">
+                      ${spentToday.toFixed(2)} / ${dailyLimit.toFixed(2)} ◈ VLR (${utilizationPct}% used)
+                    </span>
+                  </div>
+                  <div class="subacc-progress-wrap">
+                    <div class="subacc-progress-bar" style="width:${utilizationPct}%;background:${barColor};"></div>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:0.7rem;color:var(--muted);">
+                    <span>Remaining: <strong style="color:#fff;">${remainingToday.toFixed(2)} ◈</strong></span>
+                    <span>Lifetime: ${(sub.totalSpentLifetimeVlr || spentToday).toFixed(1)} ◈ (${sub.totalSpendCount || 0} txs)</span>
+                  </div>
+                </div>
+              </div>
+
+              <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-emerald" style="padding:6px 12px;font-size:0.75rem;min-height:34px;flex:1;${isFrozen ? 'opacity:0.4;cursor:not-allowed;' : ''}"
+                  ${isFrozen ? 'disabled' : ''}
+                  onclick="window.openSubSpendModal('${safeSubId}', '${safeSubHandle}', ${dailyLimit}, ${remainingToday})">
+                  ⚡ Test Spend
+                </button>
+                <button type="button" class="btn ${isFrozen ? 'btn-gold' : 'btn-rose'}" style="padding:6px 12px;font-size:0.75rem;min-height:34px;"
+                  onclick="window.toggleFreezeSubAccount('${safeSubId}', ${!isFrozen})">
+                  ${isFrozen ? '🔥 Unfreeze Card' : '❄️ Freeze Card'}
+                </button>
+              </div>
+            `;
+            subGridContainer.appendChild(card);
+          });
+        }
       }
 
       // Populate Block Quorum Inspector Dropdown
@@ -7777,6 +8509,124 @@
             }
           } catch (err) {
             alert(`Review submission error: ${err.message}`);
+          }
+        });
+      }
+
+      // Filter buttons for delegated virtual cards
+      window.currentSubFilter = 'ALL';
+      document.querySelectorAll('.sub-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.sub-filter-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          window.currentSubFilter = btn.dataset.filter || 'ALL';
+          renderSnapshot();
+        });
+      });
+
+      // Create Sub-Account Form Submit
+      const createSubForm = document.getElementById('createSubAccountForm');
+      if (createSubForm) {
+        createSubForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const banner = document.getElementById('subAccountFeedbackBanner');
+          const parentHandle = document.getElementById('subParentHandleSelect').value || activeHandle;
+          const subHandle = document.getElementById('newSubHandleInput').value.trim();
+          const label = document.getElementById('newSubLabelInput').value.trim();
+          const dailyLimitVlr = parseFloat(document.getElementById('newSubLimitInput').value);
+          const category = document.getElementById('newSubCategorySelect').value;
+
+          try {
+            const res = await apiCall('/api/subaccounts', 'POST', {
+              parentHandle,
+              subHandle,
+              label,
+              dailyLimitVlr,
+              allowedCategories: category === 'ALL' ? ['ALL'] : [category]
+            });
+            if (res && (res.ok || res.subAccount)) {
+              if (banner) {
+                banner.style.display = 'block';
+                banner.style.background = 'rgba(16,185,129,0.16)';
+                banner.style.border = '1px solid rgba(16,185,129,0.4)';
+                banner.style.color = '#6ee7b7';
+                banner.innerHTML = `✅ <strong>Virtual Card Minted!</strong> Created <code>${res.subAccount ? res.subAccount.subHandle : subHandle}</code> linked to ${parentHandle} ($0.00 Gas, BFT Quorum Cert).`;
+              }
+              document.getElementById('newSubHandleInput').value = '';
+              document.getElementById('newSubLabelInput').value = '';
+              animatedArcs.push({ fromIdx: 0, toIdx: 1, color: '#38bdf8', progress: 0 });
+              renderSnapshot();
+            }
+          } catch (err) {
+            if (banner) {
+              banner.style.display = 'block';
+              banner.style.background = 'rgba(244,63,94,0.16)';
+              banner.style.border = '1px solid rgba(244,63,94,0.4)';
+              banner.style.color = '#fda4af';
+              banner.textContent = `⚠️ Mint Error: ${err.message}`;
+            }
+          }
+        });
+      }
+
+      // Modal helpers for Sub-Account Test Spend
+      const subSpendModal = document.getElementById('subSpendModal');
+      const closeSubSpendModalBtn = document.getElementById('closeSubSpendModalBtn');
+      if (closeSubSpendModalBtn && subSpendModal) {
+        closeSubSpendModalBtn.addEventListener('click', () => subSpendModal.classList.remove('open'));
+      }
+
+      window.openSubSpendModal = function(subId, subHandle, dailyLimit, remainingToday) {
+        const idInput = document.getElementById('spendSubAccountIdInput');
+        const handleDisplay = document.getElementById('spendSubHandleDisplay');
+        const capBadge = document.getElementById('subSpendCapBadge');
+        if (idInput) idInput.value = subId;
+        if (handleDisplay) handleDisplay.value = subHandle;
+        if (capBadge) capBadge.textContent = `Remaining: ${Number(remainingToday).toFixed(2)} / ${Number(dailyLimit).toFixed(2)} ◈`;
+        const modal = document.getElementById('subSpendModal');
+        if (modal) modal.classList.add('open');
+      };
+
+      window.toggleFreezeSubAccount = async function(subId, frozen) {
+        try {
+          const res = await apiCall(`/api/subaccounts/${encodeURIComponent(subId)}/freeze`, 'POST', {
+            caller: activeHandle,
+            frozen
+          });
+          if (res && res.ok) {
+            animatedArcs.push({ fromIdx: 0, toIdx: 0, color: frozen ? '#93c5fd' : '#f59e0b', progress: 0 });
+            renderSnapshot();
+          }
+        } catch (err) {
+          alert(`Freeze toggle error: ${err.message}`);
+        }
+      };
+
+      const subSpendForm = document.getElementById('subSpendForm');
+      if (subSpendForm) {
+        subSpendForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const subAccountId = document.getElementById('spendSubAccountIdInput').value;
+          const recipient = document.getElementById('spendRecipientInput').value.trim();
+          const amount = parseFloat(document.getElementById('spendAmountInput').value);
+          const category = document.getElementById('spendCategorySelect').value;
+          const memo = document.getElementById('spendMemoInput').value.trim();
+
+          try {
+            const res = await apiCall(`/api/subaccounts/${encodeURIComponent(subAccountId)}/spend`, 'POST', {
+              recipient,
+              amount,
+              category,
+              memo
+            });
+            if (res && res.ok) {
+              if (subSpendModal) subSpendModal.classList.remove('open');
+              animatedArcs.push({ fromIdx: 0, toIdx: 2, color: '#10b981', progress: 0 });
+              renderSnapshot();
+              alert(`⚡ Delegated Spend Approved! Paid ${amount} ◈ VLR to ${recipient} ($0.00 Gas, BFT Quorum Cert attached).`);
+            }
+          } catch (err) {
+            alert(`Spend error: ${err.message}`);
           }
         });
       }

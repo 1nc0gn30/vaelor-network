@@ -972,5 +972,137 @@ assert.strictEqual(levenshteinDistance('zoth', 'zoths'), 1);
 assert.strictEqual(normalizeHomoglyphs('z0th'), 'zoth');
 assert.strictEqual(normalizeHomoglyphs('nea1'), 'neal');
 
+// ==========================================
+// FEATURE 18: Delegated Team & Agent Sub-Accounts (Daily Caps + Freeze)
+// ==========================================
+console.log('Testing Feature 18: Delegated Sub-Accounts, Daily Caps & 1-Click Freeze...');
+
+// 1. Seeded default sub-accounts on boot
+const seededSubs = nodeReloaded.getSubAccounts();
+assert(Array.isArray(seededSubs), 'Sub-accounts must be an array');
+assert(seededSubs.length >= 3, 'Must seed at least 3 default sub-accounts');
+const zothHermes = seededSubs.find((s) => s.subHandle === '@zoth.hermes');
+assert(zothHermes, 'Seeded @zoth.hermes must exist');
+assert.strictEqual(zothHermes.parentHandle, '@zoth');
+assert.strictEqual(zothHermes.dailyLimitVlr, 250.0);
+assert.strictEqual(zothHermes.status, 'ACTIVE');
+assert.strictEqual(zothHermes.isFrozen, false);
+
+// 2. Create new delegated sub-account virtual card
+const createSubRes = nodeReloaded.createSubAccount({
+  parentHandle: '@test_bakery',
+  subHandle: '@test_bakery.courier',
+  label: 'Bakery Delivery Driver & Van Maintenance Card',
+  dailyLimitVlr: 30.0,
+  allowedCategories: ['Transport & Logistics', 'Food & Dining', 'ALL']
+});
+assert.strictEqual(createSubRes.ok, true);
+assert(createSubRes.subAccount.id.startsWith('sub_'));
+assert.strictEqual(createSubRes.subAccount.parentHandle, '@test_bakery');
+assert.strictEqual(createSubRes.subAccount.subHandle, '@test_bakery.courier');
+assert.strictEqual(createSubRes.subAccount.dailyLimitVlr, 30.0);
+assert.strictEqual(createSubRes.subAccount.spentTodayVlr, 0);
+assert.strictEqual(createSubRes.subAccount.remainingTodayVlr, 30.0);
+assert.strictEqual(createSubRes.createBlock.type, 'SUBACCOUNT_CREATE');
+assert.strictEqual(createSubRes.createBlock.signatureValid, true);
+assert.strictEqual(createSubRes.createBlock.quorumCertificate.status, 'FINALIZED_BFT');
+
+// 3. Spend within daily limit
+const subBakeryAccBefore = nodeReloaded.resolveAccount('@test_bakery');
+const subSprigAccBefore = nodeReloaded.resolveAccount('@sprig');
+const subBakeryBalBefore = subBakeryAccBefore.balanceVael;
+const subSprigBalBefore = subSprigAccBefore.balanceVael;
+
+const spendRes = nodeReloaded.spendFromSubAccount({
+  subAccountId: createSubRes.subAccount.id,
+  recipient: '@sprig',
+  amount: 12.5,
+  memo: 'Flour delivery fee & catering packaging',
+  category: 'Transport & Logistics'
+});
+
+assert.strictEqual(spendRes.ok, true);
+assert.strictEqual(spendRes.subAccount.spentTodayVlr, 12.5);
+assert.strictEqual(spendRes.remainingTodayVlr, 17.5);
+assert.strictEqual(spendRes.spendBlock.type, 'SUBACCOUNT_SPEND');
+assert.strictEqual(spendRes.spendBlock.signatureValid, true);
+assert.strictEqual(spendRes.receiveBlock.type, 'RECEIVE');
+assert.strictEqual(spendRes.receiveBlock.signatureValid, true);
+
+// Verify exact balance deduction from parent treasury and credit to recipient
+const subBakeryAccAfter = nodeReloaded.resolveAccount('@test_bakery');
+const subSprigAccAfter = nodeReloaded.resolveAccount('@sprig');
+assert.strictEqual(subBakeryAccAfter.balanceVael, subBakeryBalBefore - Math.round(12.5 * 1_000_000));
+assert.strictEqual(subSprigAccAfter.balanceVael, subSprigBalBefore + Math.round(12.5 * 1_000_000));
+
+// 4. Over-limit spend rejection (12.5 + 20.0 = 32.5 > 30.0 daily cap)
+assert.throws(() => {
+  nodeReloaded.spendFromSubAccount({
+    subAccountId: createSubRes.subAccount.id,
+    recipient: '@sprig',
+    amount: 20.0,
+    memo: 'Over-limit fuel purchase'
+  });
+}, /Exceeds daily spending limit/, 'Spend exceeding daily cap must throw');
+
+// 5. 1-Click Instant Freeze by parent
+// 5a. Non-parent caller rejection
+assert.throws(() => {
+  nodeReloaded.toggleSubAccountFreeze({
+    subAccountId: createSubRes.subAccount.id,
+    caller: '@sprig',
+    frozen: true
+  });
+}, /Only parent account/, 'Non-parent caller freezing must throw');
+
+// 5b. Parent caller freezes
+const freezeRes = nodeReloaded.toggleSubAccountFreeze({
+  subAccountId: createSubRes.subAccount.id,
+  caller: '@test_bakery',
+  frozen: true
+});
+assert.strictEqual(freezeRes.ok, true);
+assert.strictEqual(freezeRes.status, 'FROZEN');
+assert.strictEqual(freezeRes.subAccount.isFrozen, true);
+assert.strictEqual(freezeRes.freezeBlock.type, 'SUBACCOUNT_FREEZE');
+assert.strictEqual(freezeRes.freezeBlock.signatureValid, true);
+
+// 5c. Spends from frozen sub-account rejected even if within limit
+assert.throws(() => {
+  nodeReloaded.spendFromSubAccount({
+    subAccountId: createSubRes.subAccount.id,
+    recipient: '@sprig',
+    amount: 5.0,
+    memo: 'Attempted spend while frozen'
+  });
+}, /Sub-account.*is FROZEN/, 'Spend while frozen must throw');
+
+// 5d. Parent unfreezes sub-account
+const unfreezeRes = nodeReloaded.toggleSubAccountFreeze({
+  subAccountId: createSubRes.subAccount.id,
+  caller: '@test_bakery',
+  frozen: false
+});
+assert.strictEqual(unfreezeRes.ok, true);
+assert.strictEqual(unfreezeRes.status, 'ACTIVE');
+assert.strictEqual(unfreezeRes.subAccount.isFrozen, false);
+
+// 5e. Spend succeeds after unfreeze (12.5 + 5.0 = 17.5 <= 30.0 limit)
+const spend2Res = nodeReloaded.spendFromSubAccount({
+  subAccountId: createSubRes.subAccount.id,
+  recipient: '@sprig',
+  amount: 5.0,
+  memo: 'Spend after unfreeze'
+});
+assert.strictEqual(spend2Res.ok, true);
+assert.strictEqual(spend2Res.subAccount.spentTodayVlr, 17.5);
+assert.strictEqual(spend2Res.remainingTodayVlr, 12.5);
+
+// 6. Network Snapshot Integration
+const snapAfterSubs = nodeReloaded.getNetworkSnapshot();
+assert(Array.isArray(snapAfterSubs.subaccounts), 'Snapshot must contain subaccounts array');
+assert(snapAfterSubs.totalSubAccountsCount >= 4, 'Snapshot must report totalSubAccountsCount');
+assert(snapAfterSubs.activeSubAccountsCount >= 4, 'Snapshot must report activeSubAccountsCount');
+
 if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties & Verified Merchant Directory tests PASSED!');
+console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory & Delegated Sub-Accounts tests PASSED!');

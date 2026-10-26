@@ -166,6 +166,7 @@ class VaelorLatticeNode {
       bounties: {},       // bountyId -> { id, posterAddress, posterHandle, title, category, rewardVlr, requiredProofType, status, ... }
       merchantDirectory: {}, // handle -> { handle, name, domain, badge, category, trustScore, ratingAvg, reviewCount, reviews: [] }
       merchantReviews: [],   // global list of on-chain reviews
+      subaccounts: {},    // subAccountId -> { id, parentHandle, parentAddress, subHandle, label, dailyLimitVlr, dailyLimitVael, spentTodayVael, lastSpendDay, status, allowedCategories, ... }
       pouwReceipts: [],   // recent verified Proof-of-Useful-Work receipts
       recentBlocks: []    // global DAG index of latest 150 blocks across all account chains
     };
@@ -404,6 +405,10 @@ class VaelorLatticeNode {
             this._seedMerchantDirectory();
           }
 
+          if (!this.state.subaccounts || Object.keys(this.state.subaccounts).length === 0) {
+            this._seedSubAccounts();
+          }
+
           this._save();
           return;
         }
@@ -623,6 +628,10 @@ class VaelorLatticeNode {
 
     if (!this.state.merchantDirectory || Object.keys(this.state.merchantDirectory).length === 0) {
       this._seedMerchantDirectory();
+    }
+
+    if (!this.state.subaccounts || Object.keys(this.state.subaccounts).length === 0) {
+      this._seedSubAccounts();
     }
 
     this._save();
@@ -3211,6 +3220,366 @@ class VaelorLatticeNode {
     return Object.values(this.state.merchantDirectory).sort((a, b) => b.trustScore - a.trustScore);
   }
 
+  // =========================================================================
+  // Feature #18: Delegated Team & Agent Sub-Accounts (Daily Caps + Freeze)
+  // Solve why enterprises, parents & AI agent operators require corporate cards
+  // =========================================================================
+
+  _seedSubAccounts() {
+    this.state.subaccounts = {};
+
+    try {
+      // 1. @zoth.hermes for autonomous AI agent compute
+      const zothAcc = this.resolveAccount('@zoth');
+      if (zothAcc) {
+        const id1 = 'sub_zothhermes_c01';
+        this.state.subaccounts[id1] = {
+          id: id1,
+          parentHandle: '@zoth',
+          parentAddress: zothAcc.address,
+          subHandle: '@zoth.hermes',
+          label: 'Hermes Autonomous AI Compute Agent',
+          dailyLimitVlr: 250.0,
+          dailyLimitVael: 250.0 * VAEL_PER_VLR,
+          spentTodayVael: 45.0 * VAEL_PER_VLR,
+          lastSpendDay: new Date().toISOString().split('T')[0],
+          status: 'ACTIVE',
+          allowedCategories: ['AI & Compute', 'Inference', 'ALL'],
+          spendCount: 1,
+          totalSpentVlr: 45.0,
+          createdAt: new Date(Date.now() - 86400000).toISOString(),
+          history: [
+            {
+              txHash: '000subzothhermes45001',
+              amountVlr: 45.0,
+              recipientHandle: '@sprig',
+              memo: 'Edge compute cluster hosting & power quota',
+              category: 'AI & Compute',
+              timestamp: new Date(Date.now() - 3600000 * 2).toISOString()
+            }
+          ]
+        };
+      }
+
+      // 2. @neal.ops for DevOps & Cloud Infra
+      const nealAcc = this.resolveAccount('@neal');
+      if (nealAcc) {
+        const id2 = 'sub_nealops_c02';
+        this.state.subaccounts[id2] = {
+          id: id2,
+          parentHandle: '@neal',
+          parentAddress: nealAcc.address,
+          subHandle: '@neal.ops',
+          label: 'Neal Frazier DevOps & Cloud Infra Virtual Card',
+          dailyLimitVlr: 500.0,
+          dailyLimitVael: 500.0 * VAEL_PER_VLR,
+          spentTodayVael: 120.0 * VAEL_PER_VLR,
+          lastSpendDay: new Date().toISOString().split('T')[0],
+          status: 'ACTIVE',
+          allowedCategories: ['Cloud & Infrastructure', 'Security', 'ALL'],
+          spendCount: 1,
+          totalSpentVlr: 120.0,
+          createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+          history: [
+            {
+              txHash: '000subnealops120002',
+              amountVlr: 120.0,
+              recipientHandle: '@zoth',
+              memo: 'Dedicated ARM64 Bare-Metal Server Allocation',
+              category: 'Cloud & Infrastructure',
+              timestamp: new Date(Date.now() - 3600000 * 4).toISOString()
+            }
+          ]
+        };
+      }
+
+      // 3. @citizen.family for Daily Retail & Family Allowance
+      const citizenAcc = this.resolveAccount('@citizen');
+      if (citizenAcc) {
+        const id3 = 'sub_citizenfam_c03';
+        this.state.subaccounts[id3] = {
+          id: id3,
+          parentHandle: '@citizen',
+          parentAddress: citizenAcc.address,
+          subHandle: '@citizen.family',
+          label: 'Family Daily Allowance & Minor Protection Card',
+          dailyLimitVlr: 50.0,
+          dailyLimitVael: 50.0 * VAEL_PER_VLR,
+          spentTodayVael: 14.5 * VAEL_PER_VLR,
+          lastSpendDay: new Date().toISOString().split('T')[0],
+          status: 'ACTIVE',
+          allowedCategories: ['Food & Dining', 'Retail', 'ALL'],
+          spendCount: 1,
+          totalSpentVlr: 14.5,
+          createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
+          history: [
+            {
+              txHash: '000subcitfam145003',
+              amountVlr: 14.5,
+              recipientHandle: '@sprig',
+              memo: 'Sprig Kitchen Cold-Brew & Pastry',
+              category: 'Food & Dining',
+              timestamp: new Date(Date.now() - 3600000 * 1).toISOString()
+            }
+          ]
+        };
+      }
+    } catch (e) {}
+  }
+
+  _refreshSubAccountDay(subAcc) {
+    if (!subAcc) return;
+    const today = new Date().toISOString().split('T')[0];
+    if (subAcc.lastSpendDay !== today) {
+      subAcc.spentTodayVael = 0;
+      subAcc.lastSpendDay = today;
+    }
+  }
+
+  createSubAccount({ parentHandle, subHandle, label, dailyLimitVlr, allowedCategories = ['ALL'] }) {
+    if (!parentHandle) throw new Error('Parent handle is required');
+    const parentAcc = this.resolveAccount(parentHandle);
+    if (!parentAcc) throw new Error(`Parent account not found: ${parentHandle}`);
+
+    const rawSub = String(subHandle || '').trim();
+    if (!rawSub) throw new Error('Sub-account handle is required');
+    let normSub = this.normalizeHandle(rawSub);
+    if (!normSub.includes('.')) {
+      normSub = `${parentAcc.handle}.${normSub.replace(/^@+/, '')}`;
+    }
+
+    const limitNum = Number(dailyLimitVlr);
+    if (isNaN(limitNum) || limitNum <= 0) {
+      throw new Error('Daily spending limit must be greater than 0 VLR');
+    }
+
+    const cleanLabel = String(label || normSub).trim();
+    const categories = Array.isArray(allowedCategories) && allowedCategories.length > 0 ? allowedCategories : ['ALL'];
+
+    if (!this.state.subaccounts) this.state.subaccounts = {};
+
+    // Check duplicate subHandle
+    const existing = Object.values(this.state.subaccounts).find((s) => s.subHandle.toLowerCase() === normSub.toLowerCase());
+    if (existing) {
+      throw new Error(`Sub-account with handle '${normSub}' already exists`);
+    }
+
+    const subId = 'sub_' + sha256Hex(`${parentAcc.address}:${normSub}:${Date.now()}`).slice(0, 16);
+    const dailyLimitVael = Math.round(limitNum * VAEL_PER_VLR);
+
+    const subAcc = {
+      id: subId,
+      parentHandle: parentAcc.handle,
+      parentAddress: parentAcc.address,
+      subHandle: normSub,
+      label: cleanLabel,
+      dailyLimitVlr: +limitNum.toFixed(2),
+      dailyLimitVael,
+      spentTodayVael: 0,
+      lastSpendDay: new Date().toISOString().split('T')[0],
+      status: 'ACTIVE',
+      allowedCategories: categories,
+      spendCount: 0,
+      totalSpentVlr: 0,
+      createdAt: new Date().toISOString(),
+      history: []
+    };
+
+    const createBlock = this._appendAccountBlock(parentAcc, 'SUBACCOUNT_CREATE', {
+      subAccountId: subId,
+      subHandle: normSub,
+      label: cleanLabel,
+      dailyLimitVlr: subAcc.dailyLimitVlr,
+      allowedCategories: categories
+    });
+
+    this.state.subaccounts[subId] = subAcc;
+    this._save();
+
+    return {
+      ok: true,
+      subAccount: this.serializeSubAccount(subAcc),
+      createBlock
+    };
+  }
+
+  spendFromSubAccount({ subAccountId, recipient, amount, memo = '', category = 'GENERAL' }) {
+    if (!subAccountId) throw new Error('Sub-account ID or handle is required');
+    if (!this.state.subaccounts || Object.keys(this.state.subaccounts).length === 0) {
+      this._seedSubAccounts();
+    }
+
+    const subAcc = this.state.subaccounts[subAccountId] ||
+      Object.values(this.state.subaccounts).find((s) => s.subHandle.toLowerCase() === subAccountId.toLowerCase());
+
+    if (!subAcc) throw new Error(`Sub-account not found: ${subAccountId}`);
+
+    if (subAcc.status === 'FROZEN') {
+      throw new Error(`Sub-account ${subAcc.subHandle} is FROZEN. All delegated spending is locked.`);
+    }
+
+    this._refreshSubAccountDay(subAcc);
+
+    const amountNum = Number(amount);
+    if (isNaN(amountNum) || amountNum <= 0) {
+      throw new Error('Spend amount must be greater than 0 VLR');
+    }
+    const amountVael = Math.round(amountNum * VAEL_PER_VLR);
+
+    // Enforce daily spending limit:
+    if (subAcc.spentTodayVael + amountVael > subAcc.dailyLimitVael) {
+      const remainingVlr = +((subAcc.dailyLimitVael - subAcc.spentTodayVael) / VAEL_PER_VLR).toFixed(4);
+      throw new Error(`Exceeds daily spending limit: requested ${amountNum} VLR, remaining today is ${remainingVlr} VLR (daily limit: ${subAcc.dailyLimitVlr} VLR)`);
+    }
+
+    // Resolve parent and recipient
+    const parentAcc = this.resolveAccount(subAcc.parentHandle);
+    if (!parentAcc) throw new Error(`Parent treasury account not found: ${subAcc.parentHandle}`);
+    if (parentAcc.balanceVael < amountVael) {
+      throw new Error(`Parent treasury ${subAcc.parentHandle} has insufficient liquid balance (${(parentAcc.balanceVael / VAEL_PER_VLR).toFixed(2)} VLR available)`);
+    }
+
+    let recipientAcc = this.resolveAccount(recipient);
+    if (!recipientAcc) {
+      recipientAcc = this.registerAccount({
+        handle: recipient,
+        displayName: recipient
+      });
+    }
+
+    // Atomic feeless balance movement
+    parentAcc.balanceVael -= amountVael;
+    recipientAcc.balanceVael += amountVael;
+
+    subAcc.spentTodayVael += amountVael;
+    subAcc.spendCount = (subAcc.spendCount || 0) + 1;
+    subAcc.totalSpentVlr = +((subAcc.totalSpentVlr || 0) + amountNum).toFixed(4);
+
+    const spendBlock = this._appendAccountBlock(parentAcc, 'SUBACCOUNT_SPEND', {
+      subAccountId: subAcc.id,
+      subHandle: subAcc.subHandle,
+      label: subAcc.label,
+      recipientHandle: recipientAcc.handle,
+      recipientAddress: recipientAcc.address,
+      amountVlr: amountNum,
+      spentTodayVlr: +(subAcc.spentTodayVael / VAEL_PER_VLR).toFixed(4),
+      dailyLimitVlr: subAcc.dailyLimitVlr,
+      category,
+      memo: memo || `Delegated spend via ${subAcc.subHandle}`
+    });
+
+    const receiveBlock = this._appendAccountBlock(recipientAcc, 'RECEIVE', {
+      fromHandle: subAcc.subHandle,
+      fromParentHandle: parentAcc.handle,
+      fromAddress: parentAcc.address,
+      amountVlr: amountNum,
+      memo: memo || `Delegated spend via ${subAcc.subHandle}`
+    });
+
+    if (!subAcc.history) subAcc.history = [];
+    subAcc.history.unshift({
+      txHash: spendBlock.hash,
+      amountVlr: amountNum,
+      recipientHandle: recipientAcc.handle,
+      memo,
+      category,
+      timestamp: new Date().toISOString()
+    });
+
+    this.state.totalFeelessTxCount += 1;
+    this._save();
+
+    return {
+      ok: true,
+      subAccount: this.serializeSubAccount(subAcc),
+      spendBlock,
+      receiveBlock,
+      remainingTodayVlr: +((subAcc.dailyLimitVael - subAcc.spentTodayVael) / VAEL_PER_VLR).toFixed(4)
+    };
+  }
+
+  toggleSubAccountFreeze({ subAccountId, caller, frozen }) {
+    if (!subAccountId) throw new Error('Sub-account ID or handle is required');
+    if (!this.state.subaccounts || Object.keys(this.state.subaccounts).length === 0) {
+      this._seedSubAccounts();
+    }
+
+    const subAcc = this.state.subaccounts[subAccountId] ||
+      Object.values(this.state.subaccounts).find((s) => s.subHandle.toLowerCase() === subAccountId.toLowerCase());
+
+    if (!subAcc) throw new Error(`Sub-account not found: ${subAccountId}`);
+
+    const normCaller = this.normalizeHandle(caller);
+    if (normCaller.toLowerCase() !== subAcc.parentHandle.toLowerCase()) {
+      throw new Error(`Only parent account (${subAcc.parentHandle}) can freeze or unfreeze this sub-account`);
+    }
+
+    const shouldFreeze = frozen === undefined ? (subAcc.status === 'ACTIVE') : !!frozen;
+    subAcc.status = shouldFreeze ? 'FROZEN' : 'ACTIVE';
+
+    const parentAcc = this.resolveAccount(subAcc.parentHandle);
+    let freezeBlock = null;
+    if (parentAcc) {
+      freezeBlock = this._appendAccountBlock(parentAcc, 'SUBACCOUNT_FREEZE', {
+        subAccountId: subAcc.id,
+        subHandle: subAcc.subHandle,
+        status: subAcc.status,
+        frozen: shouldFreeze,
+        memo: shouldFreeze
+          ? `❄️ 1-Click Instant Freeze: Locked all delegated spending for ${subAcc.subHandle}`
+          : `🔥 Unfroze delegated spending for ${subAcc.subHandle}`
+      });
+    }
+
+    this._save();
+
+    return {
+      ok: true,
+      subAccount: this.serializeSubAccount(subAcc),
+      freezeBlock,
+      status: subAcc.status
+    };
+  }
+
+  serializeSubAccount(subAcc) {
+    if (!subAcc) return null;
+    this._refreshSubAccountDay(subAcc);
+    const spentTodayVlr = +(subAcc.spentTodayVael / VAEL_PER_VLR).toFixed(4);
+    const remainingTodayVlr = +(Math.max(0, subAcc.dailyLimitVael - subAcc.spentTodayVael) / VAEL_PER_VLR).toFixed(4);
+    const utilizationPct = Math.min(100, +((subAcc.spentTodayVael / subAcc.dailyLimitVael) * 100).toFixed(1));
+
+    return {
+      id: subAcc.id,
+      parentHandle: subAcc.parentHandle,
+      parentAddress: subAcc.parentAddress,
+      subHandle: subAcc.subHandle,
+      label: subAcc.label,
+      dailyLimitVlr: subAcc.dailyLimitVlr,
+      spentTodayVlr,
+      remainingTodayVlr,
+      utilizationPct,
+      status: subAcc.status,
+      isFrozen: subAcc.status === 'FROZEN',
+      allowedCategories: subAcc.allowedCategories || ['ALL'],
+      spendCount: subAcc.spendCount || 0,
+      totalSpentVlr: subAcc.totalSpentVlr || 0,
+      createdAt: subAcc.createdAt,
+      history: (subAcc.history || []).slice(0, 20)
+    };
+  }
+
+  getSubAccounts(parentHandle = null) {
+    if (!this.state.subaccounts || Object.keys(this.state.subaccounts).length === 0) {
+      this._seedSubAccounts();
+    }
+    const all = Object.values(this.state.subaccounts).map((s) => this.serializeSubAccount(s));
+    if (!parentHandle || parentHandle === '@all' || parentHandle === 'ALL') {
+      return all.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    }
+    const normP = this.normalizeHandle(parentHandle);
+    return all.filter((s) => s.parentHandle.toLowerCase() === normP.toLowerCase()).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  }
+
   serializeAccount(acc) {
     if (!acc) return null;
     return {
@@ -3262,6 +3631,10 @@ class VaelorLatticeNode {
     const totalReviewsCount = (this.state.merchantReviews || []).length;
     const totalVerifiedMerchantsCount = directoryList.length;
 
+    const subAccountsList = this.getSubAccounts();
+    const totalSubAccountsCount = subAccountsList.length;
+    const activeSubAccountsCount = subAccountsList.filter((s) => !s.isFrozen).length;
+
     const totalStakedVael = accountsList.reduce((sum, a) => sum + Math.round((a.stakedBalanceVlr || 0) * VAEL_PER_VLR), 0);
     const totalYieldPaidVael = accountsList.reduce((sum, a) => sum + Math.round((a.totalYieldHarvestedVlr || 0) * VAEL_PER_VLR), 0);
     const activeStakers = accountsList.filter((a) => (a.stakedBalanceVlr || 0) > 0);
@@ -3297,6 +3670,8 @@ class VaelorLatticeNode {
       totalBountyRewardsVlr,
       totalVerifiedMerchantsCount,
       totalReviewsCount,
+      totalSubAccountsCount,
+      activeSubAccountsCount,
       totalStakedVlr: +(totalStakedVael / VAEL_PER_VLR).toFixed(4),
       totalYieldPaidVlr: +(totalYieldPaidVael / VAEL_PER_VLR).toFixed(4),
       activeStakersCount: activeStakers.length,
@@ -3336,6 +3711,7 @@ class VaelorLatticeNode {
       bounties: bountiesList.slice(0, 50),
       directory: directoryList,
       merchantReviews: (this.state.merchantReviews || []).slice(0, 30),
+      subaccounts: subAccountsList,
       bridgeSwaps: bridgeSwapsList.slice(0, 30),
       bridgeRates: this.getBridgeAssetConfig(),
       pouwReceipts: (this.state.pouwReceipts || []).slice(0, 30),

@@ -783,6 +783,75 @@ const server = http.createServer(async (req, res) => {
         snapshot: node.getNetworkSnapshot()
       });
     }
+
+    // Delegated Team/Family Sub-Accounts & Virtual Cards (Daily Limits + 1-Click Freeze)
+    if (pathname === '/api/subaccounts' && req.method === 'GET') {
+      const parsedUrl = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
+      const parentHandle = parsedUrl.searchParams.get('parentHandle');
+      const subaccounts = node.getSubAccounts(parentHandle);
+      return sendJson(res, 200, {
+        ok: true,
+        count: subaccounts.length,
+        subaccounts,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/subaccounts' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.createSubAccount({
+        parentHandle: body.parentHandle || body.caller || body.handle,
+        subHandle: body.subHandle,
+        label: body.label,
+        dailyLimitVlr: body.dailyLimitVlr !== undefined ? body.dailyLimitVlr : body.dailyLimit,
+        allowedCategories: body.allowedCategories
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        subAccount: result.subAccount,
+        createBlock: result.createBlock,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    const subSpendMatch = pathname.match(/^\/api\/subaccounts\/([^/]+)\/spend$/);
+    if (subSpendMatch && req.method === 'POST') {
+      const subAccountId = decodeURIComponent(subSpendMatch[1]);
+      const body = await readJsonBody(req);
+      const result = node.spendFromSubAccount({
+        subAccountId,
+        recipient: body.recipient || body.toHandle || body.to,
+        amount: body.amount !== undefined ? body.amount : body.amountVlr,
+        memo: body.memo,
+        category: body.category
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        subAccount: result.subAccount,
+        spendBlock: result.spendBlock,
+        receiveBlock: result.receiveBlock,
+        remainingTodayVlr: result.remainingTodayVlr,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    const subFreezeMatch = pathname.match(/^\/api\/subaccounts\/([^/]+)\/freeze$/);
+    if (subFreezeMatch && req.method === 'POST') {
+      const subAccountId = decodeURIComponent(subFreezeMatch[1]);
+      const body = (await readJsonBody(req).catch(() => ({}))) || {};
+      const result = node.toggleSubAccountFreeze({
+        subAccountId,
+        caller: body.caller || body.parentHandle || body.handle,
+        frozen: body.frozen
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        subAccount: result.subAccount,
+        freezeBlock: result.freezeBlock,
+        status: result.status,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
   } catch (err) {
     return sendJson(res, 400, {
       ok: false,
