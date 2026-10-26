@@ -2826,7 +2826,6 @@ assert(snapAfterCredit.totalCreditRepayCount >= 1, 'Snapshot must report totalCr
   // 9b. vaelor-cli comm inbox
   const cliCommInboxRaw = execSync(`node "${cliBin}" --offline --json comm inbox @zoth-rig2 zoth-sovereign-757`, execOpts).toString();
   const cliCommInbox = JSON.parse(cliCommInboxRaw);
-  console.log('DEBUG cliCommInbox messages count:', cliCommInbox.messages ? cliCommInbox.messages.length : 'no messages', cliCommInbox);
   assert.strictEqual(cliCommInbox.ok, true);
   assert(cliCommInbox.messages.length >= 2);
 

@@ -5,7 +5,7 @@
   ### The Feeless, Consumer-Grade Account-Lattice Layer-1 Cryptocurrency
   **Sub-20ms Finality • $0.00 Gas Forever • Native Protected-Pay Escrow • Human @Handles • Proof-of-Useful-Work**
 
-  [![Cryptographic Test Suite](https://img.shields.io/badge/Verification-30%2F30%20Suites%20Passing%20(100%25)-10b981?style=for-the-badge&logo=checkmarx&logoColor=white)](file:///home/zoth/NullAITech/vaelor-network/test/verify_lattice.js)
+  [![Cryptographic Test Suite](https://img.shields.io/badge/Verification-31%2F31%20Suites%20Passing%20(100%25)-10b981?style=for-the-badge&logo=checkmarx&logoColor=white)](file:///home/zoth/NullAITech/vaelor-network/test/verify_lattice.js)
   [![Consensus](https://img.shields.io/badge/Consensus-5--Validator%20BFT%20Quorum-f59e0b?style=for-the-badge&logo=diagram-next&logoColor=white)](file:///home/zoth/NullAITech/vaelor-network/src/core/lattice.js)
   [![Zero Gas](https://img.shields.io/badge/Gas%20Fees-%240.00%20Feeless%20Forever-06b6d4?style=for-the-badge&logo=ethereum&logoColor=white)](file:///home/zoth/NullAITech/vaelor-network/public/index.html)
   [![Cryptography](https://img.shields.io/badge/Crypto-Ed25519%20%E2%80%A2%20Pedersen%20%E2%80%A2%20SHA--256-8b5cf6?style=for-the-badge&logo=shield&logoColor=white)](file:///home/zoth/NullAITech/vaelor-network/src/core/lattice.js)
@@ -338,7 +338,11 @@ The Vaelor daemon exposes a high-performance, JSON-over-HTTP REST RPC interface:
 | `POST` | `/api/merchant-fx/config` | Configure merchant FX split rule ($usd\% + vault\% + liquid\% = 100\%$) | `{ merchant, usdPct, vaultStakePct, liquidVlrPct }` |
 | `POST` | `/api/merchant-fx/checkout`| Execute feeless merchant FX checkout with dynamic split & buyer cashback | `{ buyer, merchant, amountVlr, memo }` |
 | `GET` | `/api/tax-report/:handle` | Sovereign 1-click CPA tax & cashback audit report (JSON or CSV export) | Query params `?year=2026&format=csv` |
-| `GET` | `/api/mcp/tools` | List all 14 Vaelor Layer-1 MCP tools & schemas | None |
+| `GET` | `/api/comm/peers` | Discover ZothOS P2P Comm fleet peers & public message stream | None |
+| `POST` | `/api/comm/handshake` | Authorize cryptographic comm handshake (`COMM_HANDSHAKE` block) | `{ from, to, passphrase, introNote }` |
+| `POST` | `/api/comm/send` | Send AES-256-GCM encrypted message + attached feeless VLR & AI prompt | `{ from, to, passphrase, message, attachedVlr, aiTaskPrompt }` |
+| `POST` | `/api/comm/inbox` | Decrypt inbox messages and AI prompts using PBKDF2 passphrase key | `{ handle, passphrase }` |
+| `GET` | `/api/mcp/tools` | List all 15 Vaelor Layer-1 MCP tools & schemas | None |
 | `POST` | `/api/mcp/call` | Call Vaelor MCP tool (supports REST & JSON-RPC 2.0) | `{ tool, arguments }` or JSON-RPC format |
 
 ---
@@ -356,6 +360,18 @@ vaelor-cli balance @neal
 
 # Send an instant feeless transfer ($0.00 gas forever)
 vaelor-cli send @neal @sprig 10.0 "Catering Deposit"
+
+# Discover registered ZothOS Comm fleet peers
+vaelor-cli comm peers
+
+# Establish authorized P2P handshake channel (COMM_HANDSHAKE)
+vaelor-cli comm handshake @neal @zoth-rig2 "zoth-sovereign-757" "Handshake Request"
+
+# Dispatch AES-256-GCM encrypted comm message with attached VLR and AI fleet prompt
+vaelor-cli comm send @neal @zoth-rig2 "zoth-sovereign-757" "Run nightly AST build" 25.0 "Execute 31 suites"
+
+# Decrypt and read inbox messages and AI dispatch stream
+vaelor-cli comm inbox @zoth-rig2 "zoth-sovereign-757"
 
 # Export sovereign 1-click CPA tax & cashback audit report
 vaelor-cli tax @citizen 2026
@@ -470,9 +486,9 @@ Credit card networks impose predatory **$15–$25 chargeback fees** directly ont
 
 ---
 
-## 🤖 14-Tool Model Context Protocol (MCP) Server & CLI
+## 🤖 15-Tool Model Context Protocol (MCP) Server & CLI
 
-Vaelor exposes an official 14-tool Model Context Protocol server enabling Cursor, Claude Code, Windsurf, Hermes, and autonomous AI agents to interact with the Account-Lattice:
+Vaelor exposes an official 15-tool Model Context Protocol server enabling Cursor, Claude Code, Windsurf, Hermes, and autonomous AI agents to interact with the Account-Lattice:
 
 1. `vaelor_network_status`: Circulating supply, 5-validator BFT quorum status, savings TVL, gas saved.
 2. `vaelor_account_balance`: Liquid balance, staked savings, credit score, recent blocks.
@@ -488,6 +504,7 @@ Vaelor exposes an official 14-tool Model Context Protocol server enabling Cursor
 12. `vaelor_merchant_fx_checkout`: Multi-currency merchant FX auto-split checkout with buyer loyalty rebate.
 13. `vaelor_protected_escrow`: Zero-penalty protected commerce escrow (create, release + cashback, refund, split).
 14. `vaelor_export_tax_report`: IRS-compliant 1-click CPA tax & cashback audit report with SHA-256 digest and CSV export.
+15. `vaelor_zoth_comm`: Passphrase-gated AES-256-GCM P2P messenger & 24/7 AI fleet task dispatcher (`COMM_HANDSHAKE` & `COMM_MESSAGE`).
 
 ### Sovereign CLI: `vaelor-cli tax`, `vaelor-cli tip`, `vaelor-cli fx` & `vaelor-cli escrow`
 ```bash
@@ -556,7 +573,7 @@ Vaelor Wave 22 introduces a high-throughput multi-account stress benchmark in `t
 
 ### 1. Run the Cryptographic & DAG Verification Suite
 
-The comprehensive automated test suite validates all 30 features, including Ed25519 signatures, Pedersen commitments, 5-Validator BFT Quorum certificates, credit line underwriting, 28-feature drop-in SDK (`vaelor-pay.js`), 14 MCP tools, `vaelor-cli`, creator feeless tip jars, dynamic loyalty cashback tiers, multi-currency merchant FX treasury auto-sweep, zero-penalty protected commerce escrows, high-throughput multi-account DAG stress benchmark, and sovereign 1-click CPA tax exporter:
+The comprehensive automated test suite validates all 31 features, including Ed25519 signatures, Pedersen commitments, 5-Validator BFT Quorum certificates, credit line underwriting, 28-feature drop-in SDK (`vaelor-pay.js`), 15 MCP tools, `vaelor-cli`, creator feeless tip jars, dynamic loyalty cashback tiers, multi-currency merchant FX treasury auto-sweep, zero-penalty protected commerce escrows, high-throughput multi-account DAG stress benchmark, sovereign 1-click CPA tax exporter, and ZothOS passphrase-gated P2P encrypted messenger:
 
 ```bash
 cd /home/zoth/NullAITech/vaelor-network
@@ -590,13 +607,15 @@ Testing Feature 24: 10-Tool Vaelor L1 MCP Server & Sovereign Terminal CLI...
 Executing 50-operation multi-account DAG stress benchmark across 5 accounts...
 Stress Benchmark Results:
   - Total Blocks Attested: 85
-  - Average Block Finality: 9.26 ms (SLA requirement: < 20.0 ms)
-  - Average BFT Quorum Latency: 8.13 ms (SLA requirement: < 20.0 ms)
+  - Average Block Finality: 7.38 ms (SLA requirement: < 20.0 ms)
+  - Average BFT Quorum Latency: 8.11 ms (SLA requirement: < 20.0 ms)
   - Quorum Approval Rate: 100% (5/5 validators on every single block)
   - Feeless Transfer Balance Conservation: 100.000000% exact atomic integer precision
 
 --- Running Feature 30: Sovereign 1-Click CPA Tax & Cashback Audit Exporter ---
-✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 14-Tool MCP Server, vaelor-cli, Creator Feeless Tip Jars, Loyalty Multiplier Tiers, Multi-Currency Merchant FX, Zero-Penalty Protected Escrows, 28-Feature SDK DAG Stress Benchmark & Sovereign CPA Tax Exporter tests PASSED (30/30)!
+
+--- Running Feature 31: ZothOS Sovereign Passphrase-Gated P2P Messenger & 24/7 AI Dispatcher ---
+✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 15-Tool MCP Server, vaelor-cli, Creator Feeless Tip Jars, Loyalty Multiplier Tiers, Multi-Currency Merchant FX, Zero-Penalty Protected Escrows, 28-Feature SDK DAG Stress Benchmark, Sovereign CPA Tax Exporter & ZothOS Passphrase-Gated P2P Messenger tests PASSED (31/31)!
 ```
 
 ### 2. Launch the Vaelor Sovereign Node & Explorer
