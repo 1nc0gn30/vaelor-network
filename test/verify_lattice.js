@@ -1844,30 +1844,127 @@ assert(snapAfterCredit.totalCreditRepayCount >= 1, 'Snapshot must report totalCr
   const cliBin = path.join(projectDir, 'bin', 'vaelor-cli');
   assert(fs.existsSync(cliBin), 'bin/vaelor-cli must exist');
 
+  const execOpts = { cwd: projectDir, maxBuffer: 20 * 1024 * 1024 };
+
   // 4a. vaelor-cli --json status
-  const cliStatusRaw = execSync(`node "${cliBin}" --offline --json status`, { cwd: projectDir }).toString();
+  const cliStatusRaw = execSync(`node "${cliBin}" --offline --json status`, execOpts).toString();
   const cliStatus = JSON.parse(cliStatusRaw);
   assert.strictEqual(cliStatus.protocol, 'Vaelor Account-Lattice L1');
   assert(cliStatus.totalBlocks > 0);
 
   // 4b. vaelor-cli --json balance @neal
-  const cliBalRaw = execSync(`node "${cliBin}" --offline --json balance @neal`, { cwd: projectDir }).toString();
+  const cliBalRaw = execSync(`node "${cliBin}" --offline --json balance @neal`, execOpts).toString();
   const cliBal = JSON.parse(cliBalRaw);
   assert.strictEqual(cliBal.account.handle, '@neal');
 
   // 4c. vaelor-cli --json check @spr1g
-  const cliCheckRaw = execSync(`node "${cliBin}" --offline --json check @spr1g`, { cwd: projectDir }).toString();
+  const cliCheckRaw = execSync(`node "${cliBin}" --offline --json check @spr1g`, execOpts).toString();
   const cliCheck = JSON.parse(cliCheckRaw);
   assert.strictEqual(cliCheck.safety.riskLevel, 'HIGH_LOOKALIKE_RISK');
   assert.strictEqual(cliCheck.safety.suggestedHandle, '@sprig');
 
   // 4d. vaelor-cli help
-  const cliHelp = execSync(`node "${cliBin}" help`, { cwd: projectDir }).toString();
+  const cliHelp = execSync(`node "${cliBin}" help`, execOpts).toString();
   assert(cliHelp.includes('◈ VAELOR (VLR)'), 'CLI help must include Vaelor header');
   assert(cliHelp.includes('status'), 'CLI help must list status command');
 
+  // =========================================================================
+  // Feature 25: Instant Feeless Creator Tip Jars & Open-Source Micro-Patronage
+  // =========================================================================
+  console.log('\n--- Running Feature 25: Feeless Creator Tip Jars & Open-Source Patronage ---');
+
+  // 1. Initial seeded tip jars verification
+  const initialTipsZoth = nodeReloaded.getCreatorTips('@zoth');
+  assert(Array.isArray(initialTipsZoth) && initialTipsZoth.length >= 1, 'Initial seeded tips for @zoth must exist');
+  assert.strictEqual(initialTipsZoth[0].badge, 'SOVEREIGN_BACKER', 'Initial seed for @zoth must be SOVEREIGN_BACKER (100 VLR)');
+
+  const initialTipsSprig = nodeReloaded.getCreatorTips('@sprig');
+  assert(Array.isArray(initialTipsSprig) && initialTipsSprig.length >= 1, 'Initial seeded tips for @sprig must exist');
+  assert.strictEqual(initialTipsSprig[0].badge, 'PATRON', 'Initial seed for @sprig must be PATRON (25 VLR)');
+
+  const initialTipsHatch = nodeReloaded.getCreatorTips('@hatch');
+  assert(Array.isArray(initialTipsHatch) && initialTipsHatch.length >= 1, 'Initial seeded tips for @hatch must exist');
+  assert.strictEqual(initialTipsHatch[0].badge, 'PATRON', 'Initial seed for @hatch must be PATRON (50 VLR)');
+
+  // 2. Send 100 VLR Tip -> SOVEREIGN_BACKER Badge & 2.5% Cashback Rebate
+  const nealBalBeforeTip = nodeReloaded.resolveAccount('@neal').balanceVael;
+  const zothBalBeforeTip = nodeReloaded.resolveAccount('@zoth').balanceVael;
+
+  const tip100Res = nodeReloaded.sendCreatorTip({
+    from: '@neal',
+    creator: '@zoth',
+    amount: 100.0,
+    message: 'Founding Patron for Sovereign AI Compute & ZothOS DAG',
+    projectSlug: 'zoth-os'
+  });
+
+  assert.strictEqual(tip100Res.ok, true);
+  assert(tip100Res.tip.id.startsWith('tip_'), 'Tip ID must start with tip_');
+  assert.strictEqual(tip100Res.tip.fromHandle, '@neal');
+  assert.strictEqual(tip100Res.tip.creatorHandle, '@zoth');
+  assert.strictEqual(tip100Res.tip.amountVlr, 100.0);
+  assert.strictEqual(tip100Res.badge, 'SOVEREIGN_BACKER');
+  assert.strictEqual(tip100Res.badgeEmoji, '👑');
+  assert.strictEqual(tip100Res.cashbackVlr, 2.5);
+  assert.strictEqual(tip100Res.sendBlock.type, 'TIP_JAR_SEND');
+  assert.strictEqual(tip100Res.sendBlock.signatureValid, true);
+  assert(tip100Res.sendBlock.quorumCertificate, 'TIP_JAR_SEND must have 5-validator BFT quorum certificate');
+  assert.strictEqual(tip100Res.cashbackBlock.type, 'CASHBACK_REBATE');
+  assert.strictEqual(tip100Res.cashbackBlock.signatureValid, true);
+
+  // Exact balance conservation check with 2.5% cashback rebate:
+  // Neal sent 100 VLR (-100,000,000 vael) and received 2.5 VLR (+2,500,000 vael) cashback = net -97,500,000 vael
+  const nealBalAfterTip = nodeReloaded.resolveAccount('@neal').balanceVael;
+  const zothBalAfterTip = nodeReloaded.resolveAccount('@zoth').balanceVael;
+  assert.strictEqual(nealBalAfterTip, nealBalBeforeTip - 97_500_000, 'Sender balance must reflect net -97.5 VLR after 2.5% cashback rebate');
+  assert.strictEqual(zothBalAfterTip, zothBalBeforeTip + 100_000_000, 'Creator balance must increase by exact tip amount (+100 VLR)');
+
+  // 3. Send 25 VLR Tip -> PATRON Tier
+  const tip25Res = nodeReloaded.sendCreatorTip('@citizen', '@hatch', 25.0, 'Supporting open-source developers!', 'hatch-grants');
+  assert.strictEqual(tip25Res.ok, true);
+  assert.strictEqual(tip25Res.badge, 'PATRON');
+  assert.strictEqual(tip25Res.badgeEmoji, '🌟');
+  assert.strictEqual(tip25Res.cashbackVlr, 0.625);
+
+  // 4. Send 5 VLR Tip -> SUPPORTER Tier
+  const tip5Res = nodeReloaded.sendCreatorTip('@citizen', '@sprig', 5.0, 'Artisan dark roast tip', 'sprig-pos');
+  assert.strictEqual(tip5Res.ok, true);
+  assert.strictEqual(tip5Res.badge, 'SUPPORTER');
+  assert.strictEqual(tip5Res.badgeEmoji, '✨');
+  assert.strictEqual(tip5Res.cashbackVlr, 0.125);
+
+  // 5. Send 0.5 VLR Tip -> MICRO_PATRON Tier
+  const tipMicroRes = nodeReloaded.sendCreatorTip('@citizen', '@sprig', 0.5, 'Quick espresso sip', 'sprig-pos');
+  assert.strictEqual(tipMicroRes.ok, true);
+  assert.strictEqual(tipMicroRes.badge, 'MICRO_PATRON');
+  assert.strictEqual(tipMicroRes.badgeEmoji, '☕');
+  assert.strictEqual(tipMicroRes.cashbackVlr, 0.0125);
+
+  // 6. Test getCreatorTips helpers
+  const zothTips = nodeReloaded.getCreatorTips('@zoth');
+  assert(zothTips.length >= 2, '@zoth must have at least 2 tips (1 seed + 1 new)');
+  assert.strictEqual(zothTips[0].badge, 'SOVEREIGN_BACKER');
+
+  const allTips = nodeReloaded.getCreatorTips();
+  assert(allTips.length >= 7, 'Global tips array must contain at least 7 tips');
+
+  // 7. Verify Network Snapshot tip fields
+  const snapWithTips = nodeReloaded.getNetworkSnapshot();
+  assert(snapWithTips.totalTipsCount >= 7, 'Snapshot totalTipsCount must reflect all tips');
+  assert(snapWithTips.totalTipsVolumeVlr >= 300, 'Snapshot totalTipsVolumeVlr must be positive');
+  assert(Array.isArray(snapWithTips.tips), 'Snapshot tips must be an array');
+  assert(typeof snapWithTips.tipJars === 'object', 'Snapshot tipJars must be an object');
+
+  // 8. Test State Persistence across Save & Reload
+  const nodeTipsReloaded = new VaelorLatticeNode(tmpFile);
+
+  const reloadedZothTips = nodeTipsReloaded.getCreatorTips('@zoth');
+  assert.strictEqual(reloadedZothTips.length, zothTips.length, 'Tip count for @zoth must match across state reload');
+  assert.strictEqual(reloadedZothTips[0].badge, 'SOVEREIGN_BACKER', 'Persisted badge tier must match');
+  assert(nodeTipsReloaded.tipJars && Object.keys(nodeTipsReloaded.tipJars).length > 0, 'tipJars state mapping must persist cleanly');
+
   if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-  console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 10-Tool MCP Server & vaelor-cli tests PASSED (24/24)!');
+  console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 10-Tool MCP Server, vaelor-cli & Creator Feeless Tip Jars tests PASSED (25/25)!');
 })().catch((err) => {
   console.error('Test Suite Failed:', err);
   if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);

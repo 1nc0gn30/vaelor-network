@@ -170,6 +170,7 @@ class VaelorLatticeNode {
       shieldedTransfers: {}, // shieldedId -> { id, commitment, fromHandle, toHandle, amountVlr, amountVael, memo, blindingFactor, viewKey, viewKeyHash, ... }
       groupTabs: {},      // tabId -> { id, title, organizer, merchant, totalAmountVlr, totalVael, cashbackBps, status, participants, ... }
       inheritancePlans: {}, // planId -> { id, owner, memo, inactivityDays, lastActiveAt, unlocksAt, status, beneficiaries, ... }
+      tipJars: {},        // tipId -> { id, tipId, from, creator, amountVlr, amountVael, badge, message, projectSlug, txHash, timestamp }
       totalCreditDrawsCount: 0,
       totalCreditRepayCount: 0,
       totalCreditVolumeVael: 0,
@@ -179,6 +180,14 @@ class VaelorLatticeNode {
     this.consensus = new ValidatorQuorumEngine();
     this._loadOrInitGenesis();
     this._ensureQuorumCertificates();
+  }
+
+  get tipJars() {
+    return this.state.tipJars || {};
+  }
+
+  set tipJars(val) {
+    this.state.tipJars = val;
   }
 
   _ensureQuorumCertificates() {
@@ -431,6 +440,21 @@ class VaelorLatticeNode {
             this._seedCreditLines();
           }
 
+          if (!this.resolveAccount('@hatch')) {
+            try {
+              this.registerAccount({
+                handle: '@hatch',
+                displayName: 'Hatch Open-Source & Creator Grants',
+                guardians: ['@neal', '@treasury'],
+                initialGrantVlr: 5000
+              });
+            } catch (e) {}
+          }
+
+          if (!this.state.tipJars || Object.keys(this.state.tipJars).length === 0) {
+            this._seedTipJars();
+          }
+
           this._save();
           return;
         }
@@ -471,6 +495,13 @@ class VaelorLatticeNode {
       displayName: 'Sovereign Demo Wallet (Passkey Ready)',
       guardians: ['@neal', '@zoth'],
       initialGrantVlr: 2_500
+    });
+
+    const hatch = this.registerAccount({
+      handle: '@hatch',
+      displayName: 'Hatch Open-Source & Creator Grants',
+      guardians: ['@neal', '@treasury'],
+      initialGrantVlr: 5_000
     });
 
     // Seed 1 instant feeless transfer, 1 active Protected-Pay Escrow, and 1 PoUW Mint block
@@ -670,6 +701,10 @@ class VaelorLatticeNode {
 
     if (this.state.totalCreditDrawsCount === undefined) {
       this._seedCreditLines();
+    }
+
+    if (!this.state.tipJars || Object.keys(this.state.tipJars).length === 0) {
+      this._seedTipJars();
     }
 
     this._save();
@@ -4870,6 +4905,226 @@ class VaelorLatticeNode {
     return Object.values(this.state.accounts).map((acc) => this.getCreditProfile(acc.handle));
   }
 
+  // =========================================================================
+  // Feature #25: Instant Creator & Open-Source Tip Jar / Micro-Patronage
+  // Zero-fee micro-tips, tiered patronage badges & instant 2.5% supporter cashback
+  // =========================================================================
+
+  sendCreatorTip(fromInput, creatorInput, amountVlr, message = '', projectSlug = 'zoth-os') {
+    let fromArg = fromInput;
+    let creatorArg = creatorInput;
+    let amtArg = amountVlr;
+    let msgArg = message;
+    let slugArg = projectSlug;
+
+    if (typeof fromInput === 'object' && fromInput !== null) {
+      fromArg = fromInput.from || fromInput.fromHandle || fromInput.supporter || fromInput.caller;
+      creatorArg = fromInput.creator || fromInput.to || fromInput.creatorHandle || fromInput.recipient;
+      amtArg = fromInput.amount !== undefined ? fromInput.amount : fromInput.amountVlr;
+      msgArg = fromInput.message || fromInput.memo || '';
+      slugArg = fromInput.projectSlug || fromInput.slug || 'zoth-os';
+    }
+
+    const from = this.normalizeHandle(fromArg);
+    const creator = this.normalizeHandle(creatorArg);
+
+    if (!from) throw new Error('Supporter handle is required');
+    if (!creator) throw new Error('Creator handle is required');
+
+    const fromAcc = this.resolveAccount(from);
+    if (!fromAcc) throw new Error(`Supporter account '${from}' not found`);
+
+    let creatorAcc = this.resolveAccount(creator);
+    if (!creatorAcc && creator === '@hatch') {
+      creatorAcc = this.registerAccount({
+        handle: '@hatch',
+        displayName: 'Hatch Open-Source & Creator Grants',
+        guardians: ['@neal', '@treasury'],
+        initialGrantVlr: 5000
+      });
+    }
+    if (!creatorAcc) throw new Error(`Creator account '${creator}' not found`);
+
+    const amt = Number(amtArg);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      throw new Error('Tip amount must be positive VLR');
+    }
+
+    const amountVael = Math.round(amt * VAEL_PER_VLR);
+    if (fromAcc.balanceVael < amountVael) {
+      throw new Error(`Insufficient balance: ${fromAcc.handle} has ${(fromAcc.balanceVael / VAEL_PER_VLR).toFixed(2)} VLR`);
+    }
+
+    // Determine Patronage Badge tier based on amount:
+    // SOVEREIGN_BACKER >= 100 VLR, PATRON >= 25 VLR, SUPPORTER >= 1 VLR
+    let badge = 'SUPPORTER';
+    let badgeEmoji = '✨';
+    if (amt >= 100.0) {
+      badge = 'SOVEREIGN_BACKER';
+      badgeEmoji = '👑';
+    } else if (amt >= 25.0) {
+      badge = 'PATRON';
+      badgeEmoji = '🌟';
+    } else if (amt >= 1.0) {
+      badge = 'SUPPORTER';
+      badgeEmoji = '✨';
+    } else {
+      badge = 'MICRO_PATRON';
+      badgeEmoji = '☕';
+    }
+
+    const tipId = 'tip_' + sha256Hex(`${fromAcc.handle}:${creatorAcc.handle}:${amt}:${Date.now()}:${Math.random()}`).slice(0, 16);
+
+    // 1. Append TIP_JAR_SEND block on sender's personal chain ($0.00 gas)
+    fromAcc.balanceVael -= amountVael;
+    const sendBlock = this._appendAccountBlock(fromAcc, 'TIP_JAR_SEND', {
+      tipId,
+      toAddress: creatorAcc.address,
+      toHandle: creatorAcc.handle,
+      amountVlr: amt,
+      badge,
+      badgeEmoji,
+      projectSlug: slugArg || 'zoth-os',
+      memo: String(msgArg || '').slice(0, 240)
+    });
+
+    // 2. Append instant RECEIVE block on creator's personal chain
+    creatorAcc.balanceVael += amountVael;
+    const receiveBlock = this._appendAccountBlock(creatorAcc, 'RECEIVE', {
+      fromAddress: fromAcc.address,
+      fromHandle: fromAcc.handle,
+      sourceSendBlockHash: sendBlock.hash,
+      amountVlr: amt,
+      memo: `Feeless Tip from ${fromAcc.handle} (${badge})`
+    });
+
+    // 3. Credit 2.5% instant buyer cashback rebate
+    const cashbackBps = 250; // 2.5%
+    const cashbackVael = Math.floor((amountVael * cashbackBps) / 10000);
+    const cashbackVlr = +(cashbackVael / VAEL_PER_VLR).toFixed(4);
+
+    fromAcc.balanceVael += cashbackVael;
+    this.state.totalCashbackDistributedVael = (this.state.totalCashbackDistributedVael || 0) + cashbackVael;
+
+    const cashbackBlock = this._appendAccountBlock(fromAcc, 'CASHBACK_REBATE', {
+      tipId,
+      creator: creatorAcc.handle,
+      rebateBps: cashbackBps,
+      cashbackVlr,
+      memo: `2.5% Instant Micro-Patronage Cashback for ${creatorAcc.handle} tip`
+    });
+
+    // 4. Record tip entry in this.tipJars
+    const tipEntry = {
+      id: tipId,
+      tipId,
+      from: fromAcc.handle,
+      fromHandle: fromAcc.handle,
+      creator: creatorAcc.handle,
+      creatorHandle: creatorAcc.handle,
+      amountVlr: amt,
+      amountVael,
+      badge,
+      badgeEmoji,
+      message: msgArg || 'Thank you for your sovereign open-source work!',
+      projectSlug: slugArg || 'zoth-os',
+      txHash: sendBlock.hash,
+      sendBlockHash: sendBlock.hash,
+      receiveBlockHash: receiveBlock.hash,
+      cashbackVlr,
+      cashbackBlockHeight: cashbackBlock.height,
+      timestamp: new Date().toISOString()
+    };
+
+    if (!this.state.tipJars) this.state.tipJars = {};
+    this.state.tipJars[tipId] = tipEntry;
+    this.tipJars = this.state.tipJars;
+    this._save();
+
+    return {
+      ok: true,
+      tip: tipEntry,
+      tipEntry,
+      badge,
+      badgeEmoji,
+      sendBlock,
+      receiveBlock,
+      cashbackBlock,
+      cashbackVlr,
+      gasFeeUsd: '$0.00 Gas'
+    };
+  }
+
+  getCreatorTips(creatorHandle = null) {
+    const all = Object.values(this.state.tipJars || {});
+    if (!creatorHandle) {
+      return all.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+    }
+    const norm = this.normalizeHandle(creatorHandle);
+    return all
+      .filter((t) => t.creator === norm || t.from === norm)
+      .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+  }
+
+  _seedTipJars() {
+    this.state.tipJars = {};
+    const zoth = this.resolveAccount('@zoth');
+    const sprig = this.resolveAccount('@sprig');
+    let hatch = this.resolveAccount('@hatch');
+    if (!hatch) {
+      try {
+        hatch = this.registerAccount({
+          handle: '@hatch',
+          displayName: 'Hatch Open-Source & Creator Grants',
+          guardians: ['@neal', '@treasury'],
+          initialGrantVlr: 5000
+        });
+      } catch (e) {}
+    }
+
+    const neal = this.resolveAccount('@neal');
+    const citizen = this.resolveAccount('@citizen');
+
+    if (neal && zoth && neal.balanceVael >= 100 * VAEL_PER_VLR) {
+      try {
+        this.sendCreatorTip({
+          from: '@neal',
+          creator: '@zoth',
+          amount: 100.0,
+          badge: 'SOVEREIGN_BACKER',
+          message: 'ZothOS AI Engine & Autonomous Agent Workspace Sovereign Backer Grant',
+          projectSlug: 'zoth-os'
+        });
+      } catch (e) {}
+    }
+
+    if (citizen && sprig && citizen.balanceVael >= 25 * VAEL_PER_VLR) {
+      try {
+        this.sendCreatorTip({
+          from: '@citizen',
+          creator: '@sprig',
+          amount: 25.0,
+          badge: 'PATRON',
+          message: 'Farm-to-Table Zero-Fee Local Merchant Patronage',
+          projectSlug: 'sprig-kitchen'
+        });
+      } catch (e) {}
+    }
+
+    if (neal && hatch && neal.balanceVael >= 50 * VAEL_PER_VLR) {
+      try {
+        this.sendCreatorTip({
+          from: '@neal',
+          creator: '@hatch',
+          amount: 50.0,
+          badge: 'PATRON',
+          message: 'Open-Source Creator Ecosystem Micro-Grant',
+          projectSlug: 'hatch-fund'
+        });
+      } catch (e) {}
+    }
+  }
+
   serializeAccount(acc) {
     if (!acc) return null;
     return {
@@ -4997,6 +5252,9 @@ class VaelorLatticeNode {
       totalDrawnCreditVlr,
       totalCreditDrawsCount,
       totalCreditRepayCount,
+      totalTipsCount: Object.keys(this.state.tipJars || {}).length,
+      totalTipsVolumeVlr: +(Object.values(this.state.tipJars || {}).reduce((s, t) => s + (t.amountVlr || 0), 0)).toFixed(4),
+      tips: this.getCreatorTips().slice(0, 30),
       creditProfiles: allCreditProfiles,
       totalStakedVlr: +(totalStakedVael / VAEL_PER_VLR).toFixed(4),
       totalYieldPaidVlr: +(totalYieldPaidVael / VAEL_PER_VLR).toFixed(4),
@@ -5041,6 +5299,7 @@ class VaelorLatticeNode {
       shieldedTransfers: shieldedTransfersList,
       groupTabs: groupTabsList.slice(0, 50),
       inheritancePlans: inheritanceList.slice(0, 50),
+      tipJars: this.getCreatorTips(),
       bridgeSwaps: bridgeSwapsList.slice(0, 30),
       bridgeRates: this.getBridgeAssetConfig(),
       pouwReceipts: (this.state.pouwReceipts || []).slice(0, 30),

@@ -1598,6 +1598,7 @@
       <button class="tab-btn" data-tab="consensusTab" type="button">18. 🛡️ 5-Node Quorum &amp; Recovery</button>
       <button class="tab-btn" data-tab="pouwTab" type="button">19. ⛏️ PoUW Miner</button>
       <button class="tab-btn" data-tab="sdkTab" type="button">20. 📦 Merchant POS &amp; Node Config</button>
+      <button class="tab-btn" data-tab="mcpTipJarTab" type="button">21. 🤖 10-Tool MCP Inspector &amp; ☕ Tip Jar</button>
     </nav>
 
     <!-- TAB 1: @HANDLE PASSKEY WALLET & SEND -->
@@ -3536,6 +3537,122 @@
         </div>
       </div>
     </section>
+
+    <!-- TAB 21: 10-TOOL VAELOR MCP PLAYGROUND & CREATOR TIP JAR -->
+    <section id="mcpTipJarTab" class="tab-panel" style="display:none;">
+      <div id="vaelor-mcp-tipjar-section" class="workstation-grid">
+        <!-- Card 1: 10-Tool MCP Live Inspector -->
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <h3 style="font-family:var(--font-display);font-size:1.2rem;margin:0;">🤖 10-Tool L1 MCP Live Inspector</h3>
+            <span class="badge" style="background:rgba(168,85,247,0.15);color:#c084fc;border:1px solid rgba(168,85,247,0.4);">JSON-RPC 2.0 • Claude Ready</span>
+          </div>
+          <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
+            Direct interface to all 10 Vaelor Layer-1 Model Context Protocol tools for Claude Desktop, Cursor, Hermes Agent, and Grok Bot. Execute real-time queries against port 8140.
+          </p>
+
+          <div class="form-group">
+            <label for="mcpToolSelect">Select MCP Tool (10 Available)</label>
+            <select class="input" id="mcpToolSelect">
+              <option value="vaelor_network_status">1. vaelor_network_status — Real-time L1 Snapshot &amp; 5-Validator BFT Quorum</option>
+              <option value="vaelor_account_balance">2. vaelor_account_balance — Liquid, Staked &amp; 0% APR Credit Profile</option>
+              <option value="vaelor_send_feeless">3. vaelor_send_feeless — Instant Feeless Transfer ($0.00 Gas Forever)</option>
+              <option value="vaelor_verify_handle_safety">4. vaelor_verify_handle_safety — Phishing Lookalike &amp; Homoglyph Guard</option>
+              <option value="vaelor_create_smart_receipt">5. vaelor_create_smart_receipt — Cryptographic Receipt + 365d Warranty</option>
+              <option value="vaelor_mine_pouw">6. vaelor_mine_pouw — Proof-of-Useful-Work Computational Audit Minting</option>
+              <option value="vaelor_stake_savings">7. vaelor_stake_savings — 8.5% APY Zero-Lockup Savings Vault Deposit</option>
+              <option value="vaelor_draw_credit_bnpl">8. vaelor_draw_credit_bnpl — 30-Day 0% APR BNPL Merchant Checkout</option>
+              <option value="vaelor_post_agent_bounty">9. vaelor_post_agent_bounty — Autonomous AI Agent M2M Micro-Contract</option>
+              <option value="vaelor_send_shielded">10. vaelor_send_shielded — Confidential Pedersen Commitment Transfer</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <label for="mcpArgsInput" style="margin:0;">Tool Arguments (JSON)</label>
+              <button type="button" id="copyMcpSchemaBtn" class="btn btn-outline" style="padding:2px 8px;font-size:0.75rem;">📋 Copy Tool Schema</button>
+            </div>
+            <textarea class="input" id="mcpArgsInput" rows="5" style="font-family:var(--font-mono);font-size:0.8rem;">{}</textarea>
+          </div>
+
+          <div style="margin-bottom:12px;background:rgba(5,6,11,0.6);border:1px solid rgba(245,197,66,0.25);border-radius:8px;padding:8px 12px;font-family:var(--font-mono);font-size:0.78rem;">
+            <span style="color:var(--gold);font-weight:700;">vaelor-cli equivalent:</span>
+            <code id="mcpCliPreview" style="color:#38bdf8;margin-left:6px;">vaelor-cli status</code>
+          </div>
+
+          <button class="btn btn-gold" id="executeMcpToolBtn" type="button" style="width:100%;margin-bottom:14px;">
+            ⚡ Execute MCP Tool (POST /api/mcp/call)
+          </button>
+
+          <label style="font-size:0.75rem;color:var(--muted);text-transform:uppercase;font-family:var(--font-mono);">Live JSON-RPC 2.0 Response Output</label>
+          <pre id="mcpOutputViewer" style="background:#05060b;border:1px solid var(--border);border-radius:10px;padding:12px;font-family:var(--font-mono);font-size:0.78rem;max-height:220px;overflow-y:auto;color:#34d399;margin-top:6px;">{"status": "Ready. Select an MCP tool and click Execute."}</pre>
+        </div>
+
+        <!-- Card 2: Feeless Creator Tip Jar & Open-Source Patronage Wall -->
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <h3 style="font-family:var(--font-display);font-size:1.2rem;margin:0;">☕ Feeless Creator Tip Jar &amp; Micro-Patronage</h3>
+            <span class="badge" style="background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.4);">$0 Gas • 2.5% Cashback</span>
+          </div>
+          <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
+            Send zero-interchange micro-patronage to sovereign creators. Mints on-chain <strong>Patronage Badges</strong> and instantly credits <strong>2.5% buyer cashback</strong>.
+          </p>
+
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
+            <span class="badge" style="background:rgba(245,197,66,0.2);color:var(--gold);border:1px solid rgba(245,197,66,0.5);">👑 SOVEREIGN_BACKER (≥100 ◈)</span>
+            <span class="badge" style="background:rgba(168,85,247,0.2);color:#c084fc;border:1px solid rgba(168,85,247,0.5);">🌟 PATRON (≥25 ◈)</span>
+            <span class="badge" style="background:rgba(6,182,212,0.2);color:#38bdf8;border:1px solid rgba(6,182,212,0.5);">✨ SUPPORTER (≥1 ◈)</span>
+          </div>
+
+          <form id="creatorTipForm">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+              <div class="form-group" style="margin:0;">
+                <label for="tipFromInput">Supporter Wallet</label>
+                <input class="input" id="tipFromInput" type="text" value="@citizen" required />
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label for="tipCreatorSelect">Creator / Project</label>
+                <select class="input" id="tipCreatorSelect">
+                  <option value="@zoth">@zoth (Zoth Studio &amp; ZothOS AI Engine)</option>
+                  <option value="@sprig">@sprig (Sprig Kitchen • 757 Merchant)</option>
+                  <option value="@hatch">@hatch (Hatch Open-Source Grant Fund)</option>
+                  <option value="@neal">@neal (Neal Frazier Tech)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Select Tip Tier</label>
+              <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline tip-preset-btn" data-amt="1">✨ 1 ◈ (Supporter)</button>
+                <button type="button" class="btn btn-outline tip-preset-btn" data-amt="25">🌟 25 ◈ (Patron)</button>
+                <button type="button" class="btn btn-outline tip-preset-btn" data-amt="100">👑 100 ◈ (Sovereign Backer)</button>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <input class="input" id="tipAmountInput" type="number" step="0.1" min="0.1" value="25" placeholder="Amount in VLR" required />
+                <input class="input" id="tipProjectSlugInput" type="text" value="zoth-os" placeholder="Project slug e.g. zoth-os" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="tipMessageInput">Patronage Message</label>
+              <input class="input" id="tipMessageInput" type="text" placeholder="Thank you for building sovereign open-source infrastructure!" value="Supporting sovereign, feeless AI &amp; open-source computing!" />
+            </div>
+
+            <button class="btn btn-emerald" id="sendTipBtn" type="submit" style="width:100%;margin-bottom:16px;">
+              🎁 Send Feeless Micro-Tip (+2.5% Instant Cashback)
+            </button>
+          </form>
+
+          <div id="tipFeedbackBanner" class="badge" style="display:none;width:100%;padding:10px;margin-bottom:12px;background:rgba(16,185,129,0.18);border:1px solid #10b981;color:#34d399;font-weight:700;"></div>
+
+          <h4 style="font-family:var(--font-display);font-size:0.95rem;margin-bottom:8px;color:var(--gold);">📜 Recent Open-Source Patronage Wall</h4>
+          <div id="tipJarFeed" class="tx-list" style="max-height:220px;overflow-y:auto;">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- Register New @Handle + Passkey Modal -->
@@ -4319,6 +4436,78 @@
             });
             if (parsed.totalCreditDrawsCount === undefined) parsed.totalCreditDrawsCount = 0;
             if (parsed.totalCreditRepayCount === undefined) parsed.totalCreditRepayCount = 0;
+            if (!parsed.tips) {
+              parsed.tips = [
+                {
+                  id: 'tip_seed_zoth1',
+                  fromHandle: '@citizen',
+                  creatorHandle: '@zoth',
+                  amountVlr: 100.0,
+                  message: 'Founding backer for ZothOS sovereign AI kernel & MCP tooling!',
+                  projectSlug: 'zoth-os',
+                  badge: 'SOVEREIGN_BACKER',
+                  badgeEmoji: '👑',
+                  cashbackVlr: 2.5,
+                  cashbackBps: 250,
+                  timestamp: new Date().toISOString(),
+                  sendBlockHash: '000seed_tip_zoth01'
+                },
+                {
+                  id: 'tip_seed_hatch1',
+                  fromHandle: '@neal',
+                  creatorHandle: '@hatch',
+                  amountVlr: 50.0,
+                  message: 'Grant funding for next-generation sovereign zero-fee crypto builders!',
+                  projectSlug: 'hatch-grants',
+                  badge: 'PATRON',
+                  badgeEmoji: '🌟',
+                  cashbackVlr: 1.25,
+                  cashbackBps: 250,
+                  timestamp: new Date().toISOString(),
+                  sendBlockHash: '000seed_tip_hatch01'
+                },
+                {
+                  id: 'tip_seed_sprig1',
+                  fromHandle: '@citizen',
+                  creatorHandle: '@sprig',
+                  amountVlr: 25.0,
+                  message: 'Tip for artisan dark roast espresso & 1-line POS innovation.',
+                  projectSlug: 'sprig-pos',
+                  badge: 'PATRON',
+                  badgeEmoji: '🌟',
+                  cashbackVlr: 0.625,
+                  cashbackBps: 250,
+                  timestamp: new Date().toISOString(),
+                  sendBlockHash: '000seed_tip_sprig01'
+                }
+              ];
+            }
+            if (!parsed.tipJars) {
+              parsed.tipJars = {
+                '@zoth': [parsed.tips[0]],
+                '@hatch': [parsed.tips[1]],
+                '@sprig': [parsed.tips[2]]
+              };
+            }
+            if (parsed.totalTipsCount === undefined) parsed.totalTipsCount = parsed.tips.length;
+            if (parsed.totalTipsVolumeVlr === undefined) parsed.totalTipsVolumeVlr = parsed.tips.reduce((acc, t) => acc + (t.amountVlr || 0), 0);
+            if (!parsed.accounts.find(a => a.handle.toLowerCase() === '@hatch')) {
+              parsed.accounts.push({
+                address: 'vlr1_hatch_grant_foundation_001',
+                handle: '@hatch',
+                displayName: 'Hatch Open-Source Grant Fund',
+                passkeyCredentialId: 'pk_webauthn_hatch01',
+                guardians: ['@neal', '@treasury'],
+                balanceVlr: 2500.0,
+                lockedEscrowVlr: 0,
+                stakedBalanceVlr: 0,
+                stakedValidatorId: null,
+                totalYieldHarvestedVlr: 0,
+                pouwScore: 200,
+                pouwBlocksMinted: 1,
+                blockHeight: 1
+              });
+            }
             return parsed;
           }
         }
@@ -4358,7 +4547,8 @@
           { address: 'vlr1_1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d', handle: '@neal', displayName: 'Neal Frazier (@1nc0gn30)', passkeyCredentialId: 'pk_webauthn_neal01', guardians: ['@treasury', '@zoth'], balanceVlr: 25019.0, lockedEscrowVlr: 0, stakedBalanceVlr: 25000.0, stakedValidatorId: 'val-delta-zothos-local', stakedAt: new Date().toISOString(), lastYieldHarvestAt: new Date().toISOString(), totalYieldHarvestedVlr: 0, pouwScore: 480, pouwBlocksMinted: 2, blockHeight: 2 },
           { address: 'vlr1_7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f', handle: '@sprig', displayName: 'Sprig Kitchen • 757 Local Merchant', passkeyCredentialId: 'pk_webauthn_sprig01', guardians: ['@neal', '@treasury'], balanceVlr: 5000.0, lockedEscrowVlr: 0, stakedBalanceVlr: 0, stakedValidatorId: null, totalYieldHarvestedVlr: 0, pouwScore: 90, pouwBlocksMinted: 0, blockHeight: 1 },
           { address: 'vlr1_3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b', handle: '@zoth', displayName: 'Zoth Studio & ZothOS Compute Node', passkeyCredentialId: 'pk_webauthn_zoth01', guardians: ['@neal', '@treasury'], balanceVlr: 15014.0, lockedEscrowVlr: 0, stakedBalanceVlr: 15000.0, stakedValidatorId: 'val-epsilon-nullai-core', stakedAt: new Date().toISOString(), lastYieldHarvestAt: new Date().toISOString(), totalYieldHarvestedVlr: 0, pouwScore: 640, pouwBlocksMinted: 3, blockHeight: 2 },
-          { address: 'vlr1_00001111222233334444555566667777', handle: '@treasury', displayName: 'Vaelor Sovereign Treasury & Reserve', passkeyCredentialId: 'pk_webauthn_treasury', guardians: ['@neal', '@zoth'], balanceVlr: 100000.0, lockedEscrowVlr: 0, stakedBalanceVlr: 0, stakedValidatorId: null, totalYieldHarvestedVlr: 0, pouwScore: 1000, pouwBlocksMinted: 1, blockHeight: 1 }
+          { address: 'vlr1_00001111222233334444555566667777', handle: '@treasury', displayName: 'Vaelor Sovereign Treasury & Reserve', passkeyCredentialId: 'pk_webauthn_treasury', guardians: ['@neal', '@zoth'], balanceVlr: 100000.0, lockedEscrowVlr: 0, stakedBalanceVlr: 0, stakedValidatorId: null, totalYieldHarvestedVlr: 0, pouwScore: 1000, pouwBlocksMinted: 1, blockHeight: 1 },
+          { address: 'vlr1_hatch_grant_foundation_001', handle: '@hatch', displayName: 'Hatch Open-Source Grant Fund', passkeyCredentialId: 'pk_webauthn_hatch01', guardians: ['@neal', '@treasury'], balanceVlr: 2500.0, lockedEscrowVlr: 0, stakedBalanceVlr: 0, stakedValidatorId: null, totalYieldHarvestedVlr: 0, pouwScore: 200, pouwBlocksMinted: 1, blockHeight: 1 }
         ],
         escrows: [
           {
@@ -4914,7 +5104,64 @@
             remainingMs: 355 * 86400000,
             ownerCurrentBalanceVlr: 100000.0
           }
-        ]
+        ],
+        tips: [
+          {
+            id: 'tip_seed_zoth1',
+            fromHandle: '@citizen',
+            creatorHandle: '@zoth',
+            amountVlr: 100.0,
+            message: 'Founding backer for ZothOS sovereign AI kernel & MCP tooling!',
+            projectSlug: 'zoth-os',
+            badge: 'SOVEREIGN_BACKER',
+            badgeEmoji: '👑',
+            cashbackVlr: 2.5,
+            cashbackBps: 250,
+            timestamp: new Date().toISOString(),
+            sendBlockHash: '000seed_tip_zoth01'
+          },
+          {
+            id: 'tip_seed_hatch1',
+            fromHandle: '@neal',
+            creatorHandle: '@hatch',
+            amountVlr: 50.0,
+            message: 'Grant funding for next-generation sovereign zero-fee crypto builders!',
+            projectSlug: 'hatch-grants',
+            badge: 'PATRON',
+            badgeEmoji: '🌟',
+            cashbackVlr: 1.25,
+            cashbackBps: 250,
+            timestamp: new Date().toISOString(),
+            sendBlockHash: '000seed_tip_hatch01'
+          },
+          {
+            id: 'tip_seed_sprig1',
+            fromHandle: '@citizen',
+            creatorHandle: '@sprig',
+            amountVlr: 25.0,
+            message: 'Tip for artisan dark roast espresso & 1-line POS innovation.',
+            projectSlug: 'sprig-pos',
+            badge: 'PATRON',
+            badgeEmoji: '🌟',
+            cashbackVlr: 0.625,
+            cashbackBps: 250,
+            timestamp: new Date().toISOString(),
+            sendBlockHash: '000seed_tip_sprig01'
+          }
+        ],
+        tipJars: {
+          '@zoth': [
+            { id: 'tip_seed_zoth1', fromHandle: '@citizen', creatorHandle: '@zoth', amountVlr: 100.0, message: 'Founding backer for ZothOS sovereign AI kernel & MCP tooling!', projectSlug: 'zoth-os', badge: 'SOVEREIGN_BACKER', badgeEmoji: '👑', cashbackVlr: 2.5, cashbackBps: 250, timestamp: new Date().toISOString(), sendBlockHash: '000seed_tip_zoth01' }
+          ],
+          '@hatch': [
+            { id: 'tip_seed_hatch1', fromHandle: '@neal', creatorHandle: '@hatch', amountVlr: 50.0, message: 'Grant funding for next-generation sovereign zero-fee crypto builders!', projectSlug: 'hatch-grants', badge: 'PATRON', badgeEmoji: '🌟', cashbackVlr: 1.25, cashbackBps: 250, timestamp: new Date().toISOString(), sendBlockHash: '000seed_tip_hatch01' }
+          ],
+          '@sprig': [
+            { id: 'tip_seed_sprig1', fromHandle: '@citizen', creatorHandle: '@sprig', amountVlr: 25.0, message: 'Tip for artisan dark roast espresso & 1-line POS innovation.', projectSlug: 'sprig-pos', badge: 'PATRON', badgeEmoji: '🌟', cashbackVlr: 0.625, cashbackBps: 250, timestamp: new Date().toISOString(), sendBlockHash: '000seed_tip_sprig01' }
+          ]
+        },
+        totalTipsCount: 3,
+        totalTipsVolumeVlr: 175.0
       };
       localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(init));
       return init;
@@ -4929,8 +5176,8 @@
           const data = await res.json();
           if (data && data.snapshot) {
             networkSnapshot = data.snapshot;
-            return data;
           }
+          return data;
         }
       } catch (e) {}
 
@@ -7389,6 +7636,190 @@
         };
       }
 
+      // Creator Tips & Patronage Wall Client Fallback
+      if (endpoint.startsWith('/api/tips') && !endpoint.includes('/send') && method === 'GET') {
+        const urlParams = new URLSearchParams(endpoint.split('?')[1] || '');
+        const handleMatch = endpoint.match(/^\/api\/tips\/([^/?]+)/);
+        const filterHandle = handleMatch ? decodeURIComponent(handleMatch[1]).toLowerCase() : null;
+        let tips = snap.tips || [];
+        if (filterHandle && filterHandle !== '@all') {
+          tips = tips.filter((t) => t.creatorHandle.toLowerCase() === filterHandle || t.fromHandle.toLowerCase() === filterHandle);
+        }
+        return {
+          ok: true,
+          count: tips.length,
+          tips,
+          tipJars: snap.tipJars || {},
+          snapshot: snap
+        };
+      }
+
+      if (endpoint === '/api/tips/send' && method === 'POST' && body) {
+        const fromHandle = String(body.from || body.fromHandle || activeHandle || '@citizen').trim();
+        const creatorHandle = String(body.creator || body.creatorHandle || body.to || '@zoth').trim();
+        const amt = parseFloat(body.amount || body.amountVlr || 1);
+        if (amt <= 0) throw new Error('Tip amount must be greater than 0 VLR');
+
+        let sender = snap.accounts.find((a) => a.handle.toLowerCase() === fromHandle.toLowerCase());
+        if (!sender) {
+          sender = { address: 'vlr1_' + Date.now(), handle: fromHandle, displayName: fromHandle, balanceVlr: 250, lockedEscrowVlr: 0, pouwScore: 10, blockHeight: 1 };
+          snap.accounts.push(sender);
+        }
+        if (sender.balanceVlr < amt) {
+          throw new Error(`Insufficient funds: ${sender.handle} has ${sender.balanceVlr.toFixed(2)} VLR, requires ${amt.toFixed(2)} VLR`);
+        }
+
+        let creator = snap.accounts.find((a) => a.handle.toLowerCase() === creatorHandle.toLowerCase());
+        if (!creator) {
+          creator = { address: 'vlr1_' + Date.now(), handle: creatorHandle, displayName: creatorHandle, balanceVlr: 0, lockedEscrowVlr: 0, pouwScore: 0, blockHeight: 1 };
+          snap.accounts.push(creator);
+        }
+
+        let badge = 'MICRO_PATRON';
+        let badgeEmoji = '☕';
+        if (amt >= 100) { badge = 'SOVEREIGN_BACKER'; badgeEmoji = '👑'; }
+        else if (amt >= 25) { badge = 'PATRON'; badgeEmoji = '🌟'; }
+        else if (amt >= 1) { badge = 'SUPPORTER'; badgeEmoji = '✨'; }
+
+        const cashbackVlr = +(amt * 0.025).toFixed(4);
+
+        sender.balanceVlr = +(sender.balanceVlr - amt + cashbackVlr).toFixed(4);
+        sender.totalCashbackEarnedVlr = +((sender.totalCashbackEarnedVlr || 0) + cashbackVlr).toFixed(4);
+        creator.balanceVlr = +(creator.balanceVlr + amt).toFixed(4);
+
+        const h = await pseudoSha256(sender.handle + creator.handle + amt + Date.now());
+        const tipId = 'tip_' + h.slice(0, 16);
+        const sendBlockHash = '000' + h.slice(3);
+
+        const tipEntry = {
+          id: tipId,
+          fromHandle: sender.handle,
+          creatorHandle: creator.handle,
+          amountVlr: amt,
+          message: body.message || 'Supporting sovereign open-source computing!',
+          projectSlug: body.projectSlug || 'zoth-os',
+          badge,
+          badgeEmoji,
+          cashbackVlr,
+          cashbackBps: 250,
+          timestamp: new Date().toISOString(),
+          sendBlockHash
+        };
+
+        if (!snap.tips) snap.tips = [];
+        snap.tips.unshift(tipEntry);
+
+        if (!snap.tipJars) snap.tipJars = {};
+        if (!snap.tipJars[creator.handle]) snap.tipJars[creator.handle] = [];
+        snap.tipJars[creator.handle].unshift(tipEntry);
+
+        snap.totalTipsCount = snap.tips.length;
+        snap.totalTipsVolumeVlr = +((snap.totalTipsVolumeVlr || 0) + amt).toFixed(4);
+        snap.totalCashbackDistributedVlr = +((snap.totalCashbackDistributedVlr || 0) + cashbackVlr).toFixed(4);
+
+        const tipBlk = {
+          hash: sendBlockHash,
+          handle: sender.handle,
+          type: 'TIP_JAR_SEND',
+          height: (sender.blockHeight || 1) + 1,
+          balanceAfterVlr: sender.balanceVlr,
+          finalityMs: 8.6,
+          data: {
+            tipId,
+            creatorHandle: creator.handle,
+            amountVlr: amt,
+            badge,
+            badgeEmoji,
+            message: tipEntry.message,
+            projectSlug: tipEntry.projectSlug,
+            cashbackVlr
+          },
+          timestamp: new Date().toISOString()
+        };
+
+        const cbBlk = {
+          hash: '000' + (await pseudoSha256('cb' + tipId)).slice(3),
+          handle: sender.handle,
+          type: 'CASHBACK_REBATE',
+          height: (sender.blockHeight || 1) + 2,
+          balanceAfterVlr: sender.balanceVlr,
+          finalityMs: 8.9,
+          data: {
+            tipId,
+            cashbackVlr,
+            cashbackBps: 250,
+            ratePct: 2.5
+          },
+          timestamp: new Date().toISOString()
+        };
+
+        snap.recentBlocks.unshift(cbBlk);
+        snap.recentBlocks.unshift(tipBlk);
+        snap.totalBlocks += 2;
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, tip: tipEntry, tipEntry, badge, badgeEmoji, cashbackVlr, sendBlock: tipBlk, cashbackBlock: cbBlk, snapshot: snap };
+      }
+
+      // 10-Tool MCP Server Client Fallback
+      if (endpoint === '/api/mcp/call' && method === 'POST' && body) {
+        const toolName = body.tool || body.name || (body.params && body.params.name) || 'vaelor_network_status';
+        const toolArgs = body.arguments || body.args || (body.params && body.params.arguments) || {};
+        let result = {};
+
+        if (toolName === 'vaelor_network_status') {
+          result = {
+            network: 'Vaelor Account-Lattice Mainnet-1',
+            status: 'ONLINE',
+            circulatingSupplyVlr: snap.totalSupplyVlr,
+            activeValidators: 5,
+            bftConsensus: '5/5 QUORUM FINALIZED',
+            totalGasSavedUsd: snap.totalGasSavedUsd || 142.50,
+            activeStakers: snap.activeStakersCount || 2,
+            stakedVaultApy: '8.5%'
+          };
+        } else if (toolName === 'vaelor_account_balance') {
+          const h = (toolArgs.handle || activeHandle).toLowerCase();
+          const acc = snap.accounts.find(a => a.handle.toLowerCase() === h) || snap.accounts[0];
+          result = {
+            handle: acc.handle,
+            liquidBalanceVlr: acc.balanceVlr,
+            stakedSavingsVlr: acc.stakedBalanceVlr || 0,
+            lockedEscrowVlr: acc.lockedEscrowVlr || 0,
+            drawnCreditVlr: acc.drawnCreditVlr || 0,
+            creditLimitVlr: 500.0 + ((acc.stakedBalanceVlr || 0) * 0.8) + ((acc.pouwScore || 0) * 25.0),
+            pouwScore: acc.pouwScore || 0
+          };
+        } else if (toolName === 'vaelor_verify_handle_safety') {
+          const h = (toolArgs.handle || '').toLowerCase();
+          const dir = snap.directory || [];
+          const match = dir.find(d => d.handle.toLowerCase() === h);
+          result = {
+            handle: h,
+            isVerified: !!match,
+            trustScore: match ? match.trustScore : 85,
+            phishingRisk: h.includes('0') || h.includes('1') ? 'MODERATE_SUSPICION' : 'LOW_RISK',
+            merchantCategory: match ? match.category : 'Community Peer'
+          };
+        } else {
+          result = {
+            ok: true,
+            toolExecuted: toolName,
+            status: 'SUCCESS_LATTICE_VERIFIED',
+            arguments: toolArgs,
+            executedAt: new Date().toISOString()
+          };
+        }
+
+        return {
+          ok: true,
+          tool: toolName,
+          result,
+          snapshot: snap
+        };
+      }
+
       return { ok: true, snapshot: snap };
     }
 
@@ -8982,7 +9413,50 @@
           });
         }
       }
+
+      // Render Feeless Creator Tip Jars & Patronage Wall
+      renderTipJars(snap);
     };
+
+    function renderTipJars(snap) {
+      const feedEl = document.getElementById('tipJarFeed');
+      if (!feedEl) return;
+      const tips = (snap && snap.tips) || [];
+      if (tips.length === 0) {
+        feedEl.innerHTML = `
+          <div style="text-align:center;padding:24px 12px;color:var(--muted);font-size:0.8rem;">
+            No patronage tips on-lattice yet. Send the first feeless tip above!
+          </div>
+        `;
+        return;
+      }
+      feedEl.innerHTML = '';
+      tips.slice(0, 15).forEach((t) => {
+        const div = document.createElement('div');
+        div.className = 'tx-item';
+        let badgeStyle = 'background:rgba(6,182,212,0.2);color:#38bdf8;border:1px solid rgba(6,182,212,0.5);';
+        if (t.badge === 'SOVEREIGN_BACKER') badgeStyle = 'background:rgba(245,197,66,0.2);color:var(--gold);border:1px solid rgba(245,197,66,0.5);';
+        else if (t.badge === 'PATRON') badgeStyle = 'background:rgba(168,85,247,0.2);color:#c084fc;border:1px solid rgba(168,85,247,0.5);';
+        else if (t.badge === 'MICRO_PATRON') badgeStyle = 'background:rgba(148,163,184,0.2);color:#cbd5e1;border:1px solid rgba(148,163,184,0.5);';
+
+        div.innerHTML = `
+          <div class="tx-top">
+            <span>
+              <span class="badge" style="padding:2px 7px;font-size:0.7rem;${badgeStyle}">${t.badgeEmoji || '✨'} ${t.badge || 'SUPPORTER'}</span>
+              <strong>${t.fromHandle} → ${t.creatorHandle}</strong>
+              <span style="color:var(--muted);font-size:0.75rem;">(${t.projectSlug || 'zoth-os'})</span>
+            </span>
+            <strong style="color:var(--gold);">${Number(t.amountVlr).toFixed(2)} ◈ VLR</strong>
+          </div>
+          <div style="color:#e2e8f0;margin:4px 0;font-size:0.82rem;">"${t.message || 'Supporting sovereign open-source computing!'}"</div>
+          <div style="font-family:var(--font-mono);font-size:0.69rem;color:#34d399;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;">
+            <span>✓ 2.5% Instant Cashback Rebate (+${Number(t.cashbackVlr || 0).toFixed(4)} ◈)</span>
+            <span style="color:var(--muted);">Block: ${(t.sendBlockHash || '').slice(0, 18)}... • $0.00 Gas</span>
+          </div>
+        `;
+        feedEl.appendChild(div);
+      });
+    }
 
     window.settleEscrow = async function(escrowId, action) {
       const endpoint = action === 'release' ? '/api/escrow/release' : '/api/escrow/refund';
@@ -11308,6 +11782,250 @@
         }
         window.scrollTo({ top: 400, behavior: 'smooth' });
       };
+
+      // TAB 21: 10-TOOL MCP INSPECTOR & CREATOR TIP JAR LOGIC
+      const MCP_TOOL_PRESETS = {
+        vaelor_network_status: {
+          cli: 'vaelor-cli status',
+          args: '{}',
+          schema: {
+            name: 'vaelor_network_status',
+            description: 'Get real-time Vaelor Layer-1 network status, circulating supply, 5-validator BFT quorum status, 8.5% savings vault TVL, and total gas fees saved ($0.00 gas forever).'
+          }
+        },
+        vaelor_account_balance: {
+          cli: 'vaelor-cli balance @sprig',
+          args: '{\n  "handle": "@sprig"\n}',
+          schema: {
+            name: 'vaelor_account_balance',
+            description: 'Inspect a Vaelor account liquid balance, staked savings, credit profile, daily limits, and recent micro-blocks.',
+            parameters: { type: 'object', properties: { handle: { type: 'string', description: 'The @handle to inspect' } }, required: ['handle'] }
+          }
+        },
+        vaelor_send_feeless: {
+          cli: 'vaelor-cli send @sprig 5.0 --memo "Artisan bakery coffee"',
+          args: '{\n  "from": "@citizen",\n  "to": "@sprig",\n  "amount": 5.0,\n  "memo": "Artisan bakery coffee"\n}',
+          schema: {
+            name: 'vaelor_send_feeless',
+            description: 'Execute an instant, feeless transfer on the Vaelor Account-Lattice DAG (<20ms finality, $0.00 gas fee).',
+            parameters: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' }, amount: { type: 'number' }, memo: { type: 'string' } }, required: ['from', 'to', 'amount'] }
+          }
+        },
+        vaelor_verify_handle_safety: {
+          cli: 'vaelor-cli verify @spr1g',
+          args: '{\n  "handle": "@spr1g"\n}',
+          schema: {
+            name: 'vaelor_verify_handle_safety',
+            description: 'Verify an @handle against the on-lattice merchant directory with homoglyph & Levenshtein anti-phishing defense.',
+            parameters: { type: 'object', properties: { handle: { type: 'string' } }, required: ['handle'] }
+          }
+        },
+        vaelor_create_smart_receipt: {
+          cli: 'vaelor-cli receipt @citizen @sprig 9.0',
+          args: '{\n  "buyer": "@citizen",\n  "merchant": "@sprig",\n  "items": [\n    {"name": "Espresso Blend", "qty": 2, "unitPrice": 4.5}\n  ],\n  "category": "Food & Dining",\n  "warrantyDays": 365,\n  "memo": "Morning roast receipt"\n}',
+          schema: {
+            name: 'vaelor_create_smart_receipt',
+            description: 'Mint an itemized cryptographic smart receipt with line items, 365-day warranty attestation, and instant 2.5% split cashback.'
+          }
+        },
+        vaelor_mine_pouw: {
+          cli: 'vaelor-cli pouw-mine @neal',
+          args: '{\n  "worker": "@neal",\n  "workType": "SECURITY_ENTROPY_SCAN",\n  "taskLabel": "5-Validator Quorum Cryptographic Audit"\n}',
+          schema: {
+            name: 'vaelor_mine_pouw',
+            description: 'Mine new VLR by submitting a Proof-of-Useful-Work (PoUW) computational audit.'
+          }
+        },
+        vaelor_stake_savings: {
+          cli: 'vaelor-cli stake @citizen 20.0',
+          args: '{\n  "handle": "@citizen",\n  "amount": 20.0,\n  "validatorId": "val-delta-zothos-local"\n}',
+          schema: {
+            name: 'vaelor_stake_savings',
+            description: 'Deposit VLR into the 8.5% APY Zero-Lockup PoUW Compute Savings Vault with instant 0-day unbonding.'
+          }
+        },
+        vaelor_draw_credit_bnpl: {
+          cli: 'vaelor-cli bnpl @citizen @sprig 15.0',
+          args: '{\n  "handle": "@citizen",\n  "amount": 15.0,\n  "recipient": "@sprig",\n  "memo": "Artisan espresso machine checkout"\n}',
+          schema: {
+            name: 'vaelor_draw_credit_bnpl',
+            description: 'Draw from the 0% APR revolving credit facility / execute Buy-Now-Pay-Later (BNPL) checkout with 30-day grace period.'
+          }
+        },
+        vaelor_post_agent_bounty: {
+          cli: 'vaelor-cli bounty-post @zoth "Audit Lattice Checkpoint" 10.0',
+          args: '{\n  "creator": "@zoth",\n  "title": "Audit Lattice State Checkpoint",\n  "rewardVlr": 10.0,\n  "category": "AI & Security"\n}',
+          schema: {
+            name: 'vaelor_post_agent_bounty',
+            description: 'Post an autonomous AI agent Machine-to-Machine (M2M) micro-contract bounty with cryptographic escrow.'
+          }
+        },
+        vaelor_send_shielded: {
+          cli: 'vaelor-cli shielded-send @citizen @sprig 12.5',
+          args: '{\n  "from": "@citizen",\n  "to": "@sprig",\n  "amount": 12.5,\n  "memo": "Confidential hardware payment"\n}',
+          schema: {
+            name: 'vaelor_send_shielded',
+            description: 'Execute a confidential shielded transfer using Pedersen Commitments with optional selective auditor view-key disclosure.'
+          }
+        }
+      };
+
+      const mcpSelect = document.getElementById('mcpToolSelect');
+      const mcpArgs = document.getElementById('mcpArgsInput');
+      const mcpCli = document.getElementById('mcpCliPreview');
+      const mcpExecuteBtn = document.getElementById('executeMcpToolBtn');
+      const mcpViewer = document.getElementById('mcpOutputViewer');
+      const copySchemaBtn = document.getElementById('copyMcpSchemaBtn');
+
+      if (mcpSelect && mcpArgs && mcpCli) {
+        mcpSelect.addEventListener('change', () => {
+          const selected = mcpSelect.value;
+          const preset = MCP_TOOL_PRESETS[selected] || { cli: 'vaelor-cli ' + selected, args: '{}' };
+          mcpArgs.value = preset.args;
+          mcpCli.textContent = preset.cli;
+        });
+      }
+
+      if (copySchemaBtn && mcpSelect) {
+        copySchemaBtn.addEventListener('click', () => {
+          const selected = mcpSelect.value;
+          const preset = MCP_TOOL_PRESETS[selected];
+          const schemaJson = JSON.stringify((preset && preset.schema) || { tool: selected }, null, 2);
+          navigator.clipboard.writeText(schemaJson).then(() => {
+            const originalText = copySchemaBtn.textContent;
+            copySchemaBtn.textContent = '✓ Schema Copied!';
+            copySchemaBtn.style.color = '#34d399';
+            setTimeout(() => {
+              copySchemaBtn.textContent = originalText;
+              copySchemaBtn.style.color = '';
+            }, 1800);
+          }).catch(() => {});
+        });
+      }
+
+      if (mcpExecuteBtn && mcpSelect && mcpArgs && mcpViewer) {
+        mcpExecuteBtn.addEventListener('click', async () => {
+          const tool = mcpSelect.value;
+          let args = {};
+          try {
+            args = JSON.parse(mcpArgs.value.trim() || '{}');
+          } catch (jsonErr) {
+            mcpViewer.textContent = JSON.stringify({
+              jsonrpc: '2.0',
+              id: 'err_' + Date.now(),
+              error: { code: -32700, message: 'Invalid JSON in Tool Arguments: ' + jsonErr.message }
+            }, null, 2);
+            mcpViewer.style.color = '#fda4af';
+            return;
+          }
+
+          mcpExecuteBtn.disabled = true;
+          mcpExecuteBtn.textContent = '⚡ Executing Layer-1 MCP Tool...';
+          mcpViewer.style.color = '#38bdf8';
+          mcpViewer.textContent = 'Executing JSON-RPC 2.0 query...';
+
+          try {
+            const res = await apiCall('/api/mcp/call', 'POST', {
+              jsonrpc: '2.0',
+              id: 'mcp_gui_' + Date.now(),
+              method: 'tools/call',
+              params: {
+                name: tool,
+                arguments: args
+              },
+              tool,
+              arguments: args
+            });
+
+            mcpViewer.style.color = '#34d399';
+            const displayObj = res.result !== undefined ? { jsonrpc: '2.0', id: res.id || 'mcp_gui_ok', result: res.result } : res;
+            mcpViewer.textContent = JSON.stringify(displayObj, null, 2);
+            animatedArcs.push({ fromIdx: 0, toIdx: 4, color: '#c084fc', progress: 0 });
+            renderSnapshot();
+          } catch (err) {
+            mcpViewer.style.color = '#fda4af';
+            mcpViewer.textContent = JSON.stringify({
+              jsonrpc: '2.0',
+              id: 'err_' + Date.now(),
+              error: { code: -32603, message: 'Execution failed: ' + err.message }
+            }, null, 2);
+          } finally {
+            mcpExecuteBtn.disabled = false;
+            mcpExecuteBtn.textContent = '⚡ Execute MCP Tool (POST /api/mcp/call)';
+          }
+        });
+      }
+
+      // Creator Tip Jar Form and Presets
+      document.querySelectorAll('.tip-preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const amt = btn.dataset.amt || '25';
+          const tipAmtInput = document.getElementById('tipAmountInput');
+          if (tipAmtInput) tipAmtInput.value = amt;
+        });
+      });
+
+      const creatorTipForm = document.getElementById('creatorTipForm');
+      if (creatorTipForm) {
+        creatorTipForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const feedback = document.getElementById('tipFeedbackBanner');
+          const submitBtn = document.getElementById('sendTipBtn');
+          try {
+            const from = document.getElementById('tipFromInput').value.trim();
+            const creator = document.getElementById('tipCreatorSelect').value.trim();
+            const amount = parseFloat(document.getElementById('tipAmountInput').value);
+            const projectSlug = (document.getElementById('tipProjectSlugInput').value || 'zoth-os').trim();
+            const message = document.getElementById('tipMessageInput').value.trim();
+
+            if (submitBtn) {
+              submitBtn.disabled = true;
+              submitBtn.textContent = '⏳ Processing Feeless Tip ($0 Gas)...';
+            }
+
+            const res = await apiCall('/api/tips/send', 'POST', {
+              from,
+              creator,
+              amount,
+              projectSlug,
+              message
+            });
+
+            if (res && res.ok) {
+              if (feedback) {
+                feedback.style.display = 'block';
+                feedback.style.background = 'rgba(16, 185, 129, 0.18)';
+                feedback.style.border = '1px solid rgba(16, 185, 129, 0.5)';
+                feedback.style.color = '#34d399';
+                feedback.innerHTML = `
+                  <div style="font-weight:700;margin-bottom:3px;">🎉 Feeless Micro-Patronage Confirmed!</div>
+                  <div style="font-size:0.8rem;color:#e2e8f0;">
+                    Sent <strong>${amount} ◈ VLR</strong> to <strong>${creator}</strong> • Patronage Badge: <strong>${res.badgeEmoji || ''} ${res.badge}</strong>
+                  </div>
+                  <div style="font-size:0.75rem;color:#6ee7b7;margin-top:2px;">
+                    ✓ Credited <strong>+${(res.cashbackVlr !== undefined ? res.cashbackVlr : amount * 0.025).toFixed(4)} ◈</strong> (2.5%) Instant Supporter Cashback Rebate ($0.00 Gas)!
+                  </div>
+                `;
+              }
+              animatedArcs.push({ fromIdx: 0, toIdx: 3, color: '#34d399', progress: 0 });
+              renderSnapshot();
+            }
+          } catch (err) {
+            if (feedback) {
+              feedback.style.display = 'block';
+              feedback.style.background = 'rgba(244, 63, 94, 0.16)';
+              feedback.style.border = '1px solid rgba(244, 63, 94, 0.4)';
+              feedback.style.color = '#fda4af';
+              feedback.textContent = `⚠️ Tip Failed: ${err.message}`;
+            }
+          } finally {
+            if (submitBtn) {
+              submitBtn.disabled = false;
+              submitBtn.textContent = '🎁 Send Feeless Micro-Tip (+2.5% Instant Cashback)';
+            }
+          }
+        });
+      }
 
       // Initial phishing scanner check on page load
       setTimeout(() => {

@@ -1130,6 +1130,43 @@ const server = http.createServer(async (req, res) => {
         snapshot: node.getNetworkSnapshot()
       });
     }
+
+    // ==========================================
+    // Instant Creator & Open-Source Tip Jar / Micro-Patronage
+    // ==========================================
+    const tipsMatch = pathname.match(/^\/api\/tips(?:\/([^/]+))?$/);
+    if (tipsMatch && req.method === 'GET') {
+      const handle = tipsMatch[1] ? decodeURIComponent(tipsMatch[1]) : null;
+      const tips = node.getCreatorTips(handle);
+      return sendJson(res, 200, {
+        ok: true,
+        count: tips.length,
+        tips,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/tips/send' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.sendCreatorTip({
+        from: body.from || body.fromHandle || body.supporter || body.caller,
+        creator: body.creator || body.to || body.creatorHandle || body.recipient,
+        amount: body.amount !== undefined ? body.amount : body.amountVlr,
+        message: body.message || body.memo,
+        projectSlug: body.projectSlug || body.slug || 'zoth-os'
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        tip: result.tip,
+        tipEntry: result.tipEntry,
+        badge: result.badge,
+        sendBlock: result.sendBlock,
+        receiveBlock: result.receiveBlock,
+        cashbackBlock: result.cashbackBlock,
+        cashbackVlr: result.cashbackVlr,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
   } catch (err) {
     return sendJson(res, 400, {
       ok: false,
