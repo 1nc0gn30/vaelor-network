@@ -113,6 +113,8 @@ class VaelorLatticeNode {
       totalFeelessTxCount: 0,
       totalGasSavedUsd: 0,
       totalBridgeVolumeUsd: 0,
+      totalCashbackDistributedVael: 0,
+      totalSplitTransactionsCount: 0,
       handles: {},        // "@neal" -> address
       accounts: {},       // address -> { address, handle, publicKeyHex, privateKeyHex (for local demo accounts), passkeyCredentialId, guardians, balanceVael, lockedEscrowVael, pouwScore, chain: [] }
       escrows: {},        // escrowId -> { id, buyerAddress, buyerHandle, merchantAddress, merchantHandle, amountVael, memo, protectionHours, createdAt, expiresAt, status, deliveryProofHash, settledAt, settlementTxHash }
@@ -212,6 +214,20 @@ class VaelorLatticeNode {
                 totalAmount: 720,
                 durationSeconds: 7200,
                 memo: 'Merchant Community Grant Stream'
+              });
+            } catch (e) {}
+          }
+          if (!this.state.totalSplitTransactionsCount || this.state.totalSplitTransactionsCount === 0) {
+            try {
+              this.splitTransfer({
+                from: '@citizen',
+                totalAmount: 100.0,
+                splits: [
+                  { to: '@zoth', bps: 8500, role: 'MERCHANT' },
+                  { to: '@sprig', bps: 1250, role: 'PLATFORM_FEE' }
+                ],
+                cashbackBps: 250,
+                memo: 'Zoth Studio Enterprise Suite + 757 Platform Fee (Instant 2.5% Buyer Cashback)'
               });
             } catch (e) {}
           }
@@ -330,6 +346,19 @@ class VaelorLatticeNode {
       });
     } catch (e) {}
 
+    try {
+      this.splitTransfer({
+        from: '@citizen',
+        totalAmount: 100.0,
+        splits: [
+          { to: '@zoth', bps: 8500, role: 'MERCHANT' },
+          { to: '@sprig', bps: 1250, role: 'PLATFORM_FEE' }
+        ],
+        cashbackBps: 250,
+        memo: 'Zoth Studio Enterprise Suite + 757 Platform Fee (Instant 2.5% Buyer Cashback)'
+      });
+    } catch (e) {}
+
     this._save();
   }
 
@@ -443,6 +472,7 @@ class VaelorLatticeNode {
       recoveryNonce: 0,
       balanceVael: grantVael,
       lockedEscrowVael: 0,
+      totalCashbackEarnedVael: 0,
       pouwScore: 0,
       pouwBlocksMinted: 0,
       createdAt: wallet.createdAt,
@@ -515,6 +545,172 @@ class VaelorLatticeNode {
       sendBlock,
       receiveBlock,
       finalityMs: +(sendBlock.finalityMs + receiveBlock.finalityMs).toFixed(2)
+    };
+  }
+
+  /**
+   * Feature #7: Instant Buyer Cashback Rebates & Atomic Multi-Recipient Split-Pay
+   * Why consumers use credit cards in real life: Instant Cashback Rewards (2%–5%) & Bill / Marketplace Revenue Splitting.
+   * Vaelor saves merchants the 2.9% + $0.30 swipe fee ($0.00 gas), so merchants automatically reward buyers
+   * with Instant Atomic Cashback (default 2.5% = 250 bps) in the exact same micro-block while netting more than credit cards!
+   */
+  splitTransfer({ from, totalAmount, totalAmountVlr, splits = [], cashbackBps = 250, memo = '' }) {
+    const sender = this.resolveAccount(from);
+    if (!sender) throw new Error(`Sender account '${from}' not found`);
+
+    const amtNum = Number(totalAmount !== undefined ? totalAmount : totalAmountVlr);
+    if (!Number.isFinite(amtNum) || amtNum <= 0) {
+      throw new Error('Total split amount must be greater than 0 VLR');
+    }
+    const totalVael = Math.round(amtNum * VAEL_PER_VLR);
+    if (sender.balanceVael < totalVael) {
+      throw new Error(`Insufficient balance: ${sender.handle} has ${(sender.balanceVael / VAEL_PER_VLR).toFixed(2)} VLR`);
+    }
+
+    if (!Array.isArray(splits) || splits.length === 0) {
+      throw new Error('At least one recipient split must be provided');
+    }
+
+    // Validate cashbackBps (0 to 5000 bps, i.e., 0% to 50%)
+    const cbBps = Math.max(0, Math.min(5000, parseInt(cashbackBps !== undefined ? cashbackBps : 250, 10)));
+    const cashbackVael = Math.round(totalVael * (cbBps / 10000));
+    const merchantPoolVael = totalVael - cashbackVael;
+
+    // Resolve all split recipients
+    const totalSplitBps = splits.reduce((sum, s) => sum + (Number(s.bps) || 0), 0);
+    const hasExplicitBps = totalSplitBps > 0;
+
+    let allocatedSplitVael = 0;
+    const resolvedSplits = splits.map((s, idx) => {
+      const normTo = this.normalizeHandle(s.to || s.recipient || s.handle);
+      if (!normTo) throw new Error(`Split recipient #${idx + 1} handle is required`);
+      let recipient = this.resolveAccount(normTo);
+      if (!recipient) {
+        if (normTo.startsWith('@')) {
+          recipient = this.registerAccount({ handle: normTo, displayName: normTo, initialGrantVlr: 0 });
+        } else {
+          throw new Error(`Split recipient account '${s.to}' not found`);
+        }
+      }
+
+      let sVael = 0;
+      if (hasExplicitBps) {
+        if (Math.abs(totalSplitBps + cbBps - 10000) <= 10) {
+          sVael = Math.round(totalVael * (Number(s.bps) / 10000));
+        } else {
+          sVael = Math.round(merchantPoolVael * (Number(s.bps) / (totalSplitBps || 10000)));
+        }
+      } else if (s.amount !== undefined || s.amountVlr !== undefined) {
+        const itemAmt = Number(s.amount !== undefined ? s.amount : s.amountVlr);
+        sVael = Math.round(itemAmt * VAEL_PER_VLR);
+      } else {
+        sVael = Math.round(merchantPoolVael / splits.length);
+      }
+
+      allocatedSplitVael += sVael;
+      return {
+        recipient,
+        bps: s.bps || Math.round((sVael / totalVael) * 10000),
+        role: s.role || (idx === 0 ? 'MERCHANT' : 'SPLIT_PARTNER'),
+        vael: sVael
+      };
+    });
+
+    // Exact integer conservation:
+    const diff = merchantPoolVael - allocatedSplitVael;
+    if (diff !== 0 && resolvedSplits.length > 0) {
+      resolvedSplits[0].vael += diff;
+    }
+
+    // 1. Deduct full totalVael from sender
+    sender.balanceVael -= totalVael;
+
+    // 2. Append SPLIT_SEND block on sender's personal chain
+    const splitSendBlock = this._appendAccountBlock(sender, 'SPLIT_SEND', {
+      totalAmountVlr: +(totalVael / VAEL_PER_VLR).toFixed(6),
+      cashbackVlr: +(cashbackVael / VAEL_PER_VLR).toFixed(6),
+      cashbackBps: cbBps,
+      netChargedVlr: +((totalVael - cashbackVael) / VAEL_PER_VLR).toFixed(6),
+      splits: resolvedSplits.map((s) => ({
+        toAddress: s.recipient.address,
+        toHandle: s.recipient.handle,
+        role: s.role,
+        amountVlr: +(s.vael / VAEL_PER_VLR).toFixed(6),
+        bps: s.bps
+      })),
+      memo: String(memo || '').slice(0, 240)
+    });
+
+    // 3. Append RECEIVE block for each split recipient
+    const receiveBlocks = [];
+    for (const s of resolvedSplits) {
+      s.recipient.balanceVael += s.vael;
+      const recBlock = this._appendAccountBlock(s.recipient, 'RECEIVE', {
+        fromAddress: sender.address,
+        fromHandle: sender.handle,
+        sourceSplitSendBlockHash: splitSendBlock.hash,
+        amountVlr: +(s.vael / VAEL_PER_VLR).toFixed(6),
+        role: s.role,
+        memo: memo ? `Split payment from ${sender.handle}: ${memo}` : `Split payment from ${sender.handle}`
+      });
+      receiveBlocks.push(recBlock);
+    }
+
+    // 4. Instant Buyer Cashback: credit back to sender and emit CASHBACK_REBATE
+    let cashbackBlock = null;
+    if (cashbackVael > 0) {
+      sender.balanceVael += cashbackVael;
+      sender.totalCashbackEarnedVael = (sender.totalCashbackEarnedVael || 0) + cashbackVael;
+      this.state.totalCashbackDistributedVael = (this.state.totalCashbackDistributedVael || 0) + cashbackVael;
+
+      cashbackBlock = this._appendAccountBlock(sender, 'CASHBACK_REBATE', {
+        sourceSplitSendBlockHash: splitSendBlock.hash,
+        cashbackVlr: +(cashbackVael / VAEL_PER_VLR).toFixed(6),
+        cashbackBps: cbBps,
+        totalCashbackEarnedVlr: +(sender.totalCashbackEarnedVael / VAEL_PER_VLR).toFixed(6),
+        memo: `Instant Buyer Cashback Rebate (${(cbBps / 100).toFixed(1)}% ◈ VLR)`
+      });
+    }
+
+    this.state.totalSplitTransactionsCount = (this.state.totalSplitTransactionsCount || 0) + 1;
+    this._save();
+
+    return {
+      ok: true,
+      splitSendBlock,
+      cashbackBlock,
+      receiveBlocks,
+      cashbackVlr: +(cashbackVael / VAEL_PER_VLR).toFixed(6),
+      cashbackBps: cbBps,
+      totalAmountVlr: +(totalVael / VAEL_PER_VLR).toFixed(6),
+      splits: resolvedSplits.map((s) => ({
+        toHandle: s.recipient.handle,
+        role: s.role,
+        amountVlr: +(s.vael / VAEL_PER_VLR).toFixed(6),
+        bps: s.bps
+      })),
+      sender: this.serializeAccount(sender)
+    };
+  }
+
+  getCashbackSummary(handle) {
+    const norm = this.normalizeHandle(handle);
+    const acc = this.resolveAccount(norm);
+    if (!acc) throw new Error(`Account '${handle}' not found`);
+
+    const cashbackBlocks = (acc.chain || []).filter((b) => b.type === 'CASHBACK_REBATE');
+    return {
+      handle: acc.handle,
+      address: acc.address,
+      balanceVlr: +(acc.balanceVael / VAEL_PER_VLR).toFixed(6),
+      totalCashbackEarnedVlr: +((acc.totalCashbackEarnedVael || 0) / VAEL_PER_VLR).toFixed(6),
+      cashbackEventCount: cashbackBlocks.length,
+      recentCashbackEvents: cashbackBlocks.slice(-10).reverse().map((b) => ({
+        hash: b.hash,
+        cashbackVlr: b.data.cashbackVlr,
+        cashbackBps: b.data.cashbackBps,
+        timestamp: b.timestamp
+      }))
     };
   }
 
@@ -1707,6 +1903,7 @@ class VaelorLatticeNode {
       recoveryNonce: acc.recoveryNonce || 0,
       balanceVlr: +(acc.balanceVael / VAEL_PER_VLR).toFixed(6),
       lockedEscrowVlr: +(acc.lockedEscrowVael / VAEL_PER_VLR).toFixed(6),
+      totalCashbackEarnedVlr: +((acc.totalCashbackEarnedVael || 0) / VAEL_PER_VLR).toFixed(6),
       pouwScore: acc.pouwScore,
       pouwBlocksMinted: acc.pouwBlocksMinted || 0,
       blockHeight: acc.chain.length,
@@ -1740,6 +1937,8 @@ class VaelorLatticeNode {
       activeSubscriptionCount: subscriptionsList.filter((s) => s.status === 'ACTIVE').length,
       activeStreamCount: streamsList.filter((s) => s.status === 'ACTIVE').length,
       totalStreamedVlr: +(streamsList.reduce((acc, s) => acc + (s.claimedVlr || 0), 0)).toFixed(4),
+      totalCashbackDistributedVlr: +((this.state.totalCashbackDistributedVael || 0) / VAEL_PER_VLR).toFixed(4),
+      totalSplitTransactionsCount: this.state.totalSplitTransactionsCount || 0,
       totalInvoicesCount: invoicesList.length,
       bridgeSwapsCount: bridgeSwapsList.length,
       consensusSummary: {

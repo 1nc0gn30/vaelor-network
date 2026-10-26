@@ -121,6 +121,33 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    // Atomic Multi-Recipient Split-Pay & Instant Buyer Cashback Rebates API
+    if (pathname === '/api/transfer/split' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.splitTransfer({
+        from: body.from,
+        totalAmount: body.totalAmount !== undefined ? body.totalAmount : body.totalAmountVlr,
+        splits: body.splits,
+        cashbackBps: body.cashbackBps,
+        memo: body.memo
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        result,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    const cashbackMatch = pathname.match(/^\/api\/cashback\/([^/]+)$/);
+    if (cashbackMatch && req.method === 'GET') {
+      const handle = decodeURIComponent(cashbackMatch[1]);
+      const cashback = node.getCashbackSummary(handle);
+      return sendJson(res, 200, {
+        ok: true,
+        cashback
+      });
+    }
+
     if (pathname === '/api/escrow/create' && req.method === 'POST') {
       const body = await readJsonBody(req);
       const result = node.createProtectedEscrow({

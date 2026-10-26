@@ -364,5 +364,49 @@ const totalRefundedToSender = cancelRes.refundedToSenderVlr;
 assert.strictEqual(+(totalSettledToRecipient + totalRefundedToSender).toFixed(2), 100.00, 'Value conservation: 100% of stream funds accounted for');
 assert.strictEqual(streamSender.balanceVael, senderBalBefore - Math.round(totalSettledToRecipient * 1_000_000), 'Sender only pays exact streamed seconds');
 
+// 12. Instant Buyer Cashback Rebates & Atomic Multi-Recipient Split-Pay
+const splitPayer = nodeReloaded.resolveAccount('@citizen');
+const merchantZoth = nodeReloaded.resolveAccount('@zoth');
+const partnerSprig = nodeReloaded.resolveAccount('@sprig');
+
+const payerBalBefore = splitPayer.balanceVael;
+const zothBalBefore = merchantZoth.balanceVael;
+const sprigBalBefore = partnerSprig.balanceVael;
+
+// Execute atomic split payment: 200 purchase with 2.5% instant buyer cashback (5.00 VLR),
+// remaining 195 split: 77.5% of total to @zoth (155 VLR) and 20.0% of total to @sprig (40 VLR)
+const splitRes = nodeReloaded.splitTransfer({
+  from: '@citizen',
+  totalAmount: 200.0,
+  splits: [
+    { to: '@zoth', bps: 7750, role: 'PRIMARY_MERCHANT' }, // 77.5% of total = 155.00 VLR
+    { to: '@sprig', bps: 2000, role: 'PLATFORM_FEE' }     // 20.0% of total = 40.00 VLR
+  ],
+  cashbackBps: 250,                                       // 2.5% of total = 5.00 VLR instant cashback
+  memo: 'Enterprise Zoth Studio License + 757 Local Merchant Platform Fee'
+});
+
+assert.strictEqual(splitRes.ok, true);
+assert.strictEqual(splitRes.cashbackVlr, 5.0);
+assert.strictEqual(splitRes.totalAmountVlr, 200.0);
+assert.strictEqual(splitRes.splitSendBlock.type, 'SPLIT_SEND');
+assert.strictEqual(splitRes.splitSendBlock.signatureValid, true);
+assert(splitRes.splitSendBlock.quorumCertificate, 'SPLIT_SEND must receive 5-validator quorum certificate');
+assert.strictEqual(splitRes.cashbackBlock.type, 'CASHBACK_REBATE');
+assert.strictEqual(splitRes.cashbackBlock.data.cashbackVlr, 5.0);
+assert.strictEqual(splitRes.receiveBlocks.length, 2);
+
+// Recipient balances
+assert.strictEqual(merchantZoth.balanceVael, zothBalBefore + 155 * 1_000_000, '@zoth must receive exactly 155 VLR');
+assert.strictEqual(partnerSprig.balanceVael, sprigBalBefore + 40 * 1_000_000, '@sprig must receive exactly 40 VLR');
+
+// Payer net deduction: charged 200 VLR - 5 VLR instant cashback = net 195 VLR
+assert.strictEqual(splitPayer.balanceVael, payerBalBefore - 195 * 1_000_000, '@citizen must net-pay 195 VLR after instant cashback rebate');
+
+// Test cashback summary query
+const cbSummary = nodeReloaded.getCashbackSummary('@citizen');
+assert(cbSummary.totalCashbackEarnedVlr >= 5.0, '@citizen must have accumulated cashback record');
+assert(cbSummary.cashbackEventCount >= 1, 'Must track cashback rebate events');
+
 if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery & Money Streaming tests PASSED!');
+console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming & Split Cashback tests PASSED!');

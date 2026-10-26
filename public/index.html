@@ -514,6 +514,8 @@
     .tx-type.ESCROW_LOCK, .tx-type.ESCROW_RELEASE, .tx-type.ESCROW_REFUND { background: var(--cyan-soft); color: var(--cyan); }
     .tx-type.CREATE_ALLOWANCE, .tx-type.REVOKE_ALLOWANCE, .tx-type.SUBSCRIPTION_PULL { background: rgba(168, 85, 247, 0.16); color: #c084fc; }
     .tx-type.STREAM_CREATE, .tx-type.STREAM_CLAIM, .tx-type.STREAM_CANCEL { background: rgba(34, 211, 238, 0.18); color: #22d3ee; }
+    .tx-type.SPLIT_SEND { background: rgba(234, 179, 8, 0.18); color: #facc15; }
+    .tx-type.CASHBACK_REBATE { background: rgba(236, 72, 153, 0.2); color: #f472b6; font-weight: 800; }
     .tx-type.POUW_MINT { background: var(--emerald-soft); color: #34d399; }
     .tx-type.BRIDGE_MINT, .tx-type.BRIDGE_BURN, .tx-type.BRIDGE_SWAP { background: rgba(59, 130, 246, 0.18); color: #60a5fa; }
     .tx-type.KEY_ROTATE, .tx-type.SET_GUARDIANS { background: rgba(236, 72, 153, 0.18); color: #f472b6; }
@@ -553,6 +555,39 @@
       background: linear-gradient(90deg, #06b6d4, #22d3ee, #34d399);
       border-radius: 999px;
       transition: width 0.1s linear;
+    }
+
+    /* Cashback & Split-Pay Workstation */
+    .compare-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 14px 0;
+    }
+    .compare-card {
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.8rem;
+    }
+    .compare-card.visa {
+      background: rgba(244, 63, 94, 0.08);
+      border: 1px solid rgba(244, 63, 94, 0.25);
+    }
+    .compare-card.vaelor {
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+    .split-bar-wrap {
+      display: flex;
+      height: 12px;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 10px 0 6px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .split-bar-seg {
+      height: 100%;
+      transition: width 0.2s ease;
     }
 
     .val-card {
@@ -830,10 +865,11 @@
       <button class="tab-btn" data-tab="invoiceTab" type="button">3. 🧾 Payment URI &amp; Invoices</button>
       <button class="tab-btn" data-tab="subscriptionTab" type="button">4. 🔄 Guarded Subscriptions</button>
       <button class="tab-btn" data-tab="streamTab" type="button">5. 🌊 Real-Time Streams</button>
-      <button class="tab-btn" data-tab="bridgeTab" type="button">6. 🌉 Cross-Chain Bridge</button>
-      <button class="tab-btn" data-tab="consensusTab" type="button">7. 🛡️ 5-Node Quorum &amp; Recovery</button>
-      <button class="tab-btn" data-tab="pouwTab" type="button">8. ⛏️ PoUW Miner</button>
-      <button class="tab-btn" data-tab="sdkTab" type="button">9. 📦 Merchant POS &amp; Node Config</button>
+      <button class="tab-btn" data-tab="splitTab" type="button">6. 🎁 Instant Cashback &amp; Split-Pay</button>
+      <button class="tab-btn" data-tab="bridgeTab" type="button">7. 🌉 Cross-Chain Bridge</button>
+      <button class="tab-btn" data-tab="consensusTab" type="button">8. 🛡️ 5-Node Quorum &amp; Recovery</button>
+      <button class="tab-btn" data-tab="pouwTab" type="button">9. ⛏️ PoUW Miner</button>
+      <button class="tab-btn" data-tab="sdkTab" type="button">10. 📦 Merchant POS &amp; Node Config</button>
     </nav>
 
     <!-- TAB 1: @HANDLE PASSKEY WALLET & SEND -->
@@ -1157,7 +1193,144 @@
       </div>
     </section>
 
-    <!-- TAB 6: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
+    <!-- TAB 6: INSTANT CASHBACK REBATES & ATOMIC SPLIT-PAY -->
+    <section id="splitTab" class="tab-panel" style="display:none;">
+      <div class="workstation-grid">
+        <div class="card">
+          <h3 style="font-family:var(--font-display);font-size:1.2rem;margin-bottom:6px;">
+            🎁 Instant Buyer Cashback &amp; Atomic Split-Pay
+          </h3>
+          <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
+            Why credit cards dominate: <strong>instant cashback rewards</strong>. Because Vaelor eliminates the predatory <strong>2.9% + $0.30</strong> Visa swipe fee, merchants automatically reward buyers with <strong>2.50% instant ◈ VLR cashback</strong> in the exact same block while keeping more revenue!
+          </p>
+
+          <!-- Real-World Credit Card vs. Vaelor Savings Calculator -->
+          <div style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:12px 14px;margin-bottom:18px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <span style="font-family:var(--font-mono);font-size:0.75rem;color:var(--gold);font-weight:700;">
+                📊 REAL-WORLD SAVINGS CALCULATOR
+              </span>
+              <span style="font-size:0.75rem;color:var(--muted);">Simulate purchase amount:</span>
+            </div>
+            
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+              <label for="calcAmountInput" style="font-size:0.8rem;color:var(--muted);white-space:nowrap;">Purchase:</label>
+              <input class="input" id="calcAmountInput" type="number" step="10" min="5" value="100.00" style="padding:6px 12px;max-width:140px;font-family:var(--font-mono);" />
+              <span style="font-family:var(--font-mono);font-size:0.82rem;color:var(--gold);">◈ / USD</span>
+            </div>
+
+            <div class="compare-grid">
+              <div class="compare-card visa">
+                <div style="font-weight:700;color:#fda4af;margin-bottom:6px;">💳 Visa / Stripe Swipes</div>
+                <div style="color:var(--muted);">Merchant Swipe Fee: <strong id="calcVisaFee" style="color:#f43f5e;">-$3.20</strong></div>
+                <div style="color:var(--muted);margin-top:2px;">Net to Merchant: <strong id="calcVisaNet" style="color:#fff;">$96.80</strong></div>
+                <div style="color:var(--muted);margin-top:2px;">Buyer Reward: <span id="calcVisaPoints" style="color:#fbbf24;">1.5% portal points</span></div>
+                <div style="font-size:0.69rem;color:#fda4af;margin-top:6px;">⚠️ 2-3 day bank hold • Chargeback risk</div>
+              </div>
+
+              <div class="compare-card vaelor">
+                <div style="font-weight:700;color:#34d399;margin-bottom:6px;">◈ Vaelor Feeless L1</div>
+                <div style="color:var(--muted);">Protocol Gas Fee: <strong style="color:#34d399;">$0.00 (Zero Gas)</strong></div>
+                <div style="color:var(--muted);margin-top:2px;">Net to Merchant: <strong id="calcVaelorNet" style="color:#34d399;">97.50 ◈ VLR</strong></div>
+                <div style="color:var(--muted);margin-top:2px;">Instant Cashback: <strong id="calcVaelorCashback" style="color:#f472b6;">+2.50 ◈ VLR</strong></div>
+                <div style="font-size:0.69rem;color:#34d399;margin-top:6px;">✓ Instant &lt;10ms • Merchant keeps +$0.70 MORE!</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Atomic Split-Pay Form -->
+          <form id="splitPayForm">
+            <div class="form-group">
+              <label for="splitPayerInput">Buyer / Payer @Handle</label>
+              <input class="input" id="splitPayerInput" type="text" value="@citizen" readonly />
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+              <div class="form-group">
+                <label for="splitTotalAmountInput">Total Purchase (◈ VLR)</label>
+                <input class="input" id="splitTotalAmountInput" type="number" step="0.01" min="1" value="100.00" required />
+              </div>
+              <div class="form-group">
+                <label for="splitCashbackSelect">Instant Buyer Cashback</label>
+                <select class="input" id="splitCashbackSelect">
+                  <option value="250" selected>🎁 2.50% Instant Cashback (250 bps)</option>
+                  <option value="300">🎁 3.00% High-Tier Cashback (300 bps)</option>
+                  <option value="500">🎁 5.00% Sovereign VIP (500 bps)</option>
+                  <option value="150">🎁 1.50% Standard Rewards (150 bps)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Multi-Recipient Splits Builder -->
+            <div style="background:rgba(255,255,255,0.015);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:12px;margin-bottom:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <span style="font-size:0.75rem;font-weight:700;color:var(--muted);text-transform:uppercase;">Atomic Revenue Splits</span>
+                <span style="font-size:0.72rem;color:#a5f3fc;" id="splitSummaryLabel">85.0% Merchant • 12.5% Partner • 2.5% Cashback</span>
+              </div>
+
+              <!-- Visual Proportion Bar -->
+              <div class="split-bar-wrap">
+                <div id="splitBarMerchant" class="split-bar-seg" style="width:85%;background:#22d3ee;" title="Primary Merchant"></div>
+                <div id="splitBarPartner" class="split-bar-seg" style="width:12.5%;background:#c084fc;" title="Platform / Split Partner"></div>
+                <div id="splitBarCashback" class="split-bar-seg" style="width:2.5%;background:#f472b6;" title="Instant Buyer Cashback"></div>
+              </div>
+
+              <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:8px;margin-top:10px;">
+                <div class="form-group" style="margin-bottom:6px;">
+                  <label for="splitRec1Handle">Primary Merchant</label>
+                  <input class="input" id="splitRec1Handle" type="text" value="@zoth" placeholder="@zoth" required />
+                </div>
+                <div class="form-group" style="margin-bottom:6px;">
+                  <label for="splitRec1Bps">Merchant Share (bps)</label>
+                  <input class="input" id="splitRec1Bps" type="number" min="100" max="9900" value="8500" required />
+                </div>
+              </div>
+
+              <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:8px;">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="splitRec2Handle">Platform / Affiliate Partner</label>
+                  <input class="input" id="splitRec2Handle" type="text" value="@sprig" placeholder="@sprig" required />
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="splitRec2Bps">Partner Share (bps)</label>
+                  <input class="input" id="splitRec2Bps" type="number" min="0" max="9900" value="1250" required />
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="splitMemoInput">Purchase Memo</label>
+              <input class="input" id="splitMemoInput" type="text" value="Zoth Studio Enterprise Suite + 757 Platform Split" placeholder="e.g. Marketplace checkout, split bill..." />
+            </div>
+
+            <div id="splitFeedbackBanner" style="display:none;padding:10px 14px;border-radius:10px;font-size:0.83rem;margin-bottom:14px;"></div>
+
+            <button class="btn btn-gold" style="width:100%;font-size:0.9rem;" type="submit">
+              🎁 Execute Feeless Split-Pay &amp; Claim Instant Cashback ($0.00 Gas)
+            </button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+            <div>
+              <h3 style="font-family:var(--font-display);font-size:1.15rem;">Cashback Rewards Hub</h3>
+              <p style="font-size:0.8rem;color:var(--muted);">Instant spendable buyer rewards</p>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <span id="myCashbackBadge" class="badge" style="background:rgba(236,72,153,0.18);color:#f472b6;border:1px solid rgba(236,72,153,0.35);">2.50 ◈ Earned</span>
+              <span id="networkCashbackBadge" class="badge" style="background:rgba(245,197,66,0.16);color:var(--gold);border:1px solid rgba(245,197,66,0.3);">2.50 ◈ Network</span>
+            </div>
+          </div>
+
+          <div id="splitBlocksListContainer">
+            <!-- Dynamic split events and cashback blocks rendered here -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 7: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
     <section id="bridgeTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -1297,7 +1470,7 @@
       </div>
     </section>
 
-    <!-- TAB 7: 5-VALIDATOR BFT QUORUM & SEEDLESS GUARDIAN RECOVERY -->
+    <!-- TAB 8: 5-VALIDATOR BFT QUORUM & SEEDLESS GUARDIAN RECOVERY -->
     <section id="consensusTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <!-- Left: 5-Node Validator Quorum Ring Telemetry & Block Inspector -->
@@ -1433,7 +1606,7 @@
       </div>
     </section>
 
-    <!-- TAB 8: PROOF-OF-USEFUL-WORK (PoUW) MINER -->
+    <!-- TAB 9: PROOF-OF-USEFUL-WORK (PoUW) MINER -->
     <section id="pouwTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -1475,7 +1648,7 @@
       </div>
     </section>
 
-    <!-- TAB 9: MERCHANT POS WIDGET & GENESIS VALIDATOR CONFIG (WITH PRO PAYWALL BLUR) -->
+    <!-- TAB 10: MERCHANT POS WIDGET & GENESIS VALIDATOR CONFIG (WITH PRO PAYWALL BLUR) -->
     <section id="sdkTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -1716,8 +1889,10 @@
         activeEscrowCount: 1,
         activeStreamCount: 2,
         totalStreamedVlr: 0,
+        totalCashbackDistributedVlr: 2.50,
+        totalSplitTransactionsCount: 1,
         accounts: [
-          { address: 'vlr1_9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c', handle: '@citizen', displayName: 'Sovereign Demo Wallet (Passkey Ready)', passkeyCredentialId: 'pk_webauthn_citizen01', guardians: ['@neal', '@zoth'], balanceVlr: 2438.5, lockedEscrowVlr: 42.5, pouwScore: 120, pouwBlocksMinted: 1, blockHeight: 3 },
+          { address: 'vlr1_9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c', handle: '@citizen', displayName: 'Sovereign Demo Wallet (Passkey Ready)', passkeyCredentialId: 'pk_webauthn_citizen01', guardians: ['@neal', '@zoth'], balanceVlr: 2438.5, lockedEscrowVlr: 42.5, totalCashbackEarnedVlr: 2.50, pouwScore: 120, pouwBlocksMinted: 1, blockHeight: 3 },
           { address: 'vlr1_1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d', handle: '@neal', displayName: 'Neal Frazier (@1nc0gn30)', passkeyCredentialId: 'pk_webauthn_neal01', guardians: ['@treasury', '@zoth'], balanceVlr: 25019.0, lockedEscrowVlr: 0, pouwScore: 480, pouwBlocksMinted: 2, blockHeight: 2 },
           { address: 'vlr1_7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f', handle: '@sprig', displayName: 'Sprig Kitchen • 757 Local Merchant', passkeyCredentialId: 'pk_webauthn_sprig01', guardians: ['@neal', '@treasury'], balanceVlr: 5000.0, lockedEscrowVlr: 0, pouwScore: 90, pouwBlocksMinted: 0, blockHeight: 1 },
           { address: 'vlr1_3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b', handle: '@zoth', displayName: 'Zoth Studio & ZothOS Compute Node', passkeyCredentialId: 'pk_webauthn_zoth01', guardians: ['@neal', '@treasury'], balanceVlr: 15014.0, lockedEscrowVlr: 0, pouwScore: 640, pouwBlocksMinted: 3, blockHeight: 2 },
@@ -1815,6 +1990,8 @@
           }
         ],
         recentBlocks: [
+          { hash: '0007b8a9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7', handle: '@citizen', type: 'CASHBACK_REBATE', height: 4, balanceAfterVlr: 2438.5, finalityMs: 9.1, data: { cashbackVlr: 2.50, cashbackBps: 250, totalCashbackEarnedVlr: 2.50 }, timestamp: new Date().toISOString() },
+          { hash: '0005a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5', handle: '@citizen', type: 'SPLIT_SEND', height: 3, balanceAfterVlr: 2436.0, finalityMs: 10.4, data: { totalAmountVlr: 100.0, cashbackVlr: 2.50, netChargedVlr: 97.50, splits: [{ toHandle: '@zoth', amountVlr: 85.0 }, { toHandle: '@sprig', amountVlr: 12.5 }], memo: 'Zoth Studio Pro + 757 Platform Fee' }, timestamp: new Date().toISOString() },
           { hash: '0009a8f7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9', handle: '@zoth', type: 'POUW_MINT', height: 1, balanceAfterVlr: 15014.0, finalityMs: 9.4, data: { rewardVlr: 15.82, taskLabel: 'Schema.org AEO Knowledge Graph Synthesis' }, timestamp: new Date().toISOString() },
           { hash: '0004c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4', handle: '@citizen', type: 'ESCROW_LOCK', height: 2, balanceAfterVlr: 2438.5, finalityMs: 11.2, data: { merchantHandle: '@sprig', amountVlr: 42.5, memo: 'Sprig Kitchen 2x Harvest Bowl Order #757-884' }, timestamp: new Date().toISOString() },
           { hash: '0001f2e3d4c5b6a7f8e9d0c1b2a3f4e5d6c7b8a9f0e1d2c3b4a5f6e7d8c9b0a1', handle: '@neal', type: 'RECEIVE', height: 1, balanceAfterVlr: 25019.0, finalityMs: 8.7, data: { fromHandle: '@citizen', amountVlr: 19.0, memo: 'Zoth Studio v2 Sovereign Pro License' }, timestamp: new Date().toISOString() }
@@ -1905,6 +2082,99 @@
         localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
         networkSnapshot = snap;
         return { ok: true, result: { sendBlock: blk, finalityMs: 10.4 }, snapshot: snap };
+      }
+
+      // Atomic Multi-Recipient Split-Pay & Instant Buyer Cashback Fallback
+      if (endpoint === '/api/transfer/split' && body) {
+        const sender = snap.accounts.find((a) => a.handle === body.from);
+        const totalAmt = Number(body.totalAmount !== undefined ? body.totalAmount : body.totalAmountVlr || 0);
+        if (!sender || sender.balanceVlr < totalAmt) throw new Error('Insufficient VLR balance');
+
+        const cbBps = parseInt(body.cashbackBps !== undefined ? body.cashbackBps : 250, 10);
+        const cashbackVlr = +(totalAmt * (cbBps / 10000)).toFixed(4);
+        const merchantPool = +(totalAmt - cashbackVlr).toFixed(4);
+
+        const splits = body.splits || [];
+        const totalSplitBps = splits.reduce((sum, s) => sum + (Number(s.bps) || 0), 0);
+        const hasExplicitBps = totalSplitBps > 0;
+
+        let allocated = 0;
+        const executedSplits = splits.map((s, idx) => {
+          let rec = snap.accounts.find((a) => a.handle === s.to);
+          if (!rec) {
+            rec = { address: 'vlr1_' + Date.now() + idx, handle: s.to, displayName: s.to, balanceVlr: 0, lockedEscrowVlr: 0, pouwScore: 0, blockHeight: 1 };
+            snap.accounts.push(rec);
+          }
+          let sAmt = 0;
+          if (hasExplicitBps) {
+            if (Math.abs(totalSplitBps + cbBps - 10000) <= 10) {
+              sAmt = +(totalAmt * (Number(s.bps) / 10000)).toFixed(4);
+            } else {
+              sAmt = +(merchantPool * (Number(s.bps) / (totalSplitBps || 10000))).toFixed(4);
+            }
+          } else {
+            sAmt = +(merchantPool / splits.length).toFixed(4);
+          }
+          allocated += sAmt;
+          rec.balanceVlr = +(rec.balanceVlr + sAmt).toFixed(4);
+          return { toHandle: rec.handle, amountVlr: sAmt, role: s.role || 'MERCHANT', bps: s.bps };
+        });
+
+        const diff = +(merchantPool - allocated).toFixed(4);
+        if (diff !== 0 && executedSplits.length > 0) {
+          executedSplits[0].amountVlr = +(executedSplits[0].amountVlr + diff).toFixed(4);
+          const r0 = snap.accounts.find((a) => a.handle === executedSplits[0].toHandle);
+          if (r0) r0.balanceVlr = +(r0.balanceVlr + diff).toFixed(4);
+        }
+
+        // Net debit to sender: charged totalAmt, then refunded cashbackVlr
+        sender.balanceVlr = +(sender.balanceVlr - totalAmt + cashbackVlr).toFixed(4);
+        sender.totalCashbackEarnedVlr = +((sender.totalCashbackEarnedVlr || 0) + cashbackVlr).toFixed(4);
+        snap.totalCashbackDistributedVlr = +((snap.totalCashbackDistributedVlr || 0) + cashbackVlr).toFixed(4);
+        snap.totalSplitTransactionsCount = (snap.totalSplitTransactionsCount || 0) + 1;
+
+        const h = await pseudoSha256(JSON.stringify(body) + Date.now());
+        const splitSendBlk = {
+          hash: '000' + h.slice(3),
+          handle: sender.handle,
+          type: 'SPLIT_SEND',
+          height: (sender.blockHeight || 1) + 1,
+          balanceAfterVlr: sender.balanceVlr,
+          finalityMs: 9.8,
+          data: { totalAmountVlr: totalAmt, cashbackVlr, cashbackBps: cbBps, netChargedVlr: +(totalAmt - cashbackVlr).toFixed(4), splits: executedSplits, memo: body.memo },
+          timestamp: new Date().toISOString()
+        };
+        const cbBlk = {
+          hash: '000' + (await pseudoSha256(h + 'cb')).slice(3),
+          handle: sender.handle,
+          type: 'CASHBACK_REBATE',
+          height: (sender.blockHeight || 1) + 2,
+          balanceAfterVlr: sender.balanceVlr,
+          finalityMs: 8.9,
+          data: { cashbackVlr, cashbackBps: cbBps, totalCashbackEarnedVlr: sender.totalCashbackEarnedVlr, memo: 'Instant Buyer Cashback Rebate' },
+          timestamp: new Date().toISOString()
+        };
+        snap.recentBlocks.unshift(cbBlk);
+        snap.recentBlocks.unshift(splitSendBlk);
+        snap.totalBlocks += 2 + executedSplits.length;
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, result: { splitSendBlock: splitSendBlk, cashbackBlock: cbBlk, cashbackVlr, totalAmountVlr: totalAmt, splits: executedSplits }, snapshot: snap };
+      }
+
+      const cbMatch = endpoint.match(/^\/api\/cashback\/([^/]+)$/);
+      if (cbMatch && method === 'GET') {
+        const handle = decodeURIComponent(cbMatch[1]);
+        const acc = snap.accounts.find((a) => a.handle === handle) || snap.accounts[0];
+        return {
+          ok: true,
+          cashback: {
+            handle: acc.handle,
+            balanceVlr: acc.balanceVlr,
+            totalCashbackEarnedVlr: acc.totalCashbackEarnedVlr || 0,
+            cashbackEventCount: (snap.recentBlocks || []).filter((b) => b.type === 'CASHBACK_REBATE' && b.handle === acc.handle).length
+          }
+        };
       }
 
       if (endpoint === '/api/escrow/create' && body) {
@@ -2564,6 +2834,8 @@
           if (brRec) brRec.value = activeHandle;
           const strmS = document.getElementById('streamSenderInput');
           if (strmS) strmS.value = activeHandle;
+          const splP = document.getElementById('splitPayerInput');
+          if (splP) splP.value = activeHandle;
           renderSnapshot();
           if (typeof window.refreshBridgeQuote === 'function') window.refreshBridgeQuote();
         });
@@ -2586,6 +2858,13 @@
         if (document.getElementById('guardian3Input')) document.getElementById('guardian3Input').value = gList[2] || 'passkey_backup_757';
         if (document.getElementById('simG1Text')) document.getElementById('simG1Text').textContent = gList[0] || '@neal';
         if (document.getElementById('simG2Text')) document.getElementById('simG2Text').textContent = gList[1] || '@zoth';
+
+        const splP = document.getElementById('splitPayerInput');
+        if (splP) splP.value = currentAcc.handle;
+        const myCb = document.getElementById('myCashbackBadge');
+        if (myCb) myCb.textContent = `${Number(currentAcc.totalCashbackEarnedVlr || 0).toFixed(2)} ◈ Earned`;
+        const netCb = document.getElementById('networkCashbackBadge');
+        if (netCb) netCb.textContent = `${Number(snap.totalCashbackDistributedVlr || 0).toFixed(2)} ◈ Network`;
       }
 
       // Render Recent Blocks
@@ -2612,6 +2891,10 @@
           ? `Claimed <strong>${b.data.claimAmountVlr} ◈</strong> accrued from stream <code>${b.data.streamId}</code>`
           : b.type === 'STREAM_CANCEL'
           ? `Cancelled stream <code>${b.data.streamId}</code> (Refunded: ${b.data.unaccruedRefundVlr || 0} ◈ to sender)`
+          : b.type === 'SPLIT_SEND'
+          ? `Atomic Split-Pay of <strong>${b.data.totalAmountVlr} ◈</strong> across ${b.data.splits ? b.data.splits.length : 2} recipients (Claimed <strong>+${b.data.cashbackVlr} ◈</strong> Instant Cashback) — "${b.data.memo || ''}"`
+          : b.type === 'CASHBACK_REBATE'
+          ? `Instant Buyer Cashback Rebate: Credited <strong>+${b.data.cashbackVlr} ◈</strong> (${b.data.cashbackBps ? (b.data.cashbackBps / 100).toFixed(1) : '2.5'}%) to <strong>${b.handle}</strong>`
           : b.type === 'POUW_MINT'
           ? `Minted <strong>+${b.data.rewardVlr} ◈</strong> via Proof-of-Useful-Work (${b.data.taskLabel})`
           : b.type === 'BRIDGE_MINT'
@@ -2806,6 +3089,37 @@
           `;
           streamContainer.appendChild(div);
         });
+      }
+
+      // Render Split & Cashback Feed
+      const splitFeedContainer = document.getElementById('splitBlocksListContainer');
+      if (splitFeedContainer) {
+        splitFeedContainer.innerHTML = '';
+        const splitEvents = (snap.recentBlocks || []).filter((b) => b.type === 'SPLIT_SEND' || b.type === 'CASHBACK_REBATE');
+        if (splitEvents.length === 0) {
+          splitFeedContainer.innerHTML = `<div style="color:var(--muted);font-size:0.8rem;text-align:center;padding:24px;">No split-pay or cashback transactions executed yet. Execute one on the left!</div>`;
+        } else {
+          splitEvents.slice(0, 10).forEach((b) => {
+            const div = document.createElement('div');
+            div.className = 'tx-item';
+            const isCashback = b.type === 'CASHBACK_REBATE';
+            div.innerHTML = `
+              <div class="tx-top">
+                <span><span class="tx-type ${b.type}">${b.type}</span> <strong>${b.handle}</strong></span>
+                <span style="color:#34d399;">${b.finalityMs || 9.2}ms • $0.00 Gas</span>
+              </div>
+              <div style="color:#e2e8f0;margin:4px 0;font-size:0.83rem;">
+                ${isCashback
+                  ? `🎁 Received <strong>+${b.data.cashbackVlr} ◈ VLR</strong> instant buyer reward (${(b.data.cashbackBps ? b.data.cashbackBps / 100 : 2.5).toFixed(1)}% cashback). Total earned: <strong>${b.data.totalCashbackEarnedVlr || b.data.cashbackVlr} ◈</strong>`
+                  : `Split <strong>${b.data.totalAmountVlr} ◈</strong>: Net charged <strong>${b.data.netChargedVlr || (b.data.totalAmountVlr - b.data.cashbackVlr)} ◈</strong> (${(b.data.splits || []).map((s) => `${s.toHandle || s.to}: ${s.amountVlr}◈`).join(', ')})`}
+              </div>
+              <div style="font-family:var(--font-mono);font-size:0.68rem;color:var(--muted);">
+                Block: ${b.hash.slice(0, 28)}... • 5-Validator Quorum Certified ✓
+              </div>
+            `;
+            splitFeedContainer.appendChild(div);
+          });
+        }
       }
 
       // Render PoUW Receipts
@@ -3375,6 +3689,120 @@
             banner.style.border = '1px solid rgba(244,63,94,0.4)';
             banner.style.color = '#fda4af';
             banner.textContent = `⚠️ Stream Error: ${err.message}`;
+          }
+        });
+      }
+
+      // Real-World Credit Card vs. Vaelor Savings Calculator
+      function updateSavingsCalculator() {
+        const input = document.getElementById('calcAmountInput');
+        if (!input) return;
+        const amt = Math.max(1, parseFloat(input.value) || 100);
+        const visaFee = +(amt * 0.029 + 0.30).toFixed(2);
+        const visaNet = +(amt - visaFee).toFixed(2);
+        const visaPts = +(amt * 0.015).toFixed(2);
+
+        const vaelorCashback = +(amt * 0.025).toFixed(2);
+        const vaelorNet = +(amt - vaelorCashback).toFixed(2);
+
+        const feeEl = document.getElementById('calcVisaFee');
+        const netEl = document.getElementById('calcVisaNet');
+        const ptsEl = document.getElementById('calcVisaPoints');
+        const vNetEl = document.getElementById('calcVaelorNet');
+        const vCbEl = document.getElementById('calcVaelorCashback');
+
+        if (feeEl) feeEl.textContent = `-$${visaFee.toFixed(2)}`;
+        if (netEl) netEl.textContent = `$${visaNet.toFixed(2)}`;
+        if (ptsEl) ptsEl.textContent = `$${visaPts.toFixed(2)} portal pts`;
+        if (vNetEl) vNetEl.textContent = `${vaelorNet.toFixed(2)} ◈ VLR`;
+        if (vCbEl) vCbEl.textContent = `+${vaelorCashback.toFixed(2)} ◈ VLR`;
+      }
+
+      const calcInput = document.getElementById('calcAmountInput');
+      if (calcInput) calcInput.addEventListener('input', updateSavingsCalculator);
+      updateSavingsCalculator();
+
+      // Split Proportion Visualizer
+      function updateSplitVisualBar() {
+        const amt = parseFloat(document.getElementById('splitTotalAmountInput').value) || 100;
+        const cbBps = parseInt(document.getElementById('splitCashbackSelect').value, 10) || 250;
+        const rec1Bps = parseInt(document.getElementById('splitRec1Bps').value, 10) || 8500;
+        const rec2Bps = parseInt(document.getElementById('splitRec2Bps').value, 10) || 1250;
+
+        const cbPct = (cbBps / 100).toFixed(1);
+        const r1Pct = (rec1Bps / 100).toFixed(1);
+        const r2Pct = (rec2Bps / 100).toFixed(1);
+
+        const barR1 = document.getElementById('splitBarMerchant');
+        const barR2 = document.getElementById('splitBarPartner');
+        const barCb = document.getElementById('splitBarCashback');
+        const label = document.getElementById('splitSummaryLabel');
+
+        if (barR1) barR1.style.width = `${r1Pct}%`;
+        if (barR2) barR2.style.width = `${r2Pct}%`;
+        if (barCb) barCb.style.width = `${cbPct}%`;
+
+        const cbAmt = (amt * (cbBps / 10000)).toFixed(2);
+        const r1Amt = (amt * (rec1Bps / 10000)).toFixed(2);
+        const r2Amt = (amt * (rec2Bps / 10000)).toFixed(2);
+
+        if (label) {
+          label.textContent = `${r1Pct}% Merchant (${r1Amt}◈) • ${r2Pct}% Partner (${r2Amt}◈) • ${cbPct}% Cashback (+${cbAmt}◈)`;
+        }
+      }
+
+      const splitAmtIn = document.getElementById('splitTotalAmountInput');
+      const splitCbSel = document.getElementById('splitCashbackSelect');
+      const splitR1BpsIn = document.getElementById('splitRec1Bps');
+      const splitR2BpsIn = document.getElementById('splitRec2Bps');
+
+      if (splitAmtIn) splitAmtIn.addEventListener('input', updateSplitVisualBar);
+      if (splitCbSel) splitCbSel.addEventListener('change', updateSplitVisualBar);
+      if (splitR1BpsIn) splitR1BpsIn.addEventListener('input', updateSplitVisualBar);
+      if (splitR2BpsIn) splitR2BpsIn.addEventListener('input', updateSplitVisualBar);
+      updateSplitVisualBar();
+
+      // Split Pay Form Submit
+      const splitPayForm = document.getElementById('splitPayForm');
+      if (splitPayForm) {
+        splitPayForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const from = document.getElementById('splitPayerInput').value.trim() || activeHandle;
+          const totalAmount = parseFloat(splitAmtIn.value);
+          const cashbackBps = parseInt(splitCbSel.value, 10);
+          const rec1Handle = document.getElementById('splitRec1Handle').value.trim();
+          const rec1Bps = parseInt(splitR1BpsIn.value, 10);
+          const rec2Handle = document.getElementById('splitRec2Handle').value.trim();
+          const rec2Bps = parseInt(splitR2BpsIn.value, 10);
+          const memo = document.getElementById('splitMemoInput').value.trim();
+          const banner = document.getElementById('splitFeedbackBanner');
+
+          try {
+            const res = await apiCall('/api/transfer/split', 'POST', {
+              from,
+              totalAmount,
+              cashbackBps,
+              splits: [
+                { to: rec1Handle, bps: rec1Bps, role: 'PRIMARY_MERCHANT' },
+                { to: rec2Handle, bps: rec2Bps, role: 'PLATFORM_FEE' }
+              ],
+              memo
+            });
+
+            banner.style.display = 'block';
+            banner.style.background = 'rgba(236, 72, 153, 0.16)';
+            banner.style.border = '1px solid rgba(236, 72, 153, 0.4)';
+            banner.style.color = '#f472b6';
+            banner.innerHTML = `🎁 <strong>Atomic Split-Pay Settled!</strong> Charged ${totalAmount} ◈ VLR, split between ${rec1Handle} (${(totalAmount * rec1Bps / 10000).toFixed(2)} ◈) &amp; ${rec2Handle} (${(totalAmount * rec2Bps / 10000).toFixed(2)} ◈). <strong>Instant Cashback: +${res.result ? res.result.cashbackVlr : (totalAmount * cashbackBps / 10000).toFixed(2)} ◈ VLR credited to your wallet!</strong>`;
+            animatedArcs.push({ fromIdx: 0, toIdx: 2, color: '#f472b6', progress: 0 });
+            animatedArcs.push({ fromIdx: 0, toIdx: 1, color: '#f5c542', progress: 0 });
+            renderSnapshot();
+          } catch (err) {
+            banner.style.display = 'block';
+            banner.style.background = 'rgba(244,63,94,0.16)';
+            banner.style.border = '1px solid rgba(244,63,94,0.4)';
+            banner.style.color = '#fda4af';
+            banner.textContent = `⚠️ Split-Pay Error: ${err.message}`;
           }
         });
       }
