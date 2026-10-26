@@ -1104,5 +1104,83 @@ assert(Array.isArray(snapAfterSubs.subaccounts), 'Snapshot must contain subaccou
 assert(snapAfterSubs.totalSubAccountsCount >= 4, 'Snapshot must report totalSubAccountsCount');
 assert(snapAfterSubs.activeSubAccountsCount >= 4, 'Snapshot must report activeSubAccountsCount');
 
+// =========================================================================
+// Feature #19: Privacy Shielded Transfers & Selective View-Key Auditability
+// Cryptographic Pedersen Commitment Hiding (cmt_...) + Selective View Keys (vk_...)
+// =========================================================================
+console.log('Testing Feature 19: Privacy Shielded Transfers & Selective View-Key Auditability...');
+
+// 1. Verify default seeded shielded transfers on boot
+const seededShielded = nodeReloaded.getShieldedTransfers();
+assert(Array.isArray(seededShielded), 'getShieldedTransfers must return an array');
+assert(seededShielded.length >= 2, 'Must have at least 2 default seeded shielded transfers');
+const seed1 = seededShielded.find((s) => s.fromHandle === '@neal' && s.toHandle === '@zoth');
+assert(seed1, 'Seeded shielded transfer @neal -> @zoth must exist');
+assert(seed1.commitment.startsWith('cmt_'), 'Commitment must start with cmt_');
+assert(seed1.viewKey.startsWith('vk_'), 'View key must start with vk_');
+assert.strictEqual(seed1.publicAmount, '🔒 SHIELDED');
+assert.strictEqual(seed1.publicMemo, '🔒 Encrypted Stealth Payload');
+
+// 2. Execute new Shielded Transfer with mathematical balance conservation
+const bakeryAccBeforeShield = nodeReloaded.resolveAccount('@test_bakery');
+const zothAccBeforeShield = nodeReloaded.resolveAccount('@zoth');
+const bakeryBalBeforeShield = bakeryAccBeforeShield.balanceVael;
+const zothBalBeforeShield = zothAccBeforeShield.balanceVael;
+
+const shieldTransferRes = nodeReloaded.sendShieldedTransfer({
+  from: '@test_bakery',
+  to: '@zoth',
+  amount: 40.0,
+  memo: 'Confidential Recipe IP Licensing & Secret Ingredient Sourcing'
+});
+
+assert.strictEqual(shieldTransferRes.ok, true);
+assert(shieldTransferRes.shieldedTransfer.id.startsWith('shld_'));
+assert(shieldTransferRes.commitment.startsWith('cmt_'));
+assert(shieldTransferRes.viewKey.startsWith('vk_'));
+assert.strictEqual(shieldTransferRes.sendBlock.type, 'SHIELDED_SEND');
+assert.strictEqual(shieldTransferRes.sendBlock.signatureValid, true);
+assert.strictEqual(shieldTransferRes.sendBlock.data.publicAmount, '🔒 SHIELDED');
+assert.strictEqual(shieldTransferRes.sendBlock.data.publicMemo, '🔒 Encrypted Stealth Payload');
+assert.strictEqual(shieldTransferRes.sendBlock.quorumCertificate.status, 'FINALIZED_BFT');
+assert.strictEqual(shieldTransferRes.receiveBlock.type, 'RECEIVE');
+assert.strictEqual(shieldTransferRes.receiveBlock.signatureValid, true);
+
+// Verify exact balance conservation
+const bakeryAccAfterShield = nodeReloaded.resolveAccount('@test_bakery');
+const zothAccAfterShield = nodeReloaded.resolveAccount('@zoth');
+assert.strictEqual(bakeryAccAfterShield.balanceVael, bakeryBalBeforeShield - Math.round(40.0 * 1_000_000));
+assert.strictEqual(zothAccAfterShield.balanceVael, zothBalBeforeShield + Math.round(40.0 * 1_000_000));
+
+// 3. Selective Auditor View-Key Decryption & Proof Verification
+// 3a. Rejection of invalid view key
+assert.throws(() => {
+  nodeReloaded.decryptShieldedTransfer({
+    shieldedId: shieldTransferRes.shieldedTransfer.id,
+    viewKey: 'vk_invalid_fraudulent_key_000'
+  });
+}, /Invalid auditor view key/i, 'Wrong view key must throw error');
+
+// 3b. Successful selective decryption with valid view key
+const decryptRes = nodeReloaded.decryptShieldedTransfer({
+  shieldedId: shieldTransferRes.shieldedTransfer.id,
+  viewKey: shieldTransferRes.viewKey
+});
+
+assert.strictEqual(decryptRes.ok, true);
+assert.strictEqual(decryptRes.unlocked, true);
+assert.strictEqual(decryptRes.from, '@test_bakery');
+assert.strictEqual(decryptRes.to, '@zoth');
+assert.strictEqual(decryptRes.amountVlr, 40.0);
+assert.strictEqual(decryptRes.memo, 'Confidential Recipe IP Licensing & Secret Ingredient Sourcing');
+assert.strictEqual(decryptRes.commitmentVerified, true);
+assert.strictEqual(decryptRes.commitment, shieldTransferRes.commitment);
+
+// 4. Network Snapshot Shielded Metrics
+const snapAfterShield = nodeReloaded.getNetworkSnapshot();
+assert(Array.isArray(snapAfterShield.shieldedTransfers), 'Snapshot must contain shieldedTransfers array');
+assert(snapAfterShield.totalShieldedCount >= 3, 'Snapshot must report totalShieldedCount >= 3');
+assert(snapAfterShield.totalShieldedVolumeVlr >= 365.0, 'Snapshot must report totalShieldedVolumeVlr >= 365');
+
 if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory & Delegated Sub-Accounts tests PASSED!');
+console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts & Privacy Shielded Transfers tests PASSED!');

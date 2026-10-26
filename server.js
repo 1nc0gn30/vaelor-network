@@ -852,6 +852,51 @@ const server = http.createServer(async (req, res) => {
         snapshot: node.getNetworkSnapshot()
       });
     }
+
+    // Privacy Shielded Transfers & Selective View-Key Auditability
+    if (pathname === '/api/shielded' && req.method === 'GET') {
+      const parsedUrl = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
+      const handle = parsedUrl.searchParams.get('handle');
+      const shieldedTransfers = node.getShieldedTransfers(handle);
+      return sendJson(res, 200, {
+        ok: true,
+        count: shieldedTransfers.length,
+        shieldedTransfers,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/shielded/send' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.sendShieldedTransfer({
+        from: body.from || body.sender || body.fromHandle,
+        to: body.to || body.recipient || body.toHandle,
+        amount: body.amount !== undefined ? body.amount : body.amountVlr,
+        memo: body.memo
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        shieldedTransfer: result.shieldedTransfer,
+        viewKey: result.viewKey,
+        commitment: result.commitment,
+        sendBlock: result.sendBlock,
+        receiveBlock: result.receiveBlock,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/shielded/decrypt' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.decryptShieldedTransfer({
+        shieldedId: body.shieldedId || body.id,
+        viewKey: body.viewKey || body.key
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        decrypted: result,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
   } catch (err) {
     return sendJson(res, 400, {
       ok: false,

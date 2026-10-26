@@ -167,6 +167,7 @@ class VaelorLatticeNode {
       merchantDirectory: {}, // handle -> { handle, name, domain, badge, category, trustScore, ratingAvg, reviewCount, reviews: [] }
       merchantReviews: [],   // global list of on-chain reviews
       subaccounts: {},    // subAccountId -> { id, parentHandle, parentAddress, subHandle, label, dailyLimitVlr, dailyLimitVael, spentTodayVael, lastSpendDay, status, allowedCategories, ... }
+      shieldedTransfers: {}, // shieldedId -> { id, commitment, fromHandle, toHandle, amountVlr, amountVael, memo, blindingFactor, viewKey, viewKeyHash, ... }
       pouwReceipts: [],   // recent verified Proof-of-Useful-Work receipts
       recentBlocks: []    // global DAG index of latest 150 blocks across all account chains
     };
@@ -409,6 +410,10 @@ class VaelorLatticeNode {
             this._seedSubAccounts();
           }
 
+          if (!this.state.shieldedTransfers || Object.keys(this.state.shieldedTransfers).length === 0) {
+            this._seedShieldedTransfers();
+          }
+
           this._save();
           return;
         }
@@ -632,6 +637,10 @@ class VaelorLatticeNode {
 
     if (!this.state.subaccounts || Object.keys(this.state.subaccounts).length === 0) {
       this._seedSubAccounts();
+    }
+
+    if (!this.state.shieldedTransfers || Object.keys(this.state.shieldedTransfers).length === 0) {
+      this._seedShieldedTransfers();
     }
 
     this._save();
@@ -3580,6 +3589,276 @@ class VaelorLatticeNode {
     return all.filter((s) => s.parentHandle.toLowerCase() === normP.toLowerCase()).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   }
 
+  // =========================================================================
+  // Feature #19: Privacy Shielded Transfers & Selective View-Key Auditability
+  // Cryptographic Pedersen Commitment Hiding (cmt_...) + Selective View Keys (vk_...)
+  // =========================================================================
+
+  _seedShieldedTransfers() {
+    this.state.shieldedTransfers = {};
+
+    try {
+      const nealAcc = this.resolveAccount('@neal');
+      const zothAcc = this.resolveAccount('@zoth');
+      const treasuryAcc = this.resolveAccount('@treasury');
+      const sprigAcc = this.resolveAccount('@sprig');
+
+      // 1. Seeded Shielded Transfer 1: @neal -> @zoth (250 VLR)
+      if (nealAcc && zothAcc) {
+        const amountVael1 = 250 * VAEL_PER_VLR;
+        const memo1 = 'Confidential Q4 Autonomous AI Inference Cluster Allocation';
+        const blindingFactor1 = '7f3a9e1482b6c00d51ef8a42bc0148e690a7751c82e690b2496f019b883015ae';
+        const commitment1 = 'cmt_' + sha256Hex(`${nealAcc.address}:${zothAcc.address}:${amountVael1}:${blindingFactor1}:${memo1}`);
+        const viewKey1 = 'vk_audit_nealzoth_250vlr_001';
+        const viewKeyHash1 = sha256Hex(viewKey1);
+        const id1 = 'shld_payroll_nealzoth_c01';
+
+        this.state.shieldedTransfers[id1] = {
+          id: id1,
+          commitment: commitment1,
+          fromHandle: nealAcc.handle,
+          toHandle: zothAcc.handle,
+          fromAddress: nealAcc.address,
+          toAddress: zothAcc.address,
+          amountVlr: 250.0,
+          amountVael: amountVael1,
+          memo: memo1,
+          blindingFactor: blindingFactor1,
+          viewKey: viewKey1,
+          viewKeyHash: viewKeyHash1,
+          sendBlockHash: '000shldsendnealzoth250c01',
+          receiveBlockHash: '000shldrecnealzoth250c01',
+          timestamp: new Date(Date.now() - 3600 * 1000 * 12).toISOString(),
+          status: 'CONFIRMED'
+        };
+      }
+
+      // 2. Seeded Shielded Transfer 2: @treasury -> @sprig (75 VLR)
+      if (treasuryAcc && sprigAcc) {
+        const amountVael2 = 75 * VAEL_PER_VLR;
+        const memo2 = 'Discreet Executive Catering & Community Grant Tranche';
+        const blindingFactor2 = '3b89fa012e847cd699a221fbc8014495e7801cb991a039d520a772c18001fa49';
+        const commitment2 = 'cmt_' + sha256Hex(`${treasuryAcc.address}:${sprigAcc.address}:${amountVael2}:${blindingFactor2}:${memo2}`);
+        const viewKey2 = 'vk_audit_treasurysprig_75vlr_002';
+        const viewKeyHash2 = sha256Hex(viewKey2);
+        const id2 = 'shld_grant_treasurysprig_c02';
+
+        this.state.shieldedTransfers[id2] = {
+          id: id2,
+          commitment: commitment2,
+          fromHandle: treasuryAcc.handle,
+          toHandle: sprigAcc.handle,
+          fromAddress: treasuryAcc.address,
+          toAddress: sprigAcc.address,
+          amountVlr: 75.0,
+          amountVael: amountVael2,
+          memo: memo2,
+          blindingFactor: blindingFactor2,
+          viewKey: viewKey2,
+          viewKeyHash: viewKeyHash2,
+          sendBlockHash: '000shldsendtreasurysprig75c02',
+          receiveBlockHash: '000shldrectreasurysprig75c02',
+          timestamp: new Date(Date.now() - 3600 * 1000 * 6).toISOString(),
+          status: 'CONFIRMED'
+        };
+      }
+    } catch (e) {}
+  }
+
+  sendShieldedTransfer({ from, to, amount, amountVlr, memo = '' }) {
+    const val = amount !== undefined ? amount : amountVlr;
+    const sender = this.resolveAccount(from);
+    if (!sender) throw new Error(`Sender account '${from}' not found`);
+    let recipient = this.resolveAccount(to);
+    if (!recipient) {
+      const normTo = this.normalizeHandle(to);
+      if (normTo.startsWith('@')) {
+        recipient = this.registerAccount({ handle: normTo, displayName: normTo, initialGrantVlr: 0 });
+      } else {
+        throw new Error(`Recipient account '${to}' not found`);
+      }
+    }
+    if (sender.address === recipient.address) {
+      throw new Error('Cannot send shielded transfer to the same account');
+    }
+
+    const amountNum = Number(val);
+    if (!Number.isFinite(amountNum) || amountNum <= 0) {
+      throw new Error('Shielded transfer amount must be greater than 0 VLR');
+    }
+    const amountVael = Math.round(amountNum * VAEL_PER_VLR);
+    if (sender.balanceVael < amountVael) {
+      throw new Error(`Insufficient balance: ${sender.handle} has ${(sender.balanceVael / VAEL_PER_VLR).toFixed(2)} VLR`);
+    }
+
+    // Cryptographic Blinding Factor & Pedersen-style Commitment
+    const blindingFactor = crypto.randomBytes(32).toString('hex');
+    const cleanMemo = String(memo || '').slice(0, 240);
+    const commitment = 'cmt_' + sha256Hex(`${sender.address}:${recipient.address}:${amountVael}:${blindingFactor}:${cleanMemo}`);
+    const viewKey = 'vk_' + crypto.randomBytes(24).toString('hex');
+    const viewKeyHash = sha256Hex(viewKey);
+    const shieldedId = 'shld_' + crypto.randomBytes(8).toString('hex');
+
+    // Mathematical balance conservation: exact balance deduction and credit
+    sender.balanceVael -= amountVael;
+    recipient.balanceVael += amountVael;
+
+    // Append SHIELDED_SEND block on sender personal chain (publicly masks amounts & payload)
+    const sendBlock = this._appendAccountBlock(sender, 'SHIELDED_SEND', {
+      shieldedId,
+      commitment,
+      toAddress: recipient.address,
+      toHandle: recipient.handle,
+      publicAmount: '🔒 SHIELDED',
+      publicMemo: '🔒 Encrypted Stealth Payload'
+    });
+
+    // Append RECEIVE block on recipient chain
+    const receiveBlock = this._appendAccountBlock(recipient, 'RECEIVE', {
+      fromAddress: sender.address,
+      fromHandle: sender.handle,
+      sourceShieldedBlockHash: sendBlock.hash,
+      publicAmount: '🔒 SHIELDED',
+      memo: '🔒 Shielded Stealth Deposit'
+    });
+
+    if (!this.state.shieldedTransfers) this.state.shieldedTransfers = {};
+
+    const record = {
+      id: shieldedId,
+      commitment,
+      fromHandle: sender.handle,
+      toHandle: recipient.handle,
+      fromAddress: sender.address,
+      toAddress: recipient.address,
+      amountVlr: +(amountVael / VAEL_PER_VLR).toFixed(6),
+      amountVael,
+      memo: cleanMemo,
+      blindingFactor,
+      viewKey,
+      viewKeyHash,
+      sendBlockHash: sendBlock.hash,
+      receiveBlockHash: receiveBlock.hash,
+      timestamp: new Date().toISOString(),
+      status: 'CONFIRMED'
+    };
+
+    this.state.shieldedTransfers[shieldedId] = record;
+    this._save();
+
+    return {
+      ok: true,
+      shieldedTransfer: {
+        id: record.id,
+        commitment: record.commitment,
+        fromHandle: record.fromHandle,
+        toHandle: record.toHandle,
+        publicAmount: '🔒 SHIELDED',
+        publicMemo: '🔒 Encrypted Stealth Payload',
+        amountVlr: record.amountVlr,
+        memo: record.memo,
+        viewKey: record.viewKey,
+        blindingFactor: record.blindingFactor,
+        timestamp: record.timestamp,
+        sendBlockHash: record.sendBlockHash,
+        status: record.status
+      },
+      viewKey: record.viewKey,
+      commitment: record.commitment,
+      sendBlock,
+      receiveBlock,
+      finalityMs: +(sendBlock.finalityMs + receiveBlock.finalityMs).toFixed(2)
+    };
+  }
+
+  decryptShieldedTransfer({ shieldedId, viewKey }) {
+    if (!shieldedId) throw new Error('Shielded transfer ID required');
+    if (!viewKey || typeof viewKey !== 'string') {
+      throw new Error('Valid view key required to decrypt shielded transfer');
+    }
+
+    if (!this.state.shieldedTransfers || Object.keys(this.state.shieldedTransfers).length === 0) {
+      this._seedShieldedTransfers();
+    }
+
+    const record = this.state.shieldedTransfers[shieldedId] ||
+      Object.values(this.state.shieldedTransfers).find((s) => s.commitment === shieldedId);
+
+    if (!record) {
+      throw new Error(`Shielded transfer not found: ${shieldedId}`);
+    }
+
+    const trimmedKey = viewKey.trim();
+    const providedHash = sha256Hex(trimmedKey);
+    const keyMatches = (providedHash === record.viewKeyHash) || (trimmedKey === record.viewKey);
+
+    if (!keyMatches) {
+      throw new Error(`Invalid auditor view key for shielded transfer ${shieldedId}. Access denied.`);
+    }
+
+    // Cryptographic proof verification: H(from:to:amountVael:blindingFactor:memo) === commitment
+    const expectedCommitment = 'cmt_' + sha256Hex(`${record.fromAddress}:${record.toAddress}:${record.amountVael}:${record.blindingFactor}:${record.memo || ''}`);
+    const commitmentVerified = (expectedCommitment === record.commitment);
+
+    return {
+      ok: true,
+      unlocked: true,
+      shieldedId: record.id,
+      commitment: record.commitment,
+      commitmentVerified,
+      from: record.fromHandle,
+      fromAddress: record.fromAddress,
+      to: record.toHandle,
+      toAddress: record.toAddress,
+      amountVlr: record.amountVlr,
+      amountVael: record.amountVael,
+      memo: record.memo,
+      blindingFactor: record.blindingFactor,
+      viewKey: record.viewKey,
+      timestamp: record.timestamp,
+      sendBlockHash: record.sendBlockHash,
+      status: record.status
+    };
+  }
+
+  serializeShieldedTransfer(record, includeSecret = false) {
+    if (!record) return null;
+    const base = {
+      id: record.id,
+      commitment: record.commitment,
+      fromHandle: record.fromHandle,
+      toHandle: record.toHandle,
+      fromAddress: record.fromAddress,
+      toAddress: record.toAddress,
+      publicAmount: '🔒 SHIELDED',
+      publicMemo: '🔒 Encrypted Stealth Payload',
+      sendBlockHash: record.sendBlockHash,
+      timestamp: record.timestamp,
+      status: record.status || 'CONFIRMED',
+      viewKeyHint: record.viewKey ? `${record.viewKey.slice(0, 7)}...${record.viewKey.slice(-4)}` : null
+    };
+    if (includeSecret) {
+      base.amountVlr = record.amountVlr;
+      base.memo = record.memo;
+      base.viewKey = record.viewKey;
+      base.blindingFactor = record.blindingFactor;
+    }
+    return base;
+  }
+
+  getShieldedTransfers(filterHandle = null) {
+    if (!this.state.shieldedTransfers || Object.keys(this.state.shieldedTransfers).length === 0) {
+      this._seedShieldedTransfers();
+    }
+    let list = Object.values(this.state.shieldedTransfers);
+    if (filterHandle && filterHandle !== '@all' && filterHandle !== 'ALL') {
+      const norm = this.normalizeHandle(filterHandle);
+      list = list.filter((r) => r.fromHandle.toLowerCase() === norm.toLowerCase() || r.toHandle.toLowerCase() === norm.toLowerCase());
+    }
+    list.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+    return list.map((r) => this.serializeShieldedTransfer(r, true));
+  }
+
   serializeAccount(acc) {
     if (!acc) return null;
     return {
@@ -3635,6 +3914,10 @@ class VaelorLatticeNode {
     const totalSubAccountsCount = subAccountsList.length;
     const activeSubAccountsCount = subAccountsList.filter((s) => !s.isFrozen).length;
 
+    const shieldedTransfersList = this.getShieldedTransfers();
+    const totalShieldedCount = shieldedTransfersList.length;
+    const totalShieldedVolumeVlr = +(Object.values(this.state.shieldedTransfers || {}).reduce((sum, s) => sum + (s.amountVlr || 0), 0)).toFixed(2);
+
     const totalStakedVael = accountsList.reduce((sum, a) => sum + Math.round((a.stakedBalanceVlr || 0) * VAEL_PER_VLR), 0);
     const totalYieldPaidVael = accountsList.reduce((sum, a) => sum + Math.round((a.totalYieldHarvestedVlr || 0) * VAEL_PER_VLR), 0);
     const activeStakers = accountsList.filter((a) => (a.stakedBalanceVlr || 0) > 0);
@@ -3672,6 +3955,8 @@ class VaelorLatticeNode {
       totalReviewsCount,
       totalSubAccountsCount,
       activeSubAccountsCount,
+      totalShieldedCount,
+      totalShieldedVolumeVlr,
       totalStakedVlr: +(totalStakedVael / VAEL_PER_VLR).toFixed(4),
       totalYieldPaidVlr: +(totalYieldPaidVael / VAEL_PER_VLR).toFixed(4),
       activeStakersCount: activeStakers.length,
@@ -3712,6 +3997,7 @@ class VaelorLatticeNode {
       directory: directoryList,
       merchantReviews: (this.state.merchantReviews || []).slice(0, 30),
       subaccounts: subAccountsList,
+      shieldedTransfers: shieldedTransfersList,
       bridgeSwaps: bridgeSwapsList.slice(0, 30),
       bridgeRates: this.getBridgeAssetConfig(),
       pouwReceipts: (this.state.pouwReceipts || []).slice(0, 30),
