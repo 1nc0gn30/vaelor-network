@@ -3614,15 +3614,15 @@
         <!-- Card 1: 10-Tool MCP Live Inspector -->
         <div class="card">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
-            <h3 style="font-family:var(--font-display);font-size:1.2rem;margin:0;">🤖 13-Tool L1 MCP Live Inspector</h3>
+            <h3 style="font-family:var(--font-display);font-size:1.2rem;margin:0;">🤖 15-Tool L1 MCP Live Inspector</h3>
             <span class="badge" style="background:rgba(168,85,247,0.15);color:#c084fc;border:1px solid rgba(168,85,247,0.4);">JSON-RPC 2.0 • Claude Ready</span>
           </div>
           <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
-            Direct interface to all 13 Vaelor Layer-1 Model Context Protocol tools for Claude Desktop, Cursor, Hermes Agent, and Grok Bot. Execute real-time queries against port 8140.
+            Direct interface to all 15 Vaelor Layer-1 Model Context Protocol tools for Claude Desktop, Cursor, Hermes Agent, and Grok Bot. Execute real-time queries against port 8140.
           </p>
 
           <div class="form-group">
-            <label for="mcpToolSelect">Select MCP Tool (13 Available)</label>
+            <label for="mcpToolSelect">Select MCP Tool (15 Available)</label>
             <select class="input" id="mcpToolSelect">
               <option value="vaelor_network_status">1. vaelor_network_status — Real-time L1 Snapshot &amp; 5-Validator BFT Quorum</option>
               <option value="vaelor_account_balance">2. vaelor_account_balance — Liquid, Staked &amp; 0% APR Credit Profile</option>
@@ -3637,6 +3637,8 @@
               <option value="vaelor_send_creator_tip">11. vaelor_send_creator_tip — Feeless Micro-Patronage + Dynamic Cashback</option>
               <option value="vaelor_merchant_fx_checkout">12. vaelor_merchant_fx_checkout — Multi-Currency Treasury Sweep &amp; Auto-Split</option>
               <option value="vaelor_protected_escrow">13. vaelor_protected_escrow — Zero-Penalty Protected Commerce Escrow</option>
+              <option value="vaelor_export_tax_report">14. vaelor_export_tax_report — IRS-Compliant 1-Click CPA Tax &amp; Cashback Audit</option>
+              <option value="vaelor_zoth_comm">15. vaelor_zoth_comm — Passphrase-Gated AES-256-GCM P2P Messenger &amp; AI Dispatcher</option>
             </select>
           </div>
 
@@ -3829,6 +3831,119 @@
           <h4 style="font-family:var(--font-display);font-size:0.95rem;margin-bottom:8px;color:var(--gold);">📜 Recent Multi-Currency FX Settlements</h4>
           <div id="fxSettlementsFeed" class="tx-list" style="max-height:200px;overflow-y:auto;">
             <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Card 4: ZothOS Sovereign Passphrase-Gated P2P Messenger & 24/7 AI Node Dispatcher -->
+        <div class="card" id="zothCommCard" style="grid-column: 1 / -1; margin-top: 14px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="font-size:1.5rem;">🔒</span>
+              <div>
+                <h3 style="font-family:var(--font-display);font-size:1.2rem;margin:0;">ZothOS Sovereign Passphrase-Gated P2P Messenger &amp; 24/7 AI Dispatcher</h3>
+                <p style="font-size:0.8rem;color:var(--muted);margin:0;">L1 Account-Lattice micro-comms • AES-256-GCM • PBKDF2 Verifier • $0.00 Gas Forever</p>
+              </div>
+            </div>
+            <span class="badge" style="background:rgba(16,185,129,0.18);color:#34d399;border:1px solid rgba(16,185,129,0.5);">5/5 BFT Quorum • Zero Spam Gated</span>
+          </div>
+
+          <p style="font-size:0.83rem;color:var(--muted);margin-bottom:16px;">
+            Decentralized, passphrase-authenticated micro-blocks across the ZothOS hardware fleet. Dispatch 24/7 autonomous AI agent prompts, attach feeless <strong>◈ VLR</strong>, and verify Ed25519 cryptographic attestations with AES-256-GCM encryption.
+          </p>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));gap:16px;margin-bottom:16px;">
+            <!-- Left Pane: Passphrase Handshake & Peer Selection -->
+            <div style="background:rgba(5,6,11,0.6);border:1px solid var(--border);border-radius:10px;padding:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <h4 style="font-family:var(--font-display);font-size:0.95rem;color:var(--gold);margin:0;">🔑 Passphrase Handshake</h4>
+                <button type="button" class="btn btn-outline" id="commPeersBtn" style="padding:2px 8px;font-size:0.75rem;">📡 Refresh Fleet Peers</button>
+              </div>
+
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+                <div class="form-group" style="margin:0;">
+                  <label for="commSenderInput">Sender Node</label>
+                  <input class="input" id="commSenderInput" type="text" value="@neal" />
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label for="commPeerSelect">Target Fleet Peer</label>
+                  <select class="input" id="commPeerSelect">
+                    <option value="@zoth-rig2" selected>@zoth-rig2 (24/7 AI Laptop)</option>
+                    <option value="@zoth">@zoth (Workstation Master)</option>
+                    <option value="@neal">@neal (Founder Node)</option>
+                    <option value="@citizen">@citizen (Citizen Workstation)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group" style="margin-bottom:10px;">
+                <label for="commPassphraseInput">Shared Handshake Passphrase (PBKDF2-SHA256)</label>
+                <div style="display:flex;gap:6px;">
+                  <input class="input" id="commPassphraseInput" type="password" value="zoth-sovereign-757" placeholder="e.g. zoth-sovereign-757" style="font-family:var(--font-mono);" />
+                  <button type="button" class="btn btn-outline" id="toggleCommPassBtn" style="padding:0 10px;font-size:0.8rem;" title="Show/Hide Passphrase">👁️</button>
+                </div>
+                <small style="color:var(--muted);font-size:0.72rem;">Salted PBKDF2 (10,000 iterations). Plaintext passphrase is never stored on disk or ledger.</small>
+              </div>
+
+              <div class="form-group" style="margin-bottom:12px;">
+                <label for="commIntroNoteInput">Handshake Intro Note (Signed 5/5 BFT)</label>
+                <input class="input" id="commIntroNoteInput" type="text" value="ZothOS P2P Autonomous Comms Handshake Request" />
+              </div>
+
+              <div style="display:flex;gap:8px;">
+                <button type="button" class="btn btn-outline" id="commHandshakeBtn" style="flex:1;border-color:var(--gold);color:var(--gold);">
+                  🤝 Authorize Handshake (COMM_HANDSHAKE)
+                </button>
+              </div>
+              <div id="commHandshakeStatus" style="font-family:var(--font-mono);font-size:0.75rem;margin-top:8px;color:#34d399;display:none;"></div>
+            </div>
+
+            <!-- Right Pane: AES-256-GCM Encrypted Message & AI Dispatcher -->
+            <div style="background:rgba(5,6,11,0.6);border:1px solid var(--border);border-radius:10px;padding:14px;">
+              <h4 style="font-family:var(--font-display);font-size:0.95rem;color:var(--cyan);margin-bottom:10px;">🚀 Encrypt &amp; Dispatch AI Fleet Prompt</h4>
+
+              <div class="form-group" style="margin-bottom:10px;">
+                <label for="commMessageInput">Message Payload (Encrypted on Lattice)</label>
+                <textarea class="input" id="commMessageInput" rows="2" style="font-size:0.82rem;" placeholder="Plaintext message payload...">Dispatched autonomous 24/7 nightly AST compiler build &amp; security verification pass.</textarea>
+              </div>
+
+              <div style="display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-bottom:10px;">
+                <div class="form-group" style="margin:0;">
+                  <label for="commAttachedVlrInput" style="color:var(--gold);">Attached ◈ VLR</label>
+                  <input class="input" id="commAttachedVlrInput" type="number" step="1" min="0" value="25" />
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label for="commAiPromptInput" style="color:#c084fc;">24/7 AI Task Prompt</label>
+                  <input class="input" id="commAiPromptInput" type="text" value="Run autonomous AST linting and lattice quorum verification loop." placeholder="Autonomous task prompt..." />
+                </div>
+              </div>
+
+              <button type="button" class="btn btn-gold" id="commSendBtn" style="width:100%;margin-top:6px;">
+                🔒 Encrypt with AES-256-GCM &amp; Dispatch ($0.00 Gas)
+              </button>
+            </div>
+          </div>
+
+          <!-- Cryptographic Feedback Banner -->
+          <div id="commFeedbackBanner" style="display:none;padding:12px;border-radius:8px;margin-bottom:14px;font-family:var(--font-mono);font-size:0.78rem;"></div>
+
+          <!-- Decrypted Inbox & AI Task Stream -->
+          <div style="background:rgba(5,6,11,0.6);border:1px solid var(--border);border-radius:10px;padding:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <h4 style="font-family:var(--font-display);font-size:0.95rem;color:var(--gold);margin:0;">📬 Decrypted Comm Inbox &amp; AI Task Stream</h4>
+                <span id="commInboxCountBadge" class="badge" style="background:rgba(168,85,247,0.18);color:#c084fc;border:1px solid rgba(168,85,247,0.4);">2 Messages</span>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <input class="input" id="commInboxHandleInput" type="text" value="@zoth-rig2" style="width:130px;padding:4px 8px;font-size:0.78rem;" title="Account to inspect" />
+                <button type="button" class="btn btn-outline" id="commReadInboxBtn" style="padding:4px 10px;font-size:0.78rem;border-color:var(--cyan);color:var(--cyan);">
+                  🔓 Decrypt Inbox
+                </button>
+              </div>
+            </div>
+
+            <div id="commInboxFeed" class="tx-list" style="max-height:260px;overflow-y:auto;">
+              <!-- Populated dynamically -->
+            </div>
           </div>
         </div>
       </div>
@@ -12642,6 +12757,43 @@
               required: ['action']
             }
           }
+        },
+        vaelor_export_tax_report: {
+          cli: 'vaelor-cli tax @citizen 2026',
+          args: '{\n  "handle": "@citizen",\n  "taxYear": 2026,\n  "format": "json"\n}',
+          schema: {
+            name: 'vaelor_export_tax_report',
+            description: 'Generate an IRS-compliant sovereign 1-click CPA Tax & Cashback Audit Report for any Vaelor account. Categorizes non-taxable loyalty rebates (Rev. Rul. 76-96), ordinary PoUW mining income (Notice 2014-21), 8.5% APY compute savings yield, and deductible merchant/bounty expenses with SHA-256 audit digest and CSV export.',
+            parameters: {
+              type: 'object',
+              properties: {
+                handle: { type: 'string', description: 'Account @handle to audit' },
+                taxYear: { type: 'number', description: 'Tax calendar year (default: 2026)' },
+                format: { type: 'string', enum: ['json', 'csv'], description: 'Output format' }
+              },
+              required: ['handle']
+            }
+          }
+        },
+        vaelor_zoth_comm: {
+          cli: 'vaelor-cli comm send @neal @zoth-rig2 "zoth-sovereign-757" "Run nightly AST build" 25.0 "Verify 31 suites"',
+          args: '{\n  "action": "send",\n  "from": "@neal",\n  "to": "@zoth-rig2",\n  "passphrase": "zoth-sovereign-757",\n  "message": "Dispatched autonomous 24/7 nightly AST compiler build & security verification pass.",\n  "amountVlr": 25.0,\n  "aiPrompt": "Run autonomous AST linting and lattice quorum verification loop."\n}',
+          schema: {
+            name: 'vaelor_zoth_comm',
+            description: 'Send a passphrase-gated, AES-256-GCM encrypted peer-to-peer message and optional AI task dispatch prompt between ZothOS nodes and 24/7 AI laptops over the Vaelor feeless lattice. Supports handshake authorization, inbox decryption, and peer discovery with zero-spam lattice gating.',
+            parameters: {
+              type: 'object',
+              properties: {
+                action: { type: 'string', enum: ['send', 'handshake', 'inbox', 'peers', 'register'], description: 'Comm action' },
+                from: { type: 'string', description: 'Sender @handle' },
+                to: { type: 'string', description: 'Target Node @handle' },
+                passphrase: { type: 'string', description: 'Shared cryptographic handshake passphrase' },
+                message: { type: 'string', description: 'Plaintext message payload' },
+                amountVlr: { type: 'number', description: 'Optional attached feeless ◈ VLR' },
+                aiPrompt: { type: 'string', description: 'Optional AI fleet task dispatch prompt' }
+              }
+            }
+          }
         }
       };
 
@@ -12995,6 +13147,240 @@
           }
         });
       }
+
+      // Feature 31: ZothOS Sovereign Passphrase-Gated P2P Messenger & 24/7 AI Dispatcher
+      const commSenderInput = document.getElementById('commSenderInput');
+      const commPeerSelect = document.getElementById('commPeerSelect');
+      const commPassphraseInput = document.getElementById('commPassphraseInput');
+      const toggleCommPassBtn = document.getElementById('toggleCommPassBtn');
+      const commIntroNoteInput = document.getElementById('commIntroNoteInput');
+      const commHandshakeBtn = document.getElementById('commHandshakeBtn');
+      const commHandshakeStatus = document.getElementById('commHandshakeStatus');
+      const commPeersBtn = document.getElementById('commPeersBtn');
+      const commMessageInput = document.getElementById('commMessageInput');
+      const commAttachedVlrInput = document.getElementById('commAttachedVlrInput');
+      const commAiPromptInput = document.getElementById('commAiPromptInput');
+      const commSendBtn = document.getElementById('commSendBtn');
+      const commFeedbackBanner = document.getElementById('commFeedbackBanner');
+      const commInboxHandleInput = document.getElementById('commInboxHandleInput');
+      const commReadInboxBtn = document.getElementById('commReadInboxBtn');
+      const commInboxFeed = document.getElementById('commInboxFeed');
+      const commInboxCountBadge = document.getElementById('commInboxCountBadge');
+
+      if (toggleCommPassBtn && commPassphraseInput) {
+        toggleCommPassBtn.addEventListener('click', () => {
+          commPassphraseInput.type = commPassphraseInput.type === 'password' ? 'text' : 'password';
+        });
+      }
+
+      async function refreshCommPeers() {
+        if (!commPeerSelect) return;
+        try {
+          const res = await apiCall('/api/comm/peers');
+          if (res && res.ok && Array.isArray(res.peers)) {
+            const currentVal = commPeerSelect.value;
+            commPeerSelect.innerHTML = '';
+            res.peers.forEach((p) => {
+              const opt = document.createElement('option');
+              opt.value = p.handle;
+              opt.textContent = `${p.handle} (${p.nodeName || 'Node'})`;
+              if (p.handle === currentVal || (!currentVal && p.handle === '@zoth-rig2')) {
+                opt.selected = true;
+              }
+              commPeerSelect.appendChild(opt);
+            });
+          }
+        } catch (e) {}
+      }
+
+      if (commPeersBtn) {
+        commPeersBtn.addEventListener('click', async () => {
+          const original = commPeersBtn.textContent;
+          commPeersBtn.textContent = '⏳ Refreshing...';
+          await refreshCommPeers();
+          commPeersBtn.textContent = '✓ Fleet Peers Updated';
+          setTimeout(() => { commPeersBtn.textContent = original; }, 1800);
+        });
+      }
+
+      if (commHandshakeBtn && commSenderInput && commPeerSelect && commPassphraseInput) {
+        commHandshakeBtn.addEventListener('click', async () => {
+          const original = commHandshakeBtn.textContent;
+          commHandshakeBtn.disabled = true;
+          commHandshakeBtn.textContent = '⏳ Authorizing 5/5 BFT Handshake...';
+          try {
+            const from = commSenderInput.value.trim();
+            const to = commPeerSelect.value.trim();
+            const passphrase = commPassphraseInput.value.trim();
+            const introNote = commIntroNoteInput ? commIntroNoteInput.value.trim() : '';
+
+            const res = await apiCall('/api/comm/handshake', 'POST', {
+              from,
+              to,
+              passphrase,
+              introNote
+            });
+
+            if (res && res.ok) {
+              if (commHandshakeStatus) {
+                commHandshakeStatus.style.display = 'block';
+                commHandshakeStatus.style.color = '#34d399';
+                commHandshakeStatus.innerHTML = `✓ Handshake Authorized: Channel <strong>${res.channelId}</strong> established with 5/5 BFT Quorum!`;
+              }
+              if (commFeedbackBanner) {
+                commFeedbackBanner.style.display = 'block';
+                commFeedbackBanner.style.background = 'rgba(16, 185, 129, 0.18)';
+                commFeedbackBanner.style.border = '1px solid rgba(16, 185, 129, 0.5)';
+                commFeedbackBanner.style.color = '#34d399';
+                commFeedbackBanner.innerHTML = `
+                  <div style="font-weight:700;margin-bottom:3px;">🤝 Cryptographic Handshake Established (${res.channelId})</div>
+                  <div style="font-size:0.75rem;color:#e2e8f0;">Signed by <strong>${from}</strong> &amp; attested by 5/5 BFT consensus. Block Hash: ${res.handshakeBlock?.hash?.slice(0, 24)}...</div>
+                `;
+              }
+              animatedArcs.push({ fromIdx: 0, toIdx: 1, color: '#34d399', progress: 0 });
+              renderSnapshot();
+            } else {
+              throw new Error((res && res.error) || 'Handshake failed');
+            }
+          } catch (err) {
+            if (commHandshakeStatus) {
+              commHandshakeStatus.style.display = 'block';
+              commHandshakeStatus.style.color = '#fda4af';
+              commHandshakeStatus.textContent = '⚠️ ' + err.message;
+            }
+          } finally {
+            commHandshakeBtn.disabled = false;
+            commHandshakeBtn.textContent = original;
+          }
+        });
+      }
+
+      if (commSendBtn && commSenderInput && commPeerSelect && commPassphraseInput && commMessageInput) {
+        commSendBtn.addEventListener('click', async () => {
+          const original = commSendBtn.textContent;
+          commSendBtn.disabled = true;
+          commSendBtn.textContent = '🔒 Encrypting & Dispatching...';
+          try {
+            const from = commSenderInput.value.trim();
+            const to = commPeerSelect.value.trim();
+            const passphrase = commPassphraseInput.value.trim();
+            const message = commMessageInput.value.trim();
+            const attachedVlr = Number(commAttachedVlrInput ? commAttachedVlrInput.value : 0);
+            const aiTaskPrompt = commAiPromptInput ? commAiPromptInput.value.trim() : '';
+
+            const res = await apiCall('/api/comm/send', 'POST', {
+              from,
+              to,
+              passphrase,
+              message,
+              attachedVlr,
+              aiTaskPrompt
+            });
+
+            if (res && res.ok) {
+              if (commFeedbackBanner) {
+                commFeedbackBanner.style.display = 'block';
+                commFeedbackBanner.style.background = 'rgba(16, 185, 129, 0.18)';
+                commFeedbackBanner.style.border = '1px solid rgba(16, 185, 129, 0.5)';
+                commFeedbackBanner.style.color = '#34d399';
+                commFeedbackBanner.innerHTML = `
+                  <div style="font-weight:700;margin-bottom:4px;">🔒 AES-256-GCM Encrypted Message Dispatched ($0.00 Gas)!</div>
+                  <div style="font-size:0.8rem;color:#e2e8f0;margin-bottom:3px;">
+                    Sent from <strong>${from}</strong> to <strong>${to}</strong> ${attachedVlr > 0 ? `with <strong>+${attachedVlr} ◈ VLR</strong> attached` : ''}
+                  </div>
+                  <div style="font-size:0.75rem;color:#38bdf8;font-family:var(--font-mono);">
+                    IV: ${res.ivHex?.slice(0, 16)}... • AuthTag: ${res.authTagHex?.slice(0, 16)}... • Block: ${res.blockHash?.slice(0, 24)}... (5/5 BFT Finalized)
+                  </div>
+                  ${aiTaskPrompt ? `<div style="font-size:0.75rem;color:#c084fc;margin-top:2px;">🤖 AI Prompt Queued: "${aiTaskPrompt}"</div>` : ''}
+                `;
+              }
+              animatedArcs.push({ fromIdx: 0, toIdx: 4, color: '#c084fc', progress: 0 });
+              renderSnapshot();
+              if (commInboxHandleInput) {
+                commInboxHandleInput.value = to;
+              }
+              await loadCommInbox(to, passphrase);
+            } else {
+              throw new Error((res && res.error) || 'Send message failed');
+            }
+          } catch (err) {
+            if (commFeedbackBanner) {
+              commFeedbackBanner.style.display = 'block';
+              commFeedbackBanner.style.background = 'rgba(244, 63, 94, 0.16)';
+              commFeedbackBanner.style.border = '1px solid rgba(244, 63, 94, 0.4)';
+              commFeedbackBanner.style.color = '#fda4af';
+              commFeedbackBanner.textContent = '⚠️ ' + err.message;
+            }
+          } finally {
+            commSendBtn.disabled = false;
+            commSendBtn.textContent = original;
+          }
+        });
+      }
+
+      async function loadCommInbox(handle, passphrase) {
+        if (!commInboxFeed) return;
+        try {
+          const res = await apiCall('/api/comm/inbox', 'POST', {
+            handle: handle || '@zoth-rig2',
+            passphrase: passphrase || 'zoth-sovereign-757'
+          });
+
+          if (res && res.ok && Array.isArray(res.messages)) {
+            if (commInboxCountBadge) {
+              commInboxCountBadge.textContent = `${res.messages.length} Messages`;
+            }
+            commInboxFeed.innerHTML = '';
+            if (res.messages.length === 0) {
+              commInboxFeed.innerHTML = '<div style="padding:12px;color:var(--muted);font-size:0.8rem;text-align:center;">No decrypted comm messages in inbox.</div>';
+              return;
+            }
+            res.messages.forEach((m) => {
+              const item = document.createElement('div');
+              item.className = 'tx-item';
+              item.style.cssText = 'background:rgba(5,6,11,0.5);border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px;';
+              item.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;flex-wrap:wrap;gap:6px;">
+                  <div style="font-size:0.82rem;font-weight:700;">
+                    <span style="color:var(--cyan);">${m.from}</span> → <span style="color:var(--cyan);">${m.to}</span>
+                    ${m.attachedVlr > 0 ? `<span class="badge" style="background:rgba(245,197,66,0.18);color:var(--gold);margin-left:6px;border:1px solid rgba(245,197,66,0.4);">+${m.attachedVlr} ◈ VLR</span>` : ''}
+                  </div>
+                  <span style="font-size:0.72rem;color:var(--muted);">${new Date(m.timestamp || Date.now()).toLocaleTimeString()}</span>
+                </div>
+                <div style="font-size:0.8rem;color:#f8fafc;margin-bottom:4px;">"${m.message}"</div>
+                ${m.aiTaskPrompt ? `
+                  <div style="background:rgba(168,85,247,0.12);border:1px solid rgba(168,85,247,0.3);border-radius:6px;padding:6px 8px;font-size:0.75rem;color:#d8b4fe;margin-top:4px;">
+                    🤖 <strong>AI Task Prompt:</strong> "${m.aiTaskPrompt}"
+                  </div>
+                ` : ''}
+                <div style="font-size:0.7rem;color:var(--muted);margin-top:4px;font-family:var(--font-mono);">
+                  ✓ AES-256-GCM Verified • Block: ${m.blockHash ? m.blockHash.slice(0, 20) + '...' : 'Attested'}
+                </div>
+              `;
+              commInboxFeed.appendChild(item);
+            });
+          }
+        } catch (e) {}
+      }
+
+      if (commReadInboxBtn && commInboxHandleInput) {
+        commReadInboxBtn.addEventListener('click', async () => {
+          const original = commReadInboxBtn.textContent;
+          commReadInboxBtn.disabled = true;
+          commReadInboxBtn.textContent = '⏳ Decrypting...';
+          const handle = commInboxHandleInput.value.trim();
+          const passphrase = commPassphraseInput ? commPassphraseInput.value.trim() : 'zoth-sovereign-757';
+          await loadCommInbox(handle, passphrase);
+          commReadInboxBtn.disabled = false;
+          commReadInboxBtn.textContent = original;
+        });
+      }
+
+      // Initial comm fleet load
+      setTimeout(() => {
+        refreshCommPeers();
+        loadCommInbox('@zoth-rig2', 'zoth-sovereign-757');
+      }, 500);
 
       // Initial phishing scanner check on page load
       setTimeout(() => {
