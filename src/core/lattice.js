@@ -97,7 +97,7 @@ function computeMicroWork(blockHeaderHash, prefix = MICRO_WORK_PREFIX) {
 
 class VaelorLatticeNode {
   constructor(stateFilePath) {
-    this.stateFilePath = stateFilePath || path.join(__dirname, '..', '..', 'data', 'lattice_state.json');
+    this.stateFilePath = stateFilePath || process.env.VAELOR_STATE_FILE || path.join(__dirname, '..', '..', 'data', 'vaelor_lattice_state.json');
     this.state = {
       protocol: 'Vaelor Account-Lattice L1',
       symbol: 'VLR',
@@ -111,11 +111,14 @@ class VaelorLatticeNode {
       totalBlocks: 0,
       totalFeelessTxCount: 0,
       totalGasSavedUsd: 0,
+      totalBridgeVolumeUsd: 0,
       handles: {},        // "@neal" -> address
       accounts: {},       // address -> { address, handle, publicKeyHex, privateKeyHex (for local demo accounts), passkeyCredentialId, guardians, balanceVael, lockedEscrowVael, pouwScore, chain: [] }
       escrows: {},        // escrowId -> { id, buyerAddress, buyerHandle, merchantAddress, merchantHandle, amountVael, memo, protectionHours, createdAt, expiresAt, status, deliveryProofHash, settledAt, settlementTxHash }
       invoices: {},       // invoiceId -> { id, merchantAddress, merchantHandle, amountVlr, amountVael, memo, protectionHours, status, createdAt, expiresAt, ... }
       subscriptions: {},  // allowanceId -> { id, subscriberAddress, subscriberHandle, merchantAddress, merchantHandle, amountCapVlr, period, memo, status, ... }
+      bridgeQuotes: {},   // quoteId -> { id, accountHandle, fromAsset, toAsset, fromAmount, toAmount, effectiveRate, status, ... }
+      bridgeSwaps: {},    // swapId -> { id, quoteId, accountHandle, fromAsset, toAsset, fromAmount, toAmount, usdValue, blockHash, status, ... }
       pouwReceipts: [],   // recent verified Proof-of-Useful-Work receipts
       recentBlocks: []    // global DAG index of latest 150 blocks across all account chains
     };
@@ -126,13 +129,25 @@ class VaelorLatticeNode {
     const dir = path.dirname(this.stateFilePath);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 
-    if (fs.existsSync(this.stateFilePath)) {
+    // Look for target persistent state or migrate from legacy lattice_state.json
+    let sourcePath = this.stateFilePath;
+    if (!fs.existsSync(sourcePath)) {
+      const legacyPath = path.join(dir, 'lattice_state.json');
+      if (fs.existsSync(legacyPath)) {
+        sourcePath = legacyPath;
+      }
+    }
+
+    if (fs.existsSync(sourcePath)) {
       try {
-        const loaded = JSON.parse(fs.readFileSync(this.stateFilePath, 'utf8'));
+        const loaded = JSON.parse(fs.readFileSync(sourcePath, 'utf8'));
         if (loaded && loaded.accounts && Object.keys(loaded.accounts).length > 0) {
           this.state = loaded;
           if (!this.state.invoices) this.state.invoices = {};
           if (!this.state.subscriptions) this.state.subscriptions = {};
+          if (!this.state.bridgeQuotes) this.state.bridgeQuotes = {};
+          if (!this.state.bridgeSwaps) this.state.bridgeSwaps = {};
+          if (this.state.totalBridgeVolumeUsd === undefined) this.state.totalBridgeVolumeUsd = 0;
           if (Object.keys(this.state.invoices).length === 0) {
             try {
               this.createInvoice({
@@ -155,6 +170,13 @@ class VaelorLatticeNode {
               });
             } catch (e) {}
           }
+          if (Object.keys(this.state.bridgeSwaps).length === 0) {
+            try {
+              const q = this.createBridgeQuote({ fromAsset: 'USD', toAsset: 'VLR', amount: 100, accountHandle: '@citizen' });
+              this.executeBridgeSwap({ quoteId: q.id, accountHandle: '@citizen', depositTxHash: 'pi_stripe_3N9xK2e9871fa002' });
+            } catch (e) {}
+          }
+          this._save();
           return;
         }
       } catch (e) {}
@@ -238,6 +260,18 @@ class VaelorLatticeNode {
         name: 'Vaelor Lattice L1',
         creator: 'Neal Frazier Tech'
       })
+    });
+
+    const quote0 = this.createBridgeQuote({
+      fromAsset: 'USD',
+      toAsset: 'VLR',
+      amount: 100,
+      accountHandle: '@citizen'
+    });
+    this.executeBridgeSwap({
+      quoteId: quote0.id,
+      accountHandle: '@citizen',
+      depositTxHash: 'pi_stripe_3N9xK2e9871fa002'
     });
 
     this._save();
@@ -937,6 +971,212 @@ class VaelorLatticeNode {
     return { allowance, revokeBlock };
   }
 
+  // =========================================================================
+  // Feature #4: Cross-Chain & Fiat Bridge Atomic Swap Engine (VLR ↔ USD/SOL/BTC)
+  // Zero-spread atomic conversion between VLR and fiat/crypto rails
+  // =========================================================================
+
+  getBridgeAssetConfig() {
+    return {
+      VLR: {
+        symbol: 'VLR',
+        name: 'Vaelor L1 Sovereign Currency',
+        usdRate: 1.00,
+        rail: 'Vaelor Account-Lattice (Feeless L1 DAG)',
+        icon: '◈',
+        minAmount: 1.0,
+        decimals: 2
+      },
+      USD: {
+        symbol: 'USD',
+        name: 'US Dollar (Fiat / Stripe / Card)',
+        usdRate: 1.00,
+        rail: 'Stripe Direct Checkout (Apple Pay / Google Pay / Cards)',
+        icon: '$',
+        minAmount: 1.0,
+        decimals: 2
+      },
+      SOL: {
+        symbol: 'SOL',
+        name: 'Solana (DePay / Phantom)',
+        usdRate: 180.00,
+        rail: 'Solana Mainnet (DePay Integration ID 428790dd-7ad1-407c-8ecf-c048c77a4cb8)',
+        icon: '◎',
+        minAmount: 0.01,
+        decimals: 4
+      },
+      BTC: {
+        symbol: 'BTC',
+        name: 'Bitcoin (Lightning / Taproot)',
+        usdRate: 95000.00,
+        rail: 'Bitcoin Taproot / Lightning (bc1p2dr247zklh8pnffak0ew7m82u2w8gx25ys28x7aavr95z674ydzsfw500t)',
+        icon: '₿',
+        minAmount: 0.0001,
+        decimals: 6
+      }
+    };
+  }
+
+  createBridgeQuote({ fromAsset, toAsset, amount, accountHandle = '@citizen' }) {
+    const assets = this.getBridgeAssetConfig();
+    const from = String(fromAsset || '').toUpperCase();
+    const to = String(toAsset || '').toUpperCase();
+
+    if (!assets[from]) throw new Error(`Unsupported source asset '${from}'. Supported: ${Object.keys(assets).join(', ')}`);
+    if (!assets[to]) throw new Error(`Unsupported target asset '${to}'. Supported: ${Object.keys(assets).join(', ')}`);
+    if (from === to) throw new Error('Source and target assets must be different');
+
+    const amt = Number(amount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      throw new Error('Bridge swap amount must be greater than 0');
+    }
+
+    const normHandle = this.normalizeHandle(accountHandle);
+    // Zero protocol spread for Zoth ecosystem accounts & founding partners
+    const ZOTH_ECOSYSTEM_HANDLES = ['@zoth', '@neal', '@treasury', '@sprig', '@citizen'];
+    const isZothEcosystem = ZOTH_ECOSYSTEM_HANDLES.includes(normHandle);
+    const spreadPct = isZothEcosystem ? 0.0 : 0.25;
+
+    // Conversion math
+    const fromUsdVal = amt * assets[from].usdRate;
+    const grossToAmount = fromUsdVal / assets[to].usdRate;
+    const protocolFee = +(grossToAmount * (spreadPct / 100)).toFixed(assets[to].decimals);
+    const netToAmount = +(grossToAmount - protocolFee).toFixed(assets[to].decimals);
+    const effectiveRate = +(netToAmount / amt).toFixed(assets[to].decimals > 2 ? 6 : 4);
+
+    const quoteId = 'qte_' + sha256Hex(`${normHandle}:${from}:${to}:${amt}:${Date.now()}:${Math.random()}`).slice(0, 16);
+    const createdAt = new Date();
+    const expiresAt = new Date(createdAt.getTime() + 90 * 1000); // 90-second guaranteed lock
+
+    const quote = {
+      id: quoteId,
+      accountHandle: normHandle,
+      fromAsset: from,
+      toAsset: to,
+      fromAmount: +amt.toFixed(assets[from].decimals),
+      toAmount: netToAmount,
+      grossToAmount: +grossToAmount.toFixed(assets[to].decimals),
+      effectiveRate,
+      usdValue: +fromUsdVal.toFixed(2),
+      spreadPct,
+      protocolFee,
+      isZothEcosystem,
+      status: 'ACTIVE', // ACTIVE | EXECUTED | EXPIRED
+      sourceRail: assets[from].rail,
+      targetRail: assets[to].rail,
+      createdAt: createdAt.toISOString(),
+      expiresAt: expiresAt.toISOString()
+    };
+
+    if (!this.state.bridgeQuotes) this.state.bridgeQuotes = {};
+    this.state.bridgeQuotes[quoteId] = quote;
+    this._save();
+    return quote;
+  }
+
+  executeBridgeSwap({ quoteId, accountHandle, depositTxHash = '', destinationAddress = '' }) {
+    if (!this.state.bridgeQuotes) this.state.bridgeQuotes = {};
+    const quote = this.state.bridgeQuotes[quoteId];
+    if (!quote) throw new Error(`Bridge quote '${quoteId}' not found`);
+    if (quote.status === 'EXECUTED') throw new Error(`Bridge quote '${quoteId}' has already been executed`);
+    if (new Date() > new Date(quote.expiresAt)) {
+      quote.status = 'EXPIRED';
+      this._save();
+      throw new Error(`Bridge quote '${quoteId}' has expired`);
+    }
+
+    const normHandle = this.normalizeHandle(accountHandle || quote.accountHandle);
+    let account = this.resolveAccount(normHandle);
+    if (!account) {
+      if (normHandle.startsWith('@')) {
+        account = this.registerAccount({ handle: normHandle, displayName: normHandle, initialGrantVlr: 0 });
+      } else {
+        throw new Error(`Account '${normHandle}' not found`);
+      }
+    }
+
+    const swapId = 'swp_' + sha256Hex(`${quote.id}:${normHandle}:${Date.now()}:${Math.random()}`).slice(0, 16);
+    let swapBlock = null;
+
+    if (quote.fromAsset === 'VLR') {
+      // Swapping VLR -> External (USD / SOL / BTC)
+      const amountVael = Math.round(quote.fromAmount * VAEL_PER_VLR);
+      if (account.balanceVael < amountVael) {
+        throw new Error(`Insufficient VLR balance: ${account.handle} has ${(account.balanceVael / VAEL_PER_VLR).toFixed(2)} VLR`);
+      }
+
+      account.balanceVael -= amountVael;
+      this.state.totalSupplyVael = Math.max(0, this.state.totalSupplyVael - amountVael);
+
+      swapBlock = this._appendAccountBlock(account, 'BRIDGE_BURN', {
+        swapId,
+        quoteId: quote.id,
+        fromAsset: quote.fromAsset,
+        toAsset: quote.toAsset,
+        amountVlr: quote.fromAmount,
+        targetAmount: quote.toAmount,
+        destinationAddress: destinationAddress || `ext_${quote.toAsset.toLowerCase()}_${sha256Hex(account.address).slice(0, 24)}`,
+        targetRail: quote.targetRail
+      });
+    } else if (quote.toAsset === 'VLR') {
+      // Swapping External (USD / SOL / BTC) -> VLR
+      const mintVael = Math.round(quote.toAmount * VAEL_PER_VLR);
+      account.balanceVael += mintVael;
+      this.state.totalSupplyVael += mintVael;
+
+      const externalDepHash = depositTxHash || `dep_${quote.fromAsset.toLowerCase()}_${sha256Hex(Date.now() + Math.random()).slice(0, 24)}`;
+      swapBlock = this._appendAccountBlock(account, 'BRIDGE_MINT', {
+        swapId,
+        quoteId: quote.id,
+        fromAsset: quote.fromAsset,
+        toAsset: quote.toAsset,
+        fromAmount: quote.fromAmount,
+        amountVlr: quote.toAmount,
+        depositTxHash: externalDepHash,
+        sourceRail: quote.sourceRail
+      });
+    } else {
+      // Cross-crypto swap through VLR liquidity hub
+      swapBlock = this._appendAccountBlock(account, 'BRIDGE_SWAP', {
+        swapId,
+        quoteId: quote.id,
+        fromAsset: quote.fromAsset,
+        toAsset: quote.toAsset,
+        fromAmount: quote.fromAmount,
+        toAmount: quote.toAmount
+      });
+    }
+
+    quote.status = 'EXECUTED';
+    quote.executedAt = new Date().toISOString();
+    quote.swapId = swapId;
+
+    const swapRecord = {
+      id: swapId,
+      quoteId: quote.id,
+      accountHandle: account.handle,
+      accountAddress: account.address,
+      fromAsset: quote.fromAsset,
+      toAsset: quote.toAsset,
+      fromAmount: quote.fromAmount,
+      toAmount: quote.toAmount,
+      usdValue: quote.usdValue,
+      spreadPct: quote.spreadPct,
+      blockHash: swapBlock.hash,
+      status: 'SETTLED',
+      destinationAddress: destinationAddress || null,
+      depositTxHash: depositTxHash || null,
+      timestamp: new Date().toISOString()
+    };
+
+    if (!this.state.bridgeSwaps) this.state.bridgeSwaps = {};
+    this.state.bridgeSwaps[swapId] = swapRecord;
+    this.state.totalBridgeVolumeUsd = +( (this.state.totalBridgeVolumeUsd || 0) + quote.usdValue ).toFixed(2);
+
+    this._save();
+    return { ok: true, swap: swapRecord, quote, block: swapBlock, account: this.serializeAccount(account) };
+  }
+
   /**
    * Feature #3: Proof-of-Useful-Work (PoUW) Minting Engine
    * Verifies real deterministic computational artifacts (AEO JSON-LD graphs, CWV audits,
@@ -1035,6 +1275,7 @@ class VaelorLatticeNode {
     const escrowsList = Object.values(this.state.escrows || {}).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     const invoicesList = Object.values(this.state.invoices || {}).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     const subscriptionsList = Object.values(this.state.subscriptions || {}).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    const bridgeSwapsList = Object.values(this.state.bridgeSwaps || {}).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
     return {
       protocol: this.state.protocol,
@@ -1047,14 +1288,18 @@ class VaelorLatticeNode {
       totalBlocks: this.state.totalBlocks,
       totalFeelessTxCount: this.state.totalFeelessTxCount,
       totalGasSavedUsd: this.state.totalGasSavedUsd,
+      totalBridgeVolumeUsd: +(this.state.totalBridgeVolumeUsd || 0).toFixed(2),
       accountCount: accountsList.length,
       activeEscrowCount: escrowsList.filter((e) => e.status === 'LOCKED').length,
       activeSubscriptionCount: subscriptionsList.filter((s) => s.status === 'ACTIVE').length,
       totalInvoicesCount: invoicesList.length,
+      bridgeSwapsCount: bridgeSwapsList.length,
       accounts: accountsList,
       escrows: escrowsList,
       invoices: invoicesList,
       subscriptions: subscriptionsList,
+      bridgeSwaps: bridgeSwapsList.slice(0, 30),
+      bridgeRates: this.getBridgeAssetConfig(),
       pouwReceipts: (this.state.pouwReceipts || []).slice(0, 30),
       recentBlocks: (this.state.recentBlocks || []).slice(0, 40)
     };

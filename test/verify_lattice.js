@@ -150,5 +150,92 @@ const snapFinal = node.getNetworkSnapshot();
 assert(snapFinal.invoices.length >= 2, 'Snapshot must list invoices');
 assert(snapFinal.subscriptions.length >= 2, 'Snapshot must list subscriptions');
 
+// 7. Cross-Chain & Fiat Bridge Atomic Swap Engine (VLR ↔ USD / SOL / BTC)
+const bridgeRates = node.getBridgeAssetConfig();
+assert(bridgeRates.VLR && bridgeRates.USD && bridgeRates.SOL && bridgeRates.BTC, 'Bridge must support VLR, USD, SOL, and BTC');
+assert.strictEqual(bridgeRates.VLR.usdRate, 1.00);
+assert.strictEqual(bridgeRates.SOL.usdRate, 180.00);
+
+// Zero protocol spread for @zoth ecosystem account
+const q1 = node.createBridgeQuote({
+  fromAsset: 'USD',
+  toAsset: 'VLR',
+  amount: 250,
+  accountHandle: '@zoth'
+});
+assert.strictEqual(q1.isZothEcosystem, true);
+assert.strictEqual(q1.spreadPct, 0.0);
+assert.strictEqual(q1.toAmount, 250.0);
+
+// Execute atomic deposit swap: USD (Stripe) -> VLR minting onto @test_bakery
+const swapDeposit = node.executeBridgeSwap({
+  quoteId: q1.id,
+  accountHandle: '@test_bakery',
+  depositTxHash: 'pi_stripe_3N9xK2e9871fa002'
+});
+assert.strictEqual(swapDeposit.ok, true);
+assert.strictEqual(swapDeposit.swap.status, 'SETTLED');
+assert.strictEqual(swapDeposit.block.type, 'BRIDGE_MINT');
+assert.strictEqual(swapDeposit.block.signatureValid, true);
+
+// Zero-spread check for @zoth ecosystem account
+const qZoth = node.createBridgeQuote({
+  fromAsset: 'VLR',
+  toAsset: 'SOL',
+  amount: 180,
+  accountHandle: '@zoth'
+});
+assert.strictEqual(qZoth.spreadPct, 0.0, 'Zero protocol spread for @zoth');
+assert.strictEqual(qZoth.toAmount, 1.0, '180 VLR must convert to exactly 1.0 SOL with zero spread');
+
+// Execute atomic redemption swap: VLR -> SOL (Solana DePay)
+const q2 = node.createBridgeQuote({
+  fromAsset: 'VLR',
+  toAsset: 'SOL',
+  amount: 180,
+  accountHandle: '@test_bakery'
+});
+assert.strictEqual(q2.spreadPct, 0.25, 'Standard 0.25% spread for non-zoth handles');
+assert.strictEqual(q2.toAmount, 0.9975); // 180 VLR / 180 USD/SOL * (1 - 0.0025) = 0.9975 SOL
+
+const swapRedeem = node.executeBridgeSwap({
+  quoteId: q2.id,
+  accountHandle: '@test_bakery',
+  destinationAddress: 'GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK'
+});
+assert.strictEqual(swapRedeem.ok, true);
+assert.strictEqual(swapRedeem.block.type, 'BRIDGE_BURN');
+assert.strictEqual(swapRedeem.block.signatureValid, true);
+
+// Overdraft bridge swap must fail
+const q3 = node.createBridgeQuote({
+  fromAsset: 'VLR',
+  toAsset: 'BTC',
+  amount: 10_000_000,
+  accountHandle: '@test_bakery'
+});
+assert.throws(() => {
+  node.executeBridgeSwap({
+    quoteId: q3.id,
+    accountHandle: '@test_bakery'
+  });
+}, /Insufficient VLR balance/);
+
+// 8. Persistent Disk Ledger Snapshot Across Process Restart Verification
+assert(fs.existsSync(tmpFile), 'State file must be written to disk');
+const nodeReloaded = new VaelorLatticeNode(tmpFile);
+const snapReloaded = nodeReloaded.getNetworkSnapshot();
+
+assert(snapReloaded.accountCount >= 6, 'Must reload all accounts including newly registered');
+assert(snapReloaded.invoices.length >= 2, 'Invoices must persist across restarts');
+assert(snapReloaded.subscriptions.length >= 2, 'Subscriptions must persist across restarts');
+assert(snapReloaded.bridgeSwaps.length >= 2, 'Bridge swaps must persist across restarts');
+assert(snapReloaded.totalBridgeVolumeUsd > 0, 'Bridge volume must persist across restarts');
+
+const reloadedBakery = nodeReloaded.resolveAccount('@test_bakery');
+assert(reloadedBakery, '@test_bakery account must persist on disk');
+assert(reloadedBakery.chain.some(b => b.type === 'BRIDGE_MINT'), 'BRIDGE_MINT block must persist in chain');
+assert(reloadedBakery.chain.some(b => b.type === 'BRIDGE_BURN'), 'BRIDGE_BURN block must persist in chain');
+
 if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices & Subscriptions tests PASSED!');
+console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions & Bridge Persistence tests PASSED!');

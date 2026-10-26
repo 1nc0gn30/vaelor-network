@@ -12,8 +12,9 @@ const { VaelorLatticeNode } = require('./src/core/lattice');
 const PORT = Number(process.env.PORT || 8140);
 const HOST = process.env.HOST || '127.0.0.1';
 const PUBLIC_DIR = path.join(__dirname, 'public');
+const STATE_FILE = process.env.VAELOR_STATE_FILE || path.join(__dirname, 'data', 'vaelor_lattice_state.json');
 
-const node = new VaelorLatticeNode();
+const node = new VaelorLatticeNode(STATE_FILE);
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -285,6 +286,50 @@ const server = http.createServer(async (req, res) => {
         sendBlock: pulled.sendBlock,
         receiveBlock: pulled.receiveBlock,
         pullRecord: pulled.pullRecord,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    // Cross-Chain & Fiat Bridge Atomic Swap Engine API
+    if (pathname === '/api/bridge/rates' && req.method === 'GET') {
+      const snap = node.getNetworkSnapshot();
+      return sendJson(res, 200, {
+        ok: true,
+        rates: node.getBridgeAssetConfig(),
+        totalBridgeVolumeUsd: snap.totalBridgeVolumeUsd,
+        recentSwaps: snap.bridgeSwaps
+      });
+    }
+
+    if (pathname === '/api/bridge/quote' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const quote = node.createBridgeQuote({
+        fromAsset: body.fromAsset,
+        toAsset: body.toAsset,
+        amount: body.amount,
+        accountHandle: body.accountHandle
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        quote,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/bridge/swap' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.executeBridgeSwap({
+        quoteId: body.quoteId,
+        accountHandle: body.accountHandle,
+        depositTxHash: body.depositTxHash,
+        destinationAddress: body.destinationAddress
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        swap: result.swap,
+        quote: result.quote,
+        block: result.block,
+        account: result.account,
         snapshot: node.getNetworkSnapshot()
       });
     }

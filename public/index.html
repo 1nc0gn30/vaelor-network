@@ -508,7 +508,51 @@
     .tx-type.ESCROW_LOCK, .tx-type.ESCROW_RELEASE, .tx-type.ESCROW_REFUND { background: var(--cyan-soft); color: var(--cyan); }
     .tx-type.CREATE_ALLOWANCE, .tx-type.REVOKE_ALLOWANCE, .tx-type.SUBSCRIPTION_PULL { background: rgba(168, 85, 247, 0.16); color: #c084fc; }
     .tx-type.POUW_MINT { background: var(--emerald-soft); color: #34d399; }
+    .tx-type.BRIDGE_MINT, .tx-type.BRIDGE_BURN, .tx-type.BRIDGE_SWAP { background: rgba(59, 130, 246, 0.18); color: #60a5fa; }
     .tx-type.OPEN { background: rgba(255,255,255,0.1); color: #e2e8f0; }
+
+    .pct-pills-bar {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .pct-pill {
+      padding: 4px 10px;
+      min-height: 30px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.04);
+      color: #cbd5e1;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .pct-pill:hover, .pct-pill.active {
+      border-color: var(--cyan);
+      background: rgba(34, 211, 238, 0.15);
+      color: var(--cyan);
+    }
+    .quote-box {
+      padding: 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      margin-bottom: 14px;
+    }
+    .pool-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .pool-card {
+      padding: 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
 
     /* Frosted Glass Output Paywall */
     .paywall-wrapper {
@@ -713,8 +757,9 @@
       <button class="tab-btn" data-tab="escrowTab" type="button">2. 🛡️ Buyer Escrow &amp; Refunds</button>
       <button class="tab-btn" data-tab="invoiceTab" type="button">3. 🧾 Payment URI &amp; Invoices</button>
       <button class="tab-btn" data-tab="subscriptionTab" type="button">4. 🔄 Guarded Subscriptions</button>
-      <button class="tab-btn" data-tab="pouwTab" type="button">5. ⛏️ PoUW Compute Miner</button>
-      <button class="tab-btn" data-tab="sdkTab" type="button">6. 📦 Merchant POS &amp; Node Config</button>
+      <button class="tab-btn" data-tab="bridgeTab" type="button">5. 🌉 Cross-Chain Bridge</button>
+      <button class="tab-btn" data-tab="pouwTab" type="button">6. ⛏️ PoUW Miner</button>
+      <button class="tab-btn" data-tab="sdkTab" type="button">7. 📦 Merchant POS &amp; Node Config</button>
     </nav>
 
     <!-- TAB 1: @HANDLE PASSKEY WALLET & SEND -->
@@ -963,7 +1008,147 @@
       </div>
     </section>
 
-    <!-- TAB 5: PROOF-OF-USEFUL-WORK (PoUW) MINER -->
+    <!-- TAB 5: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
+    <section id="bridgeTab" class="tab-panel" style="display:none;">
+      <div class="workstation-grid">
+        <div class="card">
+          <h3 style="font-family:var(--font-display);font-size:1.2rem;margin-bottom:6px;">
+            🌉 Cross-Chain &amp; Fiat Bridge Atomic Swaps
+          </h3>
+          <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
+            Instantly convert between native <strong>◈ VLR</strong>, <strong>USD (Stripe)</strong>, <strong>SOL (Solana DePay)</strong>, and <strong>BTC</strong> with verifiable cryptographic receipts. Enjoy <strong>0.00% protocol spread</strong> for <code>@zoth</code> ecosystem tools, sub-second personal chain finality, and zero gas bloat.
+          </p>
+
+          <form id="bridgeSwapForm">
+            <!-- Asset Selection Row -->
+            <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:end;margin-bottom:14px;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="bridgeFromAssetSelect">Source Asset (From)</label>
+                <select class="input" id="bridgeFromAssetSelect">
+                  <option value="USD">💳 USD (Stripe / Fiat $1.00)</option>
+                  <option value="SOL">☀️ SOL (Solana DePay $180)</option>
+                  <option value="BTC">₿ BTC (Bitcoin Taproot $95K)</option>
+                  <option value="VLR">◈ VLR (Native Lattice L1)</option>
+                </select>
+              </div>
+
+              <div style="padding-bottom:4px;">
+                <button type="button" class="btn btn-outline" id="bridgeFlipBtn" style="padding:10px 14px;min-height:44px;" title="Swap Direction">⇄</button>
+              </div>
+
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="bridgeToAssetSelect">Target Asset (To)</label>
+                <select class="input" id="bridgeToAssetSelect">
+                  <option value="VLR" selected>◈ VLR (Native Lattice L1)</option>
+                  <option value="USD">💳 USD (Stripe / Fiat $1.00)</option>
+                  <option value="SOL">☀️ SOL (Solana DePay $180)</option>
+                  <option value="BTC">₿ BTC (Bitcoin Taproot $95K)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Amount Input & Quick Percent Pills -->
+            <div class="form-group">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <label for="bridgeAmountInput" id="bridgeAmountLabel">Deposit Amount (USD)</label>
+                <span style="font-family:var(--font-mono);font-size:0.72rem;color:var(--muted);">Available: <strong id="bridgeAvailableBalance" style="color:var(--gold);">10,000.00 USD</strong></span>
+              </div>
+              <input class="input" id="bridgeAmountInput" type="number" step="any" min="0.0001" value="50.00" required />
+              <div class="pct-pills-bar">
+                <button type="button" class="pct-pill" data-pct="0.25">25%</button>
+                <button type="button" class="pct-pill" data-pct="0.50">50%</button>
+                <button type="button" class="pct-pill" data-pct="0.75">75%</button>
+                <button type="button" class="pct-pill" data-pct="1.00">MAX</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="bridgeRecipientInput">Recipient @Handle or External Settlement Address</label>
+              <input class="input" id="bridgeRecipientInput" type="text" value="@citizen" placeholder="@citizen, vlr1_..., or Solana/BTC address" required />
+            </div>
+
+            <!-- Live Guaranteed Quote Box -->
+            <div class="quote-box" id="bridgeQuoteBox">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <span style="font-family:var(--font-mono);font-size:0.72rem;color:var(--gold);font-weight:700;">GUARANTEED ATOMIC QUOTE (90s LOCK):</span>
+                <span class="badge" id="bridgeSpreadBadge">0.00% Zero-Spread</span>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-family:var(--font-mono);font-size:0.8rem;">
+                <div>
+                  <div style="color:var(--muted);font-size:0.7rem;">Effective Conversion Rate:</div>
+                  <div id="bridgeEffectiveRate" style="color:#fff;font-weight:700;">1 USD = 1.0000 ◈ VLR</div>
+                </div>
+                <div>
+                  <div style="color:var(--muted);font-size:0.7rem;">Guaranteed Output:</div>
+                  <div id="bridgeEstimatedOutput" style="color:#34d399;font-weight:700;font-size:0.95rem;">50.00 ◈ VLR</div>
+                </div>
+              </div>
+              <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.06);font-family:var(--font-mono);font-size:0.7rem;color:var(--muted);">
+                Settlement Rail: <span id="bridgeRailDesc" style="color:#cbd5e1;">Stripe Direct Checkout ↔ Vaelor L1 Personal Chain</span>
+              </div>
+            </div>
+
+            <button class="btn btn-gold" id="bridgeSubmitBtn" type="submit" style="width:100%;font-size:0.9rem;">
+              ⚡ Settle Atomic Bridge Swap (<span id="bridgeBtnActionText">Mint VLR</span>)
+            </button>
+          </form>
+
+          <div id="bridgeFeedbackBanner" style="margin-top:14px;display:none;padding:12px;border-radius:10px;background:rgba(59,130,246,0.16);border:1px solid rgba(59,130,246,0.4);font-family:var(--font-mono);font-size:0.78rem;color:#93c5fd;"></div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h3 style="font-family:var(--font-display);font-size:1.15rem;">Cross-Chain Liquidity &amp; Settlement</h3>
+            <span class="badge" id="bridgeVolumeBadge">$0.00 Total Vol</span>
+          </div>
+
+          <div class="pool-grid">
+            <div class="pool-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-family:var(--font-mono);font-size:0.7rem;color:var(--gold);font-weight:700;">◈ VAELOR L1 DAG</span>
+                <span style="font-family:var(--font-mono);font-size:0.68rem;color:#34d399;">$0 Gas</span>
+              </div>
+              <div style="font-family:var(--font-mono);font-size:1.05rem;font-weight:700;margin-top:4px;color:#fff;">1,000,000.00 ◈</div>
+              <div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">Peg: $1.00 USD • Ed25519 Micro-Blocks</div>
+            </div>
+
+            <div class="pool-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-family:var(--font-mono);font-size:0.7rem;color:#93c5fd;font-weight:700;">💳 STRIPE USD</span>
+                <span style="font-family:var(--font-mono);font-size:0.68rem;color:#34d399;">Active Rail</span>
+              </div>
+              <div style="font-family:var(--font-mono);font-size:1.05rem;font-weight:700;margin-top:4px;color:#fff;">$500,000.00</div>
+              <div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">Direct Cards • Apple / Google Pay</div>
+            </div>
+
+            <div class="pool-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-family:var(--font-mono);font-size:0.7rem;color:#c084fc;font-weight:700;">☀️ SOLANA DePay</span>
+                <span style="font-family:var(--font-mono);font-size:0.68rem;color:#34d399;">Mainnet SPL</span>
+              </div>
+              <div style="font-family:var(--font-mono);font-size:1.05rem;font-weight:700;margin-top:4px;color:#fff;">25,000.00 SOL</div>
+              <div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">Peg: $180.00 USD • DePay Integration</div>
+            </div>
+
+            <div class="pool-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-family:var(--font-mono);font-size:0.7rem;color:#fbbf24;font-weight:700;">₿ BITCOIN TAPROOT</span>
+                <span style="font-family:var(--font-mono);font-size:0.68rem;color:#34d399;">bc1p2dr...</span>
+              </div>
+              <div style="font-family:var(--font-mono);font-size:1.05rem;font-weight:700;margin-top:4px;color:#fff;">15.0000 BTC</div>
+              <div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">Peg: $95,000.00 USD • Taproot / LN</div>
+            </div>
+          </div>
+
+          <div style="margin-top:14px;margin-bottom:8px;font-family:var(--font-mono);font-size:0.75rem;color:var(--muted);text-transform:uppercase;">
+            Recent Atomic Swaps &amp; Receipts
+          </div>
+          <div class="tx-list" id="bridgeSwapsListContainer"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: PROOF-OF-USEFUL-WORK (PoUW) MINER -->
     <section id="pouwTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -1657,6 +1842,133 @@
         return { ok: true, allowance: sub, snapshot: snap };
       }
 
+      // Bridge API Client Fallbacks
+      if (endpoint === '/api/bridge/rates' && method === 'GET') {
+        const rates = {
+          VLR: { symbol: 'VLR', name: 'Vaelor L1 Sovereign Currency', usdRate: 1.00, rail: 'Vaelor Account-Lattice (Feeless L1 DAG)', icon: '◈', minAmount: 1.0, decimals: 2 },
+          USD: { symbol: 'USD', name: 'US Dollar (Fiat / Stripe / Card)', usdRate: 1.00, rail: 'Stripe Direct Checkout (Apple Pay / Google Pay / Cards)', icon: '$', minAmount: 1.0, decimals: 2 },
+          SOL: { symbol: 'SOL', name: 'Solana (DePay / Phantom)', usdRate: 180.00, rail: 'Solana Mainnet (DePay Integration)', icon: '◎', minAmount: 0.01, decimals: 4 },
+          BTC: { symbol: 'BTC', name: 'Bitcoin (Lightning / Taproot)', usdRate: 95000.00, rail: 'Bitcoin Taproot / Lightning', icon: '₿', minAmount: 0.0001, decimals: 6 }
+        };
+        return { ok: true, rates };
+      }
+
+      if (endpoint === '/api/bridge/quote' && method === 'POST' && body) {
+        const from = String(body.fromAsset || 'USD').toUpperCase();
+        const to = String(body.toAsset || 'VLR').toUpperCase();
+        const amt = Number(body.amount || 1);
+        const handle = body.accountHandle || activeHandle;
+        const rates = { VLR: 1.0, USD: 1.0, SOL: 180.0, BTC: 95000.0 };
+        const decimals = { VLR: 2, USD: 2, SOL: 4, BTC: 6 };
+        const rails = {
+          VLR: 'Vaelor Account-Lattice (Feeless L1 DAG)',
+          USD: 'Stripe Direct Checkout (Apple Pay / Google Pay / Cards)',
+          SOL: 'Solana Mainnet (DePay Integration)',
+          BTC: 'Bitcoin Taproot / Lightning'
+        };
+        const ZOTH_ECOSYSTEM_HANDLES = ['@zoth', '@neal', '@treasury', '@sprig', '@citizen'];
+        const isZoth = ZOTH_ECOSYSTEM_HANDLES.includes(handle);
+        const spreadPct = isZoth ? 0.0 : 0.25;
+        const fromUsd = amt * (rates[from] || 1.0);
+        const grossTo = fromUsd / (rates[to] || 1.0);
+        const protocolFee = +(grossTo * (spreadPct / 100)).toFixed(decimals[to] || 2);
+        const netTo = +(grossTo - protocolFee).toFixed(decimals[to] || 2);
+        const h = await pseudoSha256(handle + from + to + amt + Date.now());
+        const quote = {
+          id: 'qte_' + h.slice(0, 16),
+          accountHandle: handle,
+          fromAsset: from,
+          toAsset: to,
+          fromAmount: amt,
+          toAmount: netTo,
+          grossToAmount: grossTo,
+          effectiveRate: +(netTo / amt).toFixed(4),
+          usdValue: +fromUsd.toFixed(2),
+          spreadPct,
+          protocolFee,
+          isZothEcosystem: isZoth,
+          status: 'ACTIVE',
+          sourceRail: rails[from] || from,
+          targetRail: rails[to] || to,
+          createdAt: new Date().toISOString(),
+          expiresAt: new Date(Date.now() + 90000).toISOString()
+        };
+        if (!snap.bridgeQuotes) snap.bridgeQuotes = {};
+        snap.bridgeQuotes[quote.id] = quote;
+        return { ok: true, quote };
+      }
+
+      if (endpoint === '/api/bridge/swap' && method === 'POST' && body) {
+        const qId = body.quoteId;
+        const quote = (snap.bridgeQuotes && snap.bridgeQuotes[qId]) || {
+          id: qId,
+          fromAsset: body.fromAsset || 'USD',
+          toAsset: body.toAsset || 'VLR',
+          fromAmount: body.amount || 50,
+          toAmount: body.amount || 50,
+          usdValue: body.amount || 50,
+          spreadPct: 0.0,
+          sourceRail: 'Stripe Direct Checkout',
+          targetRail: 'Vaelor Account-Lattice'
+        };
+        const handle = body.accountHandle || activeHandle;
+        let acc = snap.accounts.find((a) => a.handle === handle);
+        if (!acc) {
+          acc = { address: 'vlr1_' + Date.now(), handle, displayName: handle, balanceVlr: 0, lockedEscrowVlr: 0, pouwScore: 0, blockHeight: 1 };
+          snap.accounts.push(acc);
+        }
+        const h = await pseudoSha256(qId + handle + Date.now());
+        const swapId = 'swp_' + h.slice(0, 16);
+        let blockType = 'BRIDGE_MINT';
+
+        if (quote.fromAsset === 'VLR') {
+          blockType = 'BRIDGE_BURN';
+          if (acc.balanceVlr < quote.fromAmount) throw new Error('Insufficient VLR balance to bridge burn');
+          acc.balanceVlr = +(acc.balanceVlr - quote.fromAmount).toFixed(4);
+          snap.totalSupplyVlr = Math.max(0, +(snap.totalSupplyVlr - quote.fromAmount).toFixed(4));
+        } else if (quote.toAsset === 'VLR') {
+          blockType = 'BRIDGE_MINT';
+          acc.balanceVlr = +(acc.balanceVlr + quote.toAmount).toFixed(4);
+          snap.totalSupplyVlr = +(snap.totalSupplyVlr + quote.toAmount).toFixed(4);
+        }
+
+        const swapRecord = {
+          id: swapId,
+          quoteId: quote.id,
+          accountHandle: acc.handle,
+          accountAddress: acc.address,
+          fromAsset: quote.fromAsset,
+          toAsset: quote.toAsset,
+          fromAmount: quote.fromAmount,
+          toAmount: quote.toAmount,
+          usdValue: quote.usdValue,
+          spreadPct: quote.spreadPct,
+          blockHash: '000' + h.slice(3),
+          status: 'SETTLED',
+          timestamp: new Date().toISOString()
+        };
+
+        if (!snap.bridgeSwaps) snap.bridgeSwaps = [];
+        snap.bridgeSwaps.unshift(swapRecord);
+        snap.totalBridgeVolumeUsd = +( (snap.totalBridgeVolumeUsd || 0) + quote.usdValue ).toFixed(2);
+
+        snap.recentBlocks.unshift({
+          hash: '000' + h.slice(3),
+          handle: acc.handle,
+          type: blockType,
+          height: (acc.blockHeight || 1) + 1,
+          balanceAfterVlr: acc.balanceVlr,
+          finalityMs: 8.9,
+          data: { swapId, fromAsset: quote.fromAsset, toAsset: quote.toAsset, fromAmount: quote.fromAmount, toAmount: quote.toAmount },
+          timestamp: new Date().toISOString()
+        });
+        snap.totalBlocks += 1;
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, swap: swapRecord, quote, account: acc, snapshot: snap };
+      }
+
       return { ok: true, snapshot: snap };
     }
 
@@ -1686,7 +1998,10 @@
           if (invM) invM.value = activeHandle;
           const subS = document.getElementById('subSubscriberInput');
           if (subS) subS.value = activeHandle;
+          const brRec = document.getElementById('bridgeRecipientInput');
+          if (brRec) brRec.value = activeHandle;
           renderSnapshot();
+          if (typeof window.refreshBridgeQuote === 'function') window.refreshBridgeQuote();
         });
         pillsEl.appendChild(btn);
       });
@@ -1720,6 +2035,12 @@
           ? `Subscription Pull of <strong>${b.data.amountVlr} ◈</strong> by <strong>${b.data.merchantHandle}</strong> ("${b.data.memo || ''}")`
           : b.type === 'POUW_MINT'
           ? `Minted <strong>+${b.data.rewardVlr} ◈</strong> via Proof-of-Useful-Work (${b.data.taskLabel})`
+          : b.type === 'BRIDGE_MINT'
+          ? `Cross-Chain Deposit: Minted <strong>+${b.data.amountVlr || b.data.toAmount} ◈ VLR</strong> from ${b.data.fromAmount} ${b.data.fromAsset}`
+          : b.type === 'BRIDGE_BURN'
+          ? `Cross-Chain Redemption: Burned <strong>-${b.data.amountVlr || b.data.fromAmount} ◈ VLR</strong> for ${b.data.targetAmount || b.data.toAmount} ${b.data.toAsset}`
+          : b.type === 'BRIDGE_SWAP'
+          ? `Cross-Chain Swap: ${b.data.fromAmount} ${b.data.fromAsset} → ${b.data.toAmount} ${b.data.toAsset}`
           : `Account Chain Event (${b.type}) on ${b.handle}`;
 
         div.innerHTML = `
@@ -1857,6 +2178,41 @@
         `;
         pouwEl.appendChild(div);
       });
+
+      // Render Cross-Chain Bridge Swaps
+      const bridgeVolBadge = document.getElementById('bridgeVolumeBadge');
+      if (bridgeVolBadge) {
+        bridgeVolBadge.textContent = `$${Number(snap.totalBridgeVolumeUsd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Total Vol`;
+      }
+      const bridgeContainer = document.getElementById('bridgeSwapsListContainer');
+      if (bridgeContainer) {
+        bridgeContainer.innerHTML = '';
+        const swaps = snap.bridgeSwaps || [];
+        if (swaps.length === 0) {
+          bridgeContainer.innerHTML = '<div style="padding:16px;text-align:center;color:var(--muted);font-family:var(--font-mono);font-size:0.78rem;">No bridge swaps settled yet. Request a quote to bridge VLR!</div>';
+        } else {
+          swaps.forEach((swp) => {
+            const div = document.createElement('div');
+            div.className = 'tx-item';
+            const isMint = swp.toAsset === 'VLR';
+            const badgeType = isMint ? 'BRIDGE_MINT' : 'BRIDGE_BURN';
+            div.innerHTML = `
+              <div class="tx-top">
+                <span><span class="tx-type ${badgeType}">${isMint ? 'BRIDGE MINT' : 'BRIDGE BURN'}</span> <strong>${swp.accountHandle}</strong></span>
+                <strong style="color:${isMint ? '#34d399' : '#60a5fa'};font-family:var(--font-mono);">${swp.fromAmount} ${swp.fromAsset} → ${swp.toAmount} ${swp.toAsset}</strong>
+              </div>
+              <div style="color:#e2e8f0;margin:4px 0;font-size:0.78rem;">
+                Settled $${Number(swp.usdValue || 0).toFixed(2)} USD • Zero Spread (${swp.spreadPct || 0}%)
+              </div>
+              <div style="font-family:var(--font-mono);font-size:0.68rem;color:var(--muted);display:flex;justify-content:space-between;">
+                <span>ID: ${swp.id}</span>
+                <span>Hash: ${swp.blockHash ? swp.blockHash.slice(0, 14) + '...' : 'Verified ✓'}</span>
+              </div>
+            `;
+            bridgeContainer.appendChild(div);
+          });
+        }
+      }
 
       // Render Validator Genesis & Merchant POS SDK Output
       const sdkConfig = {
@@ -2144,6 +2500,191 @@
           banner.textContent = `⚠️ ${err.message}`;
         }
       });
+
+      // Cross-Chain Bridge Workstation Logic
+      let currentBridgeQuote = null;
+      let quoteDebounceTimer = null;
+
+      window.refreshBridgeQuote = async function() {
+        const fromSel = document.getElementById('bridgeFromAssetSelect');
+        const toSel = document.getElementById('bridgeToAssetSelect');
+        const amtInput = document.getElementById('bridgeAmountInput');
+        const recInput = document.getElementById('bridgeRecipientInput');
+        if (!fromSel || !toSel || !amtInput) return;
+
+        const fromAsset = fromSel.value;
+        const toAsset = toSel.value;
+        const amount = parseFloat(amtInput.value) || 0;
+        const recipient = (recInput && recInput.value.trim()) || activeHandle;
+
+        // Update amount label and available indicator
+        const amtLabel = document.getElementById('bridgeAmountLabel');
+        const availEl = document.getElementById('bridgeAvailableBalance');
+        if (amtLabel) amtLabel.textContent = `Deposit Amount (${fromAsset})`;
+
+        if (availEl) {
+          if (fromAsset === 'VLR') {
+            const currentAcc = (networkSnapshot && networkSnapshot.accounts ? networkSnapshot.accounts.find(a => a.handle === activeHandle) : null);
+            availEl.textContent = `${currentAcc ? currentAcc.balanceVlr.toFixed(2) : '0.00'} ◈ VLR`;
+          } else if (fromAsset === 'USD') {
+            availEl.textContent = '$10,000.00 USD';
+          } else if (fromAsset === 'SOL') {
+            availEl.textContent = '25.0000 SOL';
+          } else if (fromAsset === 'BTC') {
+            availEl.textContent = '0.5000 BTC';
+          }
+        }
+
+        const actionTextEl = document.getElementById('bridgeBtnActionText');
+        if (actionTextEl) {
+          if (toAsset === 'VLR') actionTextEl.textContent = `Mint ◈ VLR from ${fromAsset}`;
+          else if (fromAsset === 'VLR') actionTextEl.textContent = `Burn ◈ VLR & Settle ${toAsset}`;
+          else actionTextEl.textContent = `Swap ${fromAsset} → ${toAsset}`;
+        }
+
+        if (amount <= 0 || fromAsset === toAsset) {
+          const outEl = document.getElementById('bridgeEstimatedOutput');
+          const rateEl = document.getElementById('bridgeEffectiveRate');
+          if (outEl) outEl.textContent = '—';
+          if (rateEl) rateEl.textContent = '—';
+          return;
+        }
+
+        try {
+          const res = await apiCall('/api/bridge/quote', 'POST', {
+            fromAsset,
+            toAsset,
+            amount,
+            accountHandle: recipient
+          });
+          if (res && res.quote) {
+            currentBridgeQuote = res.quote;
+            const rateEl = document.getElementById('bridgeEffectiveRate');
+            const outEl = document.getElementById('bridgeEstimatedOutput');
+            const spreadBadge = document.getElementById('bridgeSpreadBadge');
+            const railDesc = document.getElementById('bridgeRailDesc');
+
+            if (rateEl) rateEl.textContent = `1 ${res.quote.fromAsset} = ${res.quote.effectiveRate} ${res.quote.toAsset}`;
+            if (outEl) outEl.textContent = `${res.quote.toAmount} ${res.quote.toAsset}`;
+            if (spreadBadge) {
+              if (res.quote.spreadPct === 0) {
+                spreadBadge.textContent = '0.00% Zero-Spread (@zoth)';
+                spreadBadge.style.color = '#34d399';
+              } else {
+                spreadBadge.textContent = `${res.quote.spreadPct}% LP Spread`;
+                spreadBadge.style.color = '#f5c542';
+              }
+            }
+            if (railDesc) {
+              railDesc.textContent = `${res.quote.sourceRail} ↔ ${res.quote.targetRail}`;
+            }
+          }
+        } catch (e) {
+          console.warn('Bridge quote error:', e);
+        }
+      };
+
+      function scheduleQuoteRefresh() {
+        clearTimeout(quoteDebounceTimer);
+        quoteDebounceTimer = setTimeout(window.refreshBridgeQuote, 200);
+      }
+
+      const bFromSel = document.getElementById('bridgeFromAssetSelect');
+      const bToSel = document.getElementById('bridgeToAssetSelect');
+      const bAmtInput = document.getElementById('bridgeAmountInput');
+      const bRecInput = document.getElementById('bridgeRecipientInput');
+      const bFlipBtn = document.getElementById('bridgeFlipBtn');
+
+      if (bFromSel) bFromSel.addEventListener('change', () => {
+        if (bFromSel.value === bToSel.value) {
+          bToSel.value = bFromSel.value === 'VLR' ? 'USD' : 'VLR';
+        }
+        window.refreshBridgeQuote();
+      });
+
+      if (bToSel) bToSel.addEventListener('change', () => {
+        if (bToSel.value === bFromSel.value) {
+          bFromSel.value = bToSel.value === 'VLR' ? 'USD' : 'VLR';
+        }
+        window.refreshBridgeQuote();
+      });
+
+      if (bFlipBtn) bFlipBtn.addEventListener('click', () => {
+        const tmp = bFromSel.value;
+        bFromSel.value = bToSel.value;
+        bToSel.value = tmp;
+        window.refreshBridgeQuote();
+      });
+
+      if (bAmtInput) bAmtInput.addEventListener('input', scheduleQuoteRefresh);
+      if (bRecInput) bRecInput.addEventListener('input', scheduleQuoteRefresh);
+
+      // Percentage Pills
+      document.querySelectorAll('.pct-pill').forEach((pill) => {
+        pill.addEventListener('click', () => {
+          document.querySelectorAll('.pct-pill').forEach((p) => p.classList.remove('active'));
+          pill.classList.add('active');
+          const pct = parseFloat(pill.getAttribute('data-pct'));
+          const fromAsset = bFromSel ? bFromSel.value : 'USD';
+          if (fromAsset === 'VLR') {
+            const currentAcc = (networkSnapshot && networkSnapshot.accounts ? networkSnapshot.accounts.find(a => a.handle === activeHandle) : null);
+            const bal = currentAcc ? currentAcc.balanceVlr : 100;
+            if (bAmtInput) bAmtInput.value = (bal * pct).toFixed(2);
+          } else if (fromAsset === 'USD') {
+            if (bAmtInput) bAmtInput.value = (1000 * pct).toFixed(2);
+          } else if (fromAsset === 'SOL') {
+            if (bAmtInput) bAmtInput.value = (10 * pct).toFixed(4);
+          } else if (fromAsset === 'BTC') {
+            if (bAmtInput) bAmtInput.value = (0.25 * pct).toFixed(6);
+          }
+          window.refreshBridgeQuote();
+        });
+      });
+
+      // Bridge Swap Form Submit
+      const bridgeForm = document.getElementById('bridgeSwapForm');
+      if (bridgeForm) {
+        bridgeForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const banner = document.getElementById('bridgeFeedbackBanner');
+          const fromAsset = bFromSel.value;
+          const toAsset = bToSel.value;
+          const amount = parseFloat(bAmtInput.value);
+          const recipient = (bRecInput && bRecInput.value.trim()) || activeHandle;
+
+          try {
+            const qRes = await apiCall('/api/bridge/quote', 'POST', {
+              fromAsset,
+              toAsset,
+              amount,
+              accountHandle: recipient
+            });
+            if (!qRes || !qRes.quote) throw new Error('Failed to generate bridge quote');
+
+            const swapRes = await apiCall('/api/bridge/swap', 'POST', {
+              quoteId: qRes.quote.id,
+              accountHandle: recipient
+            });
+
+            banner.style.display = 'block';
+            banner.style.color = '#93c5fd';
+            banner.style.background = 'rgba(59,130,246,0.16)';
+            banner.style.border = '1px solid rgba(59,130,246,0.4)';
+            banner.innerHTML = `✅ <strong>Atomic Bridge Swap Settled!</strong> Converted ${qRes.quote.fromAmount} ${qRes.quote.fromAsset} → <strong>${qRes.quote.toAmount} ${qRes.quote.toAsset}</strong> (${qRes.quote.spreadPct === 0 ? '0.00% Zero-Spread' : qRes.quote.spreadPct + '% Spread'}). Receipt: <code>${swapRes.swap ? swapRes.swap.id : 'settled'}</code>.`;
+            animatedArcs.push({ fromIdx: 1, toIdx: 0, color: '#3b82f6', progress: 0 });
+            renderSnapshot();
+            window.refreshBridgeQuote();
+          } catch (err) {
+            banner.style.display = 'block';
+            banner.style.color = '#fda4af';
+            banner.style.background = 'rgba(244,63,94,0.16)';
+            banner.style.border = '1px solid rgba(244,63,94,0.4)';
+            banner.textContent = `⚠️ Bridge Swap Error: ${err.message}`;
+          }
+        });
+      }
+
+      setTimeout(() => { if (typeof window.refreshBridgeQuote === 'function') window.refreshBridgeQuote(); }, 300);
 
       // Deep Link URI & Query String Auto-Detection
       const qParams = new URLSearchParams(window.location.search);
