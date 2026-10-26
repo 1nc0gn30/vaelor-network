@@ -2379,8 +2379,202 @@ assert(snapAfterCredit.totalCreditRepayCount >= 1, 'Snapshot must report totalCr
   const reloadedPe1 = nodeEscrowReloaded.getProtectedEscrow(pe1.escrowId);
   assert.strictEqual(reloadedPe1.status, 'RELEASED', 'Settled escrow status must persist');
 
+  // ==========================================
+  // FEATURE 29: 28-Feature Drop-In Merchant SDK (VaelorPay) & High-Throughput DAG Stress Benchmark
+  // ==========================================
+  console.log('\n--- Running Feature 29: VaelorPay 28-Feature SDK & High-Throughput DAG Stress Benchmark ---');
+
+  // 1. Verify VaelorPay SDK Drop-In Client Methods with in-memory local lattice node
+  VaelorPay.setLocalNode(nodeEscrowReloaded);
+
+  // Fund test participants for SDK and benchmark runs
+  const benchmarkParticipants = ['@zoth', '@sprig', '@hatch', '@citizen', '@neal'];
+  for (const handle of benchmarkParticipants) {
+    nodeEscrowReloaded.transfer({ from: '@treasury', to: handle, amountVlr: 5000.0, memo: 'Pre-fund benchmark participant' });
+  }
+
+  // 1a. VaelorPay.getLoyaltyProfile
+  const sdkLoyalty = await VaelorPay.getLoyaltyProfile('@citizen');
+  assert.strictEqual(sdkLoyalty.ok, true, 'getLoyaltyProfile must return ok: true');
+  assert(sdkLoyalty.profile, 'getLoyaltyProfile must return profile object');
+  assert(typeof sdkLoyalty.profile.tier === 'string', 'Loyalty tier must be a string');
+  assert(typeof sdkLoyalty.profile.cashbackBps === 'number', 'Loyalty cashbackBps must be a number');
+  assert(typeof sdkLoyalty.profile.cashbackPct === 'number', 'Loyalty cashbackPct must be a number');
+
+  // 1b. VaelorPay.sendCreatorTip
+  const sdkTip = await VaelorPay.sendCreatorTip({
+    from: '@citizen',
+    creator: '@zoth',
+    amountVlr: 15.0,
+    message: 'Wave 22 SDK Patronage tip for autonomous DAG engine',
+    projectSlug: 'zoth-os'
+  });
+  assert.strictEqual(sdkTip.ok, true, 'sendCreatorTip must return ok: true');
+  assert(sdkTip.tip.id.startsWith('tip_'), 'Tip ID must start with tip_');
+  assert.strictEqual(sdkTip.tip.amountVlr, 15.0);
+  assert.strictEqual(sdkTip.sendBlock.type, 'TIP_JAR_SEND');
+  assert.strictEqual(sdkTip.sendBlock.signatureValid, true);
+  assert.strictEqual(sdkTip.sendBlock.quorumCertificate.approvals, 5);
+  assert(sdkTip.cashbackBlock, 'Creator tip must emit dynamic loyalty cashback block');
+  assert.strictEqual(sdkTip.cashbackBlock.type, 'CASHBACK_REBATE');
+
+  // 1c. VaelorPay.checkoutMerchantFx
+  const sdkFx = await VaelorPay.checkoutMerchantFx({
+    buyer: '@citizen',
+    merchant: '@sprig',
+    amountVlr: 20.0,
+    memo: 'Wave 22 SDK Merchant FX Checkout (Artisan Lunch Bowl)'
+  });
+  assert.strictEqual(sdkFx.ok, true, 'checkoutMerchantFx must return ok: true');
+  assert.strictEqual(sdkFx.buyer, '@citizen');
+  assert.strictEqual(sdkFx.merchant, '@sprig');
+  assert.strictEqual(sdkFx.amountVlr, 20.0);
+  assert(sdkFx.fxSplit.usdAmount > 0, 'FX checkout must allocate USD portion');
+  assert(sdkFx.fxSplit.vaultStakeVlr > 0, 'FX checkout must allocate vault portion');
+  assert(sdkFx.fxSplit.liquidVlr > 0, 'FX checkout must allocate liquid VLR portion');
+  assert.strictEqual(sdkFx.fxBlock.type, 'MERCHANT_FX_SETTLE');
+  assert.strictEqual(sdkFx.fxBlock.signatureValid, true);
+  assert.strictEqual(sdkFx.fxBlock.quorumCertificate.status, 'FINALIZED_BFT');
+  assert.strictEqual(sdkFx.fxBlock.quorumCertificate.approvals, 5);
+
+  // 1d. VaelorPay.createProtectedEscrow
+  const sdkEscrow = await VaelorPay.createProtectedEscrow({
+    buyer: '@citizen',
+    merchant: '@hatch',
+    amountVlr: 25.0,
+    itemTitle: 'Wave 22 SDK Hardware Order #4821',
+    autoReleaseHours: 48
+  });
+  assert.strictEqual(sdkEscrow.ok, true, 'createProtectedEscrow must return ok: true');
+  assert(sdkEscrow.escrowId.startsWith('esc_'), 'Escrow ID must start with esc_');
+  assert.strictEqual(sdkEscrow.status, 'LOCKED');
+  assert.strictEqual(sdkEscrow.amountVlr, 25.0);
+  assert.strictEqual(sdkEscrow.block.type, 'ESCROW_CREATE');
+  assert.strictEqual(sdkEscrow.block.signatureValid, true);
+  assert.strictEqual(sdkEscrow.block.quorumCertificate.approvals, 5);
+
+  // 1e. VaelorPay.resolveProtectedEscrow
+  const sdkEscrowResolve = await VaelorPay.resolveProtectedEscrow({
+    escrowId: sdkEscrow.escrowId,
+    resolutionType: 'RELEASE'
+  });
+  assert.strictEqual(sdkEscrowResolve.ok, true, 'resolveProtectedEscrow must return ok: true');
+  assert.strictEqual(sdkEscrowResolve.resolutionType, 'RELEASE');
+  assert.strictEqual(sdkEscrowResolve.status, 'RELEASED');
+  assert.strictEqual(sdkEscrowResolve.merchantAmountVlr, 25.0);
+  assert.strictEqual(sdkEscrowResolve.buyerRefundVlr, 0);
+  assert(sdkEscrowResolve.cashbackVlr > 0, 'Buyer must receive dynamic loyalty cashback rebate');
+  assert.strictEqual(sdkEscrowResolve.block.type, 'ESCROW_RESOLVE');
+  assert.strictEqual(sdkEscrowResolve.block.signatureValid, true);
+  assert.strictEqual(sdkEscrowResolve.block.quorumCertificate.approvals, 5);
+
+  // 1f. VaelorPay.callMcpTool
+  const sdkMcpStatus = await VaelorPay.callMcpTool('vaelor_network_status', {});
+  assert.strictEqual(sdkMcpStatus.ok, true, 'callMcpTool must return ok: true');
+  assert.strictEqual(sdkMcpStatus.tool, 'vaelor_network_status');
+  assert.strictEqual(sdkMcpStatus.result.protocol, 'Vaelor Account-Lattice L1');
+  assert.strictEqual(sdkMcpStatus.result.consensus.bftThreshold, 4);
+
+  const sdkMcpBal = await VaelorPay.callMcpTool('vaelor_account_balance', { handle: '@neal' });
+  assert.strictEqual(sdkMcpBal.ok, true);
+  assert.strictEqual(sdkMcpBal.result.handle, '@neal');
+  assert(sdkMcpBal.result.liquidBalanceVlr > 0);
+
+  // 2. High-Throughput Multi-Account DAG Stress Benchmark (50 rapid operations)
+  console.log('Executing 50-operation multi-account DAG stress benchmark across 5 accounts...');
+  const stressBlocks = [];
+  let totalFinalityMs = 0;
+  let totalQuorumLatencyMs = 0;
+
+  // Track balance conservation for feeless transfer slice (20 operations)
+  let preTransferTotalVael = 0;
+  for (const h of benchmarkParticipants) {
+    preTransferTotalVael += nodeEscrowReloaded.resolveAccount(h).balanceVael;
+  }
+
+  // Slice 1: 20 rapid feeless transfers
+  for (let i = 0; i < 20; i++) {
+    const from = benchmarkParticipants[i % benchmarkParticipants.length];
+    const to = benchmarkParticipants[(i + 1) % benchmarkParticipants.length];
+    const amount = 10.0 + (i * 0.5);
+    const tx = nodeEscrowReloaded.transfer({ from, to, amountVlr: amount, memo: `Stress Feeless Transfer #${i + 1}` });
+    stressBlocks.push(tx.sendBlock, tx.receiveBlock);
+  }
+
+  let postTransferTotalVael = 0;
+  for (const h of benchmarkParticipants) {
+    postTransferTotalVael += nodeEscrowReloaded.resolveAccount(h).balanceVael;
+  }
+  // Invariant 1: Exact mathematical integer balance conservation across pure feeless transfers
+  assert.strictEqual(
+    postTransferTotalVael,
+    preTransferTotalVael,
+    `Exact feeless transfer balance conservation must be 100% (before: ${preTransferTotalVael}, after: ${postTransferTotalVael})`
+  );
+
+  // Slice 2: 15 rapid Merchant FX Settlements
+  const merchants = ['@sprig', '@zoth', '@hatch'];
+  for (let i = 0; i < 15; i++) {
+    const buyer = benchmarkParticipants[i % benchmarkParticipants.length];
+    const merchant = merchants[i % merchants.length];
+    const amount = 12.0 + i;
+    const fxRes = nodeEscrowReloaded.executeMerchantFxCheckout(buyer, merchant, amount, `Stress Merchant FX #${i + 1}`);
+    stressBlocks.push(fxRes.fxBlock);
+  }
+
+  // Slice 3: 15 rapid Zero-Penalty Protected Escrows (Create + Resolve with alternating RELEASE / SPLIT)
+  for (let i = 0; i < 15; i++) {
+    const buyer = benchmarkParticipants[i % benchmarkParticipants.length];
+    const merchant = benchmarkParticipants[(i + 2) % benchmarkParticipants.length];
+    const amount = 15.0 + i;
+    const createRes = nodeEscrowReloaded.createProtectedEscrow(buyer, merchant, amount, `Stress Escrow #${i + 1}`, 48);
+    stressBlocks.push(createRes.block);
+
+    const isRelease = (i % 2 === 0);
+    const relRes = nodeEscrowReloaded.resolveProtectedEscrow(
+      createRes.escrowId,
+      isRelease ? 'RELEASE' : 'SPLIT',
+      isRelease ? 0 : 50
+    );
+    stressBlocks.push(relRes.block);
+  }
+
+  // 3. Cryptographic Invariants & Benchmark Metrics Verification
+  assert.strictEqual(stressBlocks.length, 85, '50 stress operations must mint exactly 85 BFT-attested blocks');
+
+  for (const b of stressBlocks) {
+    assert.strictEqual(b.signatureValid, true, 'Block Ed25519 micro-work signature must be cryptographically valid');
+    assert(b.quorumCertificate, 'Block must include BFT Quorum Certificate');
+    assert.strictEqual(b.quorumCertificate.status, 'FINALIZED_BFT', 'Block must achieve FINALIZED_BFT status');
+    assert.strictEqual(b.quorumCertificate.approvals, 5, 'Block must achieve 5/5 validator quorum approvals');
+    assert.strictEqual(b.quorumCertificate.validatorSignatures.length, 5, 'Must contain 5 distinct validator signatures');
+
+    totalFinalityMs += (b.finalityMs || 0);
+    totalQuorumLatencyMs += (b.quorumCertificate.aggregateLatencyMs || 0);
+  }
+
+  const avgFinalityMs = totalFinalityMs / stressBlocks.length;
+  const avgQuorumLatencyMs = totalQuorumLatencyMs / stressBlocks.length;
+
+  console.log(`Stress Benchmark Results:`);
+  console.log(`  - Total Blocks Attested: ${stressBlocks.length}`);
+  console.log(`  - Average Block Finality: ${avgFinalityMs.toFixed(2)} ms (SLA requirement: < 20.0 ms)`);
+  console.log(`  - Average BFT Quorum Latency: ${avgQuorumLatencyMs.toFixed(2)} ms (SLA requirement: < 20.0 ms)`);
+  console.log(`  - Quorum Approval Rate: 100% (5/5 validators on every single block)`);
+  console.log(`  - Feeless Transfer Balance Conservation: 100.000000% exact atomic integer precision`);
+
+  assert(avgFinalityMs < 20.0, `Average block finality (${avgFinalityMs.toFixed(2)}ms) must be strictly < 20ms`);
+  assert(avgQuorumLatencyMs < 20.0, `Average BFT quorum latency (${avgQuorumLatencyMs.toFixed(2)}ms) must be strictly < 20ms`);
+
+  // 4. State Persistence Verification for Benchmark State
+  const nodeBenchReloaded = new VaelorLatticeNode(tmpFile);
+  const snapFinal = nodeBenchReloaded.getNetworkSnapshot();
+  assert(snapFinal.totalBlocks > 100, 'Snapshot must contain all blocks from stress test');
+  assert(snapFinal.escrows.length >= 18, 'Snapshot must track all created protected escrows');
+  assert(snapFinal.totalFxSettlementsCount >= 18, 'Snapshot must track all merchant FX checkouts');
+
   if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-  console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 13-Tool MCP Server, vaelor-cli, Creator Feeless Tip Jars, Loyalty Multiplier Tiers, Multi-Currency Merchant FX & Zero-Penalty Protected Escrows tests PASSED (28/28)!');
+  console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 13-Tool MCP Server, vaelor-cli, Creator Feeless Tip Jars, Loyalty Multiplier Tiers, Multi-Currency Merchant FX, Zero-Penalty Protected Escrows & 28-Feature SDK DAG Stress Benchmark tests PASSED (29/29)!');
 })().catch((err) => {
   console.error('Test Suite Failed:', err);
   if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);

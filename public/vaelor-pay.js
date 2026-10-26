@@ -538,6 +538,157 @@
         throw new Error(data.error || 'Failed to open real-time payment stream');
       }
       return data;
+    },
+
+    setLocalNode(node) {
+      this.localNode = node;
+      return this;
+    },
+
+    async sendCreatorTip(options = {}) {
+      const from = this.normalizeHandle(options.from || '@citizen');
+      const creator = this.normalizeHandle(options.creator || '@sprig');
+      const amount = Number(options.amountVlr !== undefined ? options.amountVlr : (options.amount || 10.0));
+      const message = options.message || 'Supporting sovereign open-source computing!';
+      const projectSlug = options.projectSlug || 'zoth-os';
+
+      if (options.localNode || this.localNode) {
+        const node = options.localNode || this.localNode;
+        const res = node.sendCreatorTip({ from, creator, amount, message, projectSlug });
+        return { ok: true, ...res, snapshot: node.getNetworkSnapshot() };
+      }
+
+      const endpoint = (options.rpcEndpoint || this.rpcEndpoint || 'http://127.0.0.1:8140').replace(/\/+$/, '');
+      const res = await fetch(`${endpoint}/api/tips/send`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from, creator, amount, message, projectSlug })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Failed to send creator tip');
+      }
+      return data;
+    },
+
+    async checkoutMerchantFx(options = {}) {
+      const buyer = this.normalizeHandle(options.buyer || options.from || '@citizen');
+      const merchant = this.normalizeHandle(options.merchant || options.to || '@sprig');
+      const amount = Number(options.amountVlr !== undefined ? options.amountVlr : (options.amount || 25.0));
+      const memo = options.memo || 'Multi-Currency Merchant FX Checkout';
+
+      if (options.localNode || this.localNode) {
+        const node = options.localNode || this.localNode;
+        const res = node.executeMerchantFxCheckout(buyer, merchant, amount, memo);
+        return { ok: true, ...res, snapshot: node.getNetworkSnapshot() };
+      }
+
+      const endpoint = (options.rpcEndpoint || this.rpcEndpoint || 'http://127.0.0.1:8140').replace(/\/+$/, '');
+      const res = await fetch(`${endpoint}/api/merchant-fx/checkout`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ buyer, merchant, amount, memo })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Failed to execute merchant FX checkout');
+      }
+      return data;
+    },
+
+    async createProtectedEscrow(options = {}) {
+      const buyer = this.normalizeHandle(options.buyer || options.from || '@citizen');
+      const merchant = this.normalizeHandle(options.merchant || options.to || '@sprig');
+      const amountVlr = Number(options.amountVlr !== undefined ? options.amountVlr : (options.amount || 25.0));
+      const itemTitle = options.itemTitle || options.title || options.memo || 'Hardware Order';
+      const autoReleaseHours = Number(options.autoReleaseHours || options.protectionHours || 72);
+
+      if (options.localNode || this.localNode) {
+        const node = options.localNode || this.localNode;
+        const res = node.createProtectedEscrow(buyer, merchant, amountVlr, itemTitle, autoReleaseHours);
+        return { ok: true, ...res, snapshot: node.getNetworkSnapshot() };
+      }
+
+      const endpoint = (options.rpcEndpoint || this.rpcEndpoint || 'http://127.0.0.1:8140').replace(/\/+$/, '');
+      const res = await fetch(`${endpoint}/api/escrows/create`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ buyer, merchant, amountVlr, itemTitle, autoReleaseHours })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Failed to create protected escrow');
+      }
+      return data;
+    },
+
+    async resolveProtectedEscrow(options = {}) {
+      const escrowId = String(options.escrowId || options.id || '').trim();
+      const resolutionType = String(options.resolutionType || options.action || 'RELEASE').toUpperCase();
+      const refundPct = Number(options.refundPct !== undefined ? options.refundPct : (resolutionType === 'REFUND' ? 100 : resolutionType === 'SPLIT' ? 50 : 0));
+
+      if (options.localNode || this.localNode) {
+        const node = options.localNode || this.localNode;
+        const res = node.resolveProtectedEscrow(escrowId, resolutionType, refundPct);
+        return { ok: true, ...res, snapshot: node.getNetworkSnapshot() };
+      }
+
+      const endpoint = (options.rpcEndpoint || this.rpcEndpoint || 'http://127.0.0.1:8140').replace(/\/+$/, '');
+      const res = await fetch(`${endpoint}/api/escrows/resolve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ escrowId, resolutionType, refundPct })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Failed to resolve protected escrow');
+      }
+      return data;
+    },
+
+    async getLoyaltyProfile(handle = '@citizen', options = {}) {
+      const clean = this.normalizeHandle(handle || '@citizen');
+
+      if (options.localNode || this.localNode) {
+        const node = options.localNode || this.localNode;
+        const profile = node.getLoyaltyProfile(clean);
+        return { ok: true, handle: clean, profile, snapshot: node.getNetworkSnapshot() };
+      }
+
+      const endpoint = (options.rpcEndpoint || this.rpcEndpoint || 'http://127.0.0.1:8140').replace(/\/+$/, '');
+      const res = await fetch(`${endpoint}/api/loyalty/${encodeURIComponent(clean)}`);
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || `Failed to fetch loyalty profile for ${clean}`);
+      }
+      return data;
+    },
+
+    async callMcpTool(tool, args = {}, options = {}) {
+      const toolName = typeof tool === 'object' ? (tool.tool || tool.name) : tool;
+      const toolArgs = typeof tool === 'object' ? (tool.arguments || tool.args || args) : args;
+
+      if (options.localNode || this.localNode) {
+        const node = options.localNode || this.localNode;
+        if (typeof require !== 'undefined') {
+          const path = require('path');
+          const mcpModule = require(path.join(__dirname, '..', 'src', 'mcp', 'vaelor_mcp'));
+          const toolResult = mcpModule.executeTool(node, toolName, toolArgs);
+          return { ok: true, tool: toolName, result: toolResult, snapshot: node.getNetworkSnapshot() };
+        }
+      }
+
+      const endpoint = (options.rpcEndpoint || this.rpcEndpoint || 'http://127.0.0.1:8140').replace(/\/+$/, '');
+      const res = await fetch(`${endpoint}/api/mcp/call`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tool: toolName, arguments: toolArgs })
+      });
+      const data = await res.json();
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || `Failed to execute MCP tool "${toolName}"`);
+      }
+      return data;
     }
   };
 
