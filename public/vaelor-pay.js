@@ -333,6 +333,211 @@
       modal.addEventListener('click', (e) => {
         if (e.target === modal) modal.remove();
       });
+    },
+
+    rpcEndpoint: (typeof window !== 'undefined' && window.location && window.location.origin) ? window.location.origin : 'http://127.0.0.1:8140',
+
+    setRpcEndpoint(endpoint) {
+      if (endpoint) this.rpcEndpoint = endpoint.replace(/\/+$/, '');
+    },
+
+    levenshtein(a, b) {
+      if (a === b) return 0;
+      if (!a.length) return b.length;
+      if (!b.length) return a.length;
+      const matrix = [];
+      for (let i = 0; i <= b.length; i++) matrix[i] = [i];
+      for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
+      for (let i = 1; i <= b.length; i++) {
+        for (let j = 1; j <= a.length; j++) {
+          if (b.charAt(i - 1) === a.charAt(j - 1)) {
+            matrix[i][j] = matrix[i - 1][j - 1];
+          } else {
+            matrix[i][j] = Math.min(
+              matrix[i - 1][j - 1] + 1,
+              matrix[i][j - 1] + 1,
+              matrix[i - 1][j] + 1
+            );
+          }
+        }
+      }
+      return matrix[b.length][a.length];
+    },
+
+    normalizeHomoglyphs(str) {
+      if (!str) return '';
+      let s = str.toLowerCase();
+      s = s.replace(/rn/g, 'm').replace(/vv/g, 'w').replace(/cl/g, 'd');
+      const map = {
+        '0': 'o', '1': 'l', '!': 'l', '|': 'l', 'i': 'l',
+        '3': 'e', '4': 'a', '@': 'a', '5': 's', '$': 's',
+        '8': 'b', '9': 'g', 'q': 'g', 'u': 'v'
+      };
+      let out = '';
+      for (let i = 0; i < s.length; i++) {
+        const ch = s[i];
+        out += map[ch] !== undefined ? map[ch] : ch;
+      }
+      return out;
+    },
+
+    async verifyHandle(handle, rpcEndpoint = null) {
+      const clean = this.normalizeHandle(handle);
+      if (!clean) throw new Error('Handle cannot be empty');
+      const endpoint = (rpcEndpoint || this.rpcEndpoint || 'http://127.0.0.1:8140').replace(/\/+$/, '');
+
+      try {
+        const res = await fetch(`${endpoint}/api/directory/check/${encodeURIComponent(clean)}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.safety) {
+            return {
+              ok: data.ok,
+              handle: data.handle || clean,
+              safe: data.safety.safe,
+              isVerified: data.safety.isVerified,
+              riskLevel: data.safety.riskLevel,
+              warning: data.safety.warning || null,
+              suggestedHandle: data.safety.suggestedHandle || null,
+              displayName: data.safety.name,
+              domain: data.safety.domain,
+              trustScore: data.safety.trustScore,
+              safety: data.safety,
+              snapshot: data.snapshot
+            };
+          }
+          return data;
+        }
+      } catch (e) {
+        // Fallback to offline verification against known verified registry
+      }
+
+      // Offline Homoglyph & Levenshtein Fallback
+      const KNOWN_VERIFIED = [
+        { handle: '@neal', name: 'Neal Frazier Tech (@1nc0gn30)', domain: 'nealfrazier.tech', trustScore: 99 },
+        { handle: '@zoth', name: 'Zoth Studio & ZothOS AI Engine', domain: 'zoth.nullai.tech', trustScore: 99 },
+        { handle: '@sprig', name: 'Sprig Kitchen • 757 Local Merchant', domain: 'sprig.757tech.pro', trustScore: 97 },
+        { handle: '@treasury', name: 'Vaelor Sovereign Treasury Reserve', domain: 'vaelor.nullai.tech', trustScore: 100 },
+        { handle: '@citizen', name: 'Verified Citizen Testbed', domain: 'demo.vaelor.nullai.tech', trustScore: 92 }
+      ];
+
+      const sTarget = clean.replace(/^@+/, '');
+      const hTarget = this.normalizeHomoglyphs(sTarget);
+
+      const exact = KNOWN_VERIFIED.find((d) => d.handle.toLowerCase() === clean.toLowerCase());
+      if (exact) {
+        return {
+          ok: true,
+          safe: true,
+          isVerified: true,
+          riskLevel: 'VERIFIED_SAFE',
+          handle: exact.handle,
+          displayName: exact.name,
+          domain: exact.domain,
+          trustScore: exact.trustScore,
+          message: `Verified sovereign entity bound to official domain ${exact.domain}`
+        };
+      }
+
+      for (const d of KNOWN_VERIFIED) {
+        const sVer = d.handle.replace(/^@+/, '').toLowerCase();
+        const hVer = this.normalizeHomoglyphs(sVer);
+        const isHomoglyphMatch = (hTarget === hVer);
+        const rawDist = this.levenshtein(sTarget, sVer);
+        const homoDist = this.levenshtein(hTarget, hVer);
+
+        if (isHomoglyphMatch || rawDist === 1 || (homoDist === 1 && sTarget.length >= 3)) {
+          return {
+            ok: true,
+            safe: false,
+            isVerified: false,
+            riskLevel: 'HIGH_LOOKALIKE_RISK',
+            warning: `Lookalike handle detected! Did you mean verified handle ${d.handle}?`,
+            suggestedHandle: d.handle,
+            suggestedName: d.name,
+            suggestedDomain: d.domain,
+            attackType: isHomoglyphMatch ? 'HOMOGLYPH_SUBSTITUTION' : 'TYPOSQUAT_DISTANCE_1',
+            trustScore: 10
+          };
+        }
+      }
+
+      return {
+        ok: true,
+        safe: true,
+        isVerified: false,
+        riskLevel: 'UNVERIFIED_COMMUNITY',
+        handle: clean,
+        warning: 'Handle is not in the verified merchant registry, but no lookalike risk detected.',
+        trustScore: 70
+      };
+    },
+
+    async createSmartReceipt(options = {}) {
+      const endpoint = (options.rpcEndpoint || this.rpcEndpoint || 'http://127.0.0.1:8140').replace(/\/+$/, '');
+      const payload = {
+        buyer: this.normalizeHandle(options.buyer || '@citizen'),
+        merchant: this.normalizeHandle(options.merchant || options.seller || '@sprig'),
+        items: Array.isArray(options.items) && options.items.length ? options.items : [{ name: options.itemName || 'Product Order', qty: 1, unitPrice: Number(options.amount || 19.0) }],
+        category: options.category || 'Retail & POS',
+        warrantyDays: options.warrantyDays !== undefined ? options.warrantyDays : 365,
+        memo: options.memo || 'Vaelor Smart POS Receipt (Instant Cashback & Cryptographic Attestation)',
+        cashbackBps: options.cashbackBps !== undefined ? options.cashbackBps : 250
+      };
+
+      const res = await fetch(`${endpoint}/api/receipts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Failed to generate Smart Receipt');
+      }
+      return data;
+    },
+
+    async checkoutBnpl(options = {}) {
+      const endpoint = (options.rpcEndpoint || this.rpcEndpoint || 'http://127.0.0.1:8140').replace(/\/+$/, '');
+      const payload = {
+        handle: this.normalizeHandle(options.handle || options.buyer || '@citizen'),
+        amount: Number(options.amount || 25.0),
+        recipient: this.normalizeHandle(options.recipient || options.merchant || '@sprig'),
+        memo: options.memo || '30-Day 0% APR Buy-Now-Pay-Later Checkout'
+      };
+
+      const res = await fetch(`${endpoint}/api/credit/draw`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Failed to process 0% APR BNPL checkout');
+      }
+      return data;
+    },
+
+    async createStream(options = {}) {
+      const endpoint = (options.rpcEndpoint || this.rpcEndpoint || 'http://127.0.0.1:8140').replace(/\/+$/, '');
+      const payload = {
+        sender: this.normalizeHandle(options.sender || '@citizen'),
+        recipient: this.normalizeHandle(options.recipient || '@zoth'),
+        totalAmount: Number(options.totalAmount || options.amount || 50.0),
+        durationSeconds: Number(options.durationSeconds || options.duration || 3600),
+        memo: options.memo || 'Continuous Per-Second Inference Streaming Meter'
+      };
+
+      const res = await fetch(`${endpoint}/api/streams`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Failed to open real-time payment stream');
+      }
+      return data;
     }
   };
 

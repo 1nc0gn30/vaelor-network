@@ -1555,5 +1555,128 @@ assert(snapAfterCredit.totalCreditLimitVlr > 0, 'Snapshot must report positive t
 assert(snapAfterCredit.totalCreditDrawsCount >= 1, 'Snapshot must report totalCreditDrawsCount >= 1');
 assert(snapAfterCredit.totalCreditRepayCount >= 1, 'Snapshot must report totalCreditRepayCount >= 1');
 
-if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance & 0% APR Revolving Credit Line tests PASSED!');
+// ==========================================
+// FEATURE 23: Drop-In 1-Line Merchant POS SDK (VaelorPay) & Payment Infrastructure
+// ==========================================
+(async () => {
+  console.log('Testing Feature 23: Drop-In 1-Line Merchant POS SDK (VaelorPay)...');
+  const VaelorPay = require('../public/vaelor-pay.js');
+  assert(VaelorPay, 'VaelorPay module must export successfully');
+  assert.strictEqual(typeof VaelorPay.createPaymentUri, 'function');
+  assert.strictEqual(typeof VaelorPay.parsePaymentUri, 'function');
+  assert.strictEqual(typeof VaelorPay.generateQrSvg, 'function');
+  assert.strictEqual(typeof VaelorPay.verifyHandle, 'function');
+  assert.strictEqual(typeof VaelorPay.createSmartReceipt, 'function');
+  assert.strictEqual(typeof VaelorPay.checkoutBnpl, 'function');
+  assert.strictEqual(typeof VaelorPay.createStream, 'function');
+
+  // 1. Payment URI Creation & Round-Trip Parsing
+  const paymentUriObj = VaelorPay.createPaymentUri({
+    to: '@sprig',
+    amount: 19.5,
+    memo: 'Farm-to-Table Lunch Bowl',
+    protectedHours: 48,
+    invoiceId: 'inv_lunch_482'
+  });
+  assert(paymentUriObj.uri.startsWith('vaelor://pay?'), 'Payment URI must start with vaelor://pay?');
+  assert(paymentUriObj.uri.includes('to=%40sprig') || paymentUriObj.uri.includes('to=@sprig'), 'Payment URI must contain merchant');
+  assert(paymentUriObj.uri.includes('amount=19.50'), 'Payment URI must format amount');
+  assert(paymentUriObj.uri.includes('protected=48h'), 'Payment URI must format protection escrow window');
+  assert(paymentUriObj.embedSnippet.includes('<script src='), 'Payment URI must provide 1-line HTML embed snippet');
+
+  const parsed = VaelorPay.parsePaymentUri(paymentUriObj.uri);
+  assert.strictEqual(parsed.to, '@sprig');
+  assert.strictEqual(parsed.amount, 19.5);
+  assert.strictEqual(parsed.memo, 'Farm-to-Table Lunch Bowl');
+  assert.strictEqual(parsed.protectedHours, 48);
+  assert.strictEqual(parsed.invoiceId, 'inv_lunch_482');
+
+  // 2. Pure Vector QR Code SVG Generation
+  const qrSvg = VaelorPay.generateQrSvg(paymentUriObj.uri, 220);
+  assert(typeof qrSvg === 'string', 'QR output must be a string');
+  assert(qrSvg.startsWith('<svg'), 'QR code must be SVG format');
+  assert(qrSvg.includes('viewBox="0 0 220 220"'), 'QR code must match requested size');
+  assert(qrSvg.includes('◈'), 'QR code center emblem must contain ◈');
+
+  // 3. Handle Verification & Offline Levenshtein / Homoglyph Phishing Guard
+  // Test 3a: Exact verified merchant check
+  const exactCheck = await VaelorPay.verifyHandle('@sprig');
+  assert.strictEqual(exactCheck.ok, true);
+  assert.strictEqual(exactCheck.safe, true);
+  assert.strictEqual(exactCheck.isVerified, true);
+  assert.strictEqual(exactCheck.riskLevel, 'VERIFIED_SAFE');
+
+  // Test 3b: Homoglyph typosquatting phishing attack detection
+  const phishingCheck = await VaelorPay.verifyHandle('@spr1g');
+  assert.strictEqual(phishingCheck.ok, true);
+  assert.strictEqual(phishingCheck.safe, false);
+  assert.strictEqual(phishingCheck.riskLevel, 'HIGH_LOOKALIKE_RISK');
+  assert.strictEqual(phishingCheck.suggestedHandle, '@sprig');
+  assert(phishingCheck.warning.includes('Lookalike handle detected'));
+
+  // Test 3c: Typosquatting single-edit distance
+  const nealTypoCheck = await VaelorPay.verifyHandle('@neall');
+  assert.strictEqual(nealTypoCheck.ok, true);
+  assert.strictEqual(nealTypoCheck.safe, false);
+  assert.strictEqual(nealTypoCheck.riskLevel, 'HIGH_LOOKALIKE_RISK');
+  assert.strictEqual(nealTypoCheck.suggestedHandle, '@neal');
+
+  // Test 3d: Normal unknown community handle
+  const unknownCheck = await VaelorPay.verifyHandle('@alice_wonderland');
+  assert.strictEqual(unknownCheck.ok, true);
+  assert.strictEqual(unknownCheck.safe, true);
+  assert.strictEqual(unknownCheck.isVerified, false);
+  assert.strictEqual(unknownCheck.riskLevel, 'UNVERIFIED_COMMUNITY');
+
+  // 4. SDK Cryptographic Itemized Smart Receipt Minting
+  const receiptRes = await VaelorPay.createSmartReceipt({
+    buyer: '@citizen',
+    merchant: '@sprig',
+    items: [
+      { name: 'Organic Matcha Latte', qty: 2, unitPrice: 6.5 },
+      { name: 'Gluten-Free Almond Croissant', qty: 1, unitPrice: 7.0 }
+    ],
+    category: 'Food & Dining',
+    warrantyDays: 90,
+    memo: 'Sprig Afternoon Coffee Break'
+  });
+  assert.strictEqual(receiptRes.ok, true);
+  assert(receiptRes.receipt.id.startsWith('rcp_'));
+  assert.strictEqual(receiptRes.receipt.grossVlr, 20.0);
+  assert.strictEqual(receiptRes.receipt.netVlr, 19.5);
+  assert.strictEqual(receiptRes.receipt.warrantyDays, 90);
+  assert.strictEqual(receiptRes.receipt.items.length, 2);
+
+  // 5. SDK 30-Day 0% APR BNPL Checkout
+  const bnplRes = await VaelorPay.checkoutBnpl({
+    handle: '@citizen',
+    recipient: '@sprig',
+    amount: 14.5,
+    memo: 'Farm-fresh groceries delivery BNPL'
+  });
+  assert.strictEqual(bnplRes.ok, true);
+  assert.strictEqual(bnplRes.drawBlock.type, 'CREDIT_DRAW');
+  assert.strictEqual(bnplRes.drawBlock.signatureValid, true);
+  assert.strictEqual(bnplRes.drawBlock.data.isBnpl, true);
+
+  // 6. SDK Real-Time Money Streaming (<20ms per-second inference meter)
+  const streamRes = await VaelorPay.createStream({
+    sender: '@citizen',
+    recipient: '@zoth',
+    totalAmount: 15.0,
+    durationSeconds: 300,
+    memo: 'SDK AI Inference Metering Session'
+  });
+  assert.strictEqual(streamRes.ok, true);
+  assert(streamRes.stream.id.startsWith('strm_'));
+  assert.strictEqual(streamRes.stream.status, 'ACTIVE');
+  assert.strictEqual(streamRes.stream.totalAmountVlr, 15.0);
+
+  if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
+  console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line & Drop-In Merchant POS SDK tests PASSED!');
+})().catch((err) => {
+  console.error('Test Suite Failed:', err);
+  if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
+  process.exit(1);
+});
+
