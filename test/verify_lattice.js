@@ -1182,5 +1182,138 @@ assert(Array.isArray(snapAfterShield.shieldedTransfers), 'Snapshot must contain 
 assert(snapAfterShield.totalShieldedCount >= 3, 'Snapshot must report totalShieldedCount >= 3');
 assert(snapAfterShield.totalShieldedVolumeVlr >= 365.0, 'Snapshot must report totalShieldedVolumeVlr >= 365');
 
+// =========================================================================
+// Feature #20: Social Group Tabs & Automatic Bill Splitting
+// Instant peer-to-peer bill splitting with mathematical exactness & auto-settle
+// =========================================================================
+console.log('Testing Feature 20: Social Group Tabs & Automatic Bill Splitting...');
+
+// 1. Verify default seeded group tabs on boot
+const seededTabs = nodeReloaded.getGroupTabs();
+assert(Array.isArray(seededTabs), 'getGroupTabs must return an array');
+assert(seededTabs.length >= 2, 'Must have at least 2 default seeded group tabs');
+
+const dinnerTab = seededTabs.find((t) => t.id === 'tab_dinner_sprig_c01');
+assert(dinnerTab, 'tab_dinner_sprig_c01 must exist');
+assert.strictEqual(dinnerTab.status, 'OPEN');
+assert.strictEqual(dinnerTab.organizer, '@neal');
+assert.strictEqual(dinnerTab.merchant, '@sprig');
+assert.strictEqual(dinnerTab.totalAmountVlr, 90.0);
+assert.strictEqual(dinnerTab.totalParticipants, 3);
+assert.strictEqual(dinnerTab.paidCount, 2);
+assert.strictEqual(dinnerTab.paidAmountVlr, 60.0);
+assert.strictEqual(dinnerTab.remainingAmountVlr, 30.0);
+
+const coopTab = seededTabs.find((t) => t.id === 'tab_coop_office_c02');
+assert(coopTab, 'tab_coop_office_c02 must exist');
+assert.strictEqual(coopTab.status, 'SETTLED');
+assert.strictEqual(coopTab.totalAmountVlr, 120.0);
+assert.strictEqual(coopTab.paidCount, 3);
+assert.strictEqual(coopTab.remainingAmountVlr, 0.0);
+
+// 2. Create new group tab with integer vael splitting
+const nealAccBeforeTab = nodeReloaded.resolveAccount('@neal');
+const nealBalBeforeTab = nealAccBeforeTab.balanceVael;
+
+// Tab for 60.0 VLR split across 3 participants: @neal (organizer), @citizen, @test_bakery
+const createTabRes = nodeReloaded.createGroupTab({
+  organizer: '@neal',
+  merchant: '@sprig',
+  title: 'Organic Team Lunch & Coffee Catchup',
+  totalAmount: 60.0,
+  participantHandles: ['@neal', '@citizen', '@test_bakery'],
+  cashbackBps: 250 // 2.5%
+});
+
+assert.strictEqual(createTabRes.ok, true);
+assert(createTabRes.tab.id.startsWith('tab_'));
+assert.strictEqual(createTabRes.tab.totalAmountVlr, 60.0);
+assert.strictEqual(createTabRes.tab.participants.length, 3);
+assert.strictEqual(createTabRes.tab.status, 'OPEN');
+assert.strictEqual(createTabRes.createBlock.type, 'GROUP_TAB_CREATE');
+assert.strictEqual(createTabRes.createBlock.signatureValid, true);
+assert(createTabRes.createBlock.quorumCertificate, 'GROUP_TAB_CREATE must have quorum certificate');
+
+// Check that organizer share (20.0 VLR) was deducted immediately upon creation
+const nealAccAfterTab = nodeReloaded.resolveAccount('@neal');
+assert.strictEqual(nealAccAfterTab.balanceVael, nealBalBeforeTab - Math.round(20.0 * 1_000_000));
+assert.strictEqual(createTabRes.tab.paidCount, 1);
+assert.strictEqual(createTabRes.tab.paidAmountVlr, 20.0);
+assert.strictEqual(createTabRes.tab.remainingAmountVlr, 40.0);
+
+// 3. Second participant (@citizen) pays their share
+const citizenAccBefore = nodeReloaded.resolveAccount('@citizen');
+const citizenBalBefore = citizenAccBefore.balanceVael;
+
+const pay1Res = nodeReloaded.payGroupTabShare({
+  tabId: createTabRes.tab.id,
+  payer: '@citizen'
+});
+
+assert.strictEqual(pay1Res.ok, true);
+assert.strictEqual(pay1Res.autoSettled, false, 'Should not auto-settle yet (1 participant still pending)');
+assert.strictEqual(pay1Res.tab.paidCount, 2);
+assert.strictEqual(pay1Res.tab.status, 'OPEN');
+assert.strictEqual(pay1Res.payBlock.type, 'GROUP_TAB_PAY');
+assert.strictEqual(pay1Res.payBlock.signatureValid, true);
+
+const citizenAccAfter = nodeReloaded.resolveAccount('@citizen');
+assert.strictEqual(citizenAccAfter.balanceVael, citizenBalBefore - Math.round(20.0 * 1_000_000));
+
+// 4. Duplicate payment rejection
+assert.throws(() => {
+  nodeReloaded.payGroupTabShare({
+    tabId: createTabRes.tab.id,
+    payer: '@citizen'
+  });
+}, /already paid/, 'Duplicate share payment must throw error');
+
+// Non-participant payment rejection
+assert.throws(() => {
+  nodeReloaded.payGroupTabShare({
+    tabId: createTabRes.tab.id,
+    payer: '@treasury'
+  });
+}, /not a participant/, 'Non-participant payment must throw error');
+
+// 5. Final participant (@test_bakery) pays their share -> triggers auto-settle to @sprig + instant cashback
+const sprigAccBeforeTab = nodeReloaded.resolveAccount('@sprig');
+const sprigBalBeforeTab = sprigAccBeforeTab.balanceVael;
+
+const pay2Res = nodeReloaded.payGroupTabShare({
+  tabId: createTabRes.tab.id,
+  payer: '@test_bakery'
+});
+
+assert.strictEqual(pay2Res.ok, true);
+assert.strictEqual(pay2Res.autoSettled, true, 'Final payment must trigger auto-settle');
+assert.strictEqual(pay2Res.tab.status, 'SETTLED');
+assert.strictEqual(pay2Res.tab.paidCount, 3);
+assert.strictEqual(pay2Res.tab.remainingAmountVlr, 0.0);
+assert(pay2Res.tab.settleBlockHash, 'Settle block hash must be recorded');
+assert(pay2Res.settleBlock, 'Settle block must exist');
+assert.strictEqual(pay2Res.settleBlock.type, 'GROUP_TAB_SETTLE');
+assert.strictEqual(pay2Res.settleBlock.signatureValid, true);
+assert(pay2Res.cashbackBlocks.length > 0, 'Instant pro-rata cashback blocks must be emitted');
+
+// Merchant balance must be credited full tab total (60.0 VLR)
+const sprigAccAfterTab = nodeReloaded.resolveAccount('@sprig');
+assert.strictEqual(sprigAccAfterTab.balanceVael, sprigBalBeforeTab + Math.round(60.0 * 1_000_000));
+
+// Attempting to pay an already settled tab must fail
+assert.throws(() => {
+  nodeReloaded.payGroupTabShare({
+    tabId: createTabRes.tab.id,
+    payer: '@neal'
+  });
+}, /already settled/, 'Paying already settled tab must fail');
+
+// 6. Network Snapshot Group Tab Metrics
+const snapAfterTabs = nodeReloaded.getNetworkSnapshot();
+assert(Array.isArray(snapAfterTabs.groupTabs), 'Snapshot must contain groupTabs array');
+assert(snapAfterTabs.totalGroupTabsCount >= 3, 'Snapshot must report totalGroupTabsCount >= 3');
+assert(snapAfterTabs.openGroupTabsCount >= 1, 'Snapshot must report openGroupTabsCount >= 1');
+assert(snapAfterTabs.settledGroupTabsCount >= 2, 'Snapshot must report settledGroupTabsCount >= 2');
+
 if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts & Privacy Shielded Transfers tests PASSED!');
+console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers & Social Group Tabs tests PASSED!');

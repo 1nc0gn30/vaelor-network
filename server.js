@@ -897,6 +897,56 @@ const server = http.createServer(async (req, res) => {
         snapshot: node.getNetworkSnapshot()
       });
     }
+
+    // Social Group Tabs & Automatic Bill Splitting with Instant Cashback
+    if (pathname === '/api/grouptabs' && req.method === 'GET') {
+      const parsedUrl = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
+      const handle = parsedUrl.searchParams.get('handle');
+      const groupTabs = node.getGroupTabs(handle);
+      return sendJson(res, 200, {
+        ok: true,
+        count: groupTabs.length,
+        groupTabs,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/grouptabs' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.createGroupTab({
+        organizer: body.organizer || body.fromHandle || body.caller || body.handle,
+        merchant: body.merchant || body.toHandle || body.recipient || '@sprig',
+        title: body.title,
+        totalAmount: body.totalAmount !== undefined ? body.totalAmount : (body.amount !== undefined ? body.amount : body.amountVlr),
+        participantHandles: body.participantHandles || body.participants,
+        cashbackBps: body.cashbackBps
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        tab: result.tab,
+        createBlock: result.createBlock,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    const groupTabPayMatch = pathname.match(/^\/api\/grouptabs\/([^/]+)\/pay$/);
+    if (groupTabPayMatch && req.method === 'POST') {
+      const tabId = decodeURIComponent(groupTabPayMatch[1]);
+      const body = await readJsonBody(req);
+      const result = node.payGroupTabShare({
+        tabId,
+        payer: body.payer || body.handle || body.caller
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        tab: result.tab,
+        payBlock: result.payBlock,
+        autoSettled: result.autoSettled,
+        settleBlock: result.settleBlock,
+        cashbackBlocks: result.cashbackBlocks,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
   } catch (err) {
     return sendJson(res, 400, {
       ok: false,

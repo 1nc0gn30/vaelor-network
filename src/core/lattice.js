@@ -168,6 +168,7 @@ class VaelorLatticeNode {
       merchantReviews: [],   // global list of on-chain reviews
       subaccounts: {},    // subAccountId -> { id, parentHandle, parentAddress, subHandle, label, dailyLimitVlr, dailyLimitVael, spentTodayVael, lastSpendDay, status, allowedCategories, ... }
       shieldedTransfers: {}, // shieldedId -> { id, commitment, fromHandle, toHandle, amountVlr, amountVael, memo, blindingFactor, viewKey, viewKeyHash, ... }
+      groupTabs: {},      // tabId -> { id, title, organizer, merchant, totalAmountVlr, totalVael, cashbackBps, status, participants, ... }
       pouwReceipts: [],   // recent verified Proof-of-Useful-Work receipts
       recentBlocks: []    // global DAG index of latest 150 blocks across all account chains
     };
@@ -414,6 +415,10 @@ class VaelorLatticeNode {
             this._seedShieldedTransfers();
           }
 
+          if (!this.state.groupTabs || Object.keys(this.state.groupTabs).length === 0) {
+            this._seedGroupTabs();
+          }
+
           this._save();
           return;
         }
@@ -641,6 +646,10 @@ class VaelorLatticeNode {
 
     if (!this.state.shieldedTransfers || Object.keys(this.state.shieldedTransfers).length === 0) {
       this._seedShieldedTransfers();
+    }
+
+    if (!this.state.groupTabs || Object.keys(this.state.groupTabs).length === 0) {
+      this._seedGroupTabs();
     }
 
     this._save();
@@ -3859,6 +3868,391 @@ class VaelorLatticeNode {
     return list.map((r) => this.serializeShieldedTransfer(r, true));
   }
 
+  // =========================================================================
+  // Feature #20: Social Group Tabs & Automatic Bill Splitting
+  // Instant peer-to-peer bill splitting with mathematical exactness & auto-settle
+  // =========================================================================
+
+  _seedGroupTabs() {
+    this.state.groupTabs = {};
+
+    try {
+      // 1. Seeded Group Tab 1: Artisan Dinner & Drinks @ Sprig Kitchen (90.00 VLR)
+      // Participants: @neal (PAID), @citizen (PAID), @zoth (PENDING) -> ready for 1-click auto-settle test
+      const id1 = 'tab_dinner_sprig_c01';
+      this.state.groupTabs[id1] = {
+        id: id1,
+        title: 'Artisan Dinner & Drinks @ Sprig Kitchen',
+        organizer: '@neal',
+        merchant: '@sprig',
+        totalAmountVlr: 90.0,
+        totalVael: 90 * VAEL_PER_VLR,
+        cashbackBps: 250,
+        status: 'OPEN',
+        createdAt: new Date(Date.now() - 3600 * 1000 * 2).toISOString(),
+        settledAt: null,
+        settleBlockHash: null,
+        createBlockHash: '000seed_tab_create_sprig01',
+        participants: [
+          {
+            handle: '@neal',
+            shareVlr: 30.0,
+            shareVael: 30 * VAEL_PER_VLR,
+            status: 'PAID',
+            paidAt: new Date(Date.now() - 3600 * 1000 * 2).toISOString()
+          },
+          {
+            handle: '@citizen',
+            shareVlr: 30.0,
+            shareVael: 30 * VAEL_PER_VLR,
+            status: 'PAID',
+            paidAt: new Date(Date.now() - 3600 * 1000).toISOString()
+          },
+          {
+            handle: '@zoth',
+            shareVlr: 30.0,
+            shareVael: 30 * VAEL_PER_VLR,
+            status: 'PENDING',
+            paidAt: null
+          }
+        ]
+      };
+
+      // 2. Seeded Group Tab 2: NullAI Fiber Internet & Cloud Co-Op (120.00 VLR) -> SETTLED
+      const id2 = 'tab_coop_office_c02';
+      this.state.groupTabs[id2] = {
+        id: id2,
+        title: 'NullAI Fiber Internet & Cloud Co-Op',
+        organizer: '@zoth',
+        merchant: '@treasury',
+        totalAmountVlr: 120.0,
+        totalVael: 120 * VAEL_PER_VLR,
+        cashbackBps: 250,
+        status: 'SETTLED',
+        createdAt: new Date(Date.now() - 86400 * 1000 * 2).toISOString(),
+        settledAt: new Date(Date.now() - 86400 * 1000).toISOString(),
+        settleBlockHash: '000seed_tab_settle_coop02',
+        createBlockHash: '000seed_tab_create_coop02',
+        participants: [
+          {
+            handle: '@zoth',
+            shareVlr: 40.0,
+            shareVael: 40 * VAEL_PER_VLR,
+            status: 'PAID',
+            paidAt: new Date(Date.now() - 86400 * 1000 * 2).toISOString()
+          },
+          {
+            handle: '@neal',
+            shareVlr: 40.0,
+            shareVael: 40 * VAEL_PER_VLR,
+            status: 'PAID',
+            paidAt: new Date(Date.now() - 86400 * 1000 * 1.5).toISOString()
+          },
+          {
+            handle: '@citizen',
+            shareVlr: 40.0,
+            shareVael: 40 * VAEL_PER_VLR,
+            status: 'PAID',
+            paidAt: new Date(Date.now() - 86400 * 1000).toISOString()
+          }
+        ]
+      };
+    } catch (e) {}
+  }
+
+  createGroupTab({ organizer, merchant = '@sprig', title, totalAmount, participantHandles, cashbackBps = 250 }) {
+    if (!organizer) throw new Error('Organizer handle is required');
+    if (!title || !String(title).trim()) throw new Error('Group tab title is required');
+    const totalVal = Number(totalAmount);
+    if (!totalVal || isNaN(totalVal) || totalVal <= 0) {
+      throw new Error('Total amount must be greater than 0 VLR');
+    }
+
+    const normOrganizer = this.normalizeHandle(organizer);
+    const organizerAcc = this.resolveAccount(normOrganizer);
+    if (!organizerAcc) {
+      throw new Error(`Organizer account '${normOrganizer}' not found`);
+    }
+
+    const normMerchant = this.normalizeHandle(merchant || '@sprig');
+    let merchantAcc = this.resolveAccount(normMerchant);
+    if (!merchantAcc) {
+      merchantAcc = this.registerAccount({ handle: normMerchant, displayName: normMerchant });
+    }
+
+    // Parse participant handles
+    let parsedHandles = [];
+    if (Array.isArray(participantHandles)) {
+      parsedHandles = participantHandles;
+    } else if (typeof participantHandles === 'string') {
+      parsedHandles = participantHandles.split(/[,;\s]+/).filter(Boolean);
+    }
+    const cleanHandles = [];
+    for (const raw of parsedHandles) {
+      const h = this.normalizeHandle(raw);
+      if (h && h.startsWith('@') && !cleanHandles.includes(h)) {
+        cleanHandles.push(h);
+      }
+    }
+    if (!cleanHandles.includes(normOrganizer)) {
+      cleanHandles.unshift(normOrganizer);
+    }
+    if (cleanHandles.length < 2) {
+      throw new Error('Group tab requires at least 2 unique participants (including organizer)');
+    }
+
+    // Ensure all participant accounts exist
+    for (const h of cleanHandles) {
+      if (!this.resolveAccount(h)) {
+        this.registerAccount({ handle: h, displayName: h, initialGrantVlr: 100 });
+      }
+    }
+
+    const totalVael = Math.round(totalVal * VAEL_PER_VLR);
+    const N = cleanHandles.length;
+    const baseShare = Math.floor(totalVael / N);
+    const rem = totalVael % N;
+
+    const participants = cleanHandles.map((handle, idx) => {
+      const shareVael = baseShare + (idx < rem ? 1 : 0);
+      const isOrganizer = (handle.toLowerCase() === normOrganizer.toLowerCase());
+      return {
+        handle,
+        shareVlr: +(shareVael / VAEL_PER_VLR).toFixed(6),
+        shareVael,
+        status: isOrganizer ? 'PAID' : 'PENDING',
+        paidAt: isOrganizer ? new Date().toISOString() : null
+      };
+    });
+
+    const orgPart = participants.find((p) => p.handle.toLowerCase() === normOrganizer.toLowerCase());
+    if (organizerAcc.balanceVael < orgPart.shareVael) {
+      throw new Error(`Insufficient funds: ${organizerAcc.handle} has ${(organizerAcc.balanceVael / VAEL_PER_VLR).toFixed(4)} VLR, requires ${orgPart.shareVlr} VLR for organizer share`);
+    }
+
+    // Deduct organizer share immediately
+    organizerAcc.balanceVael -= orgPart.shareVael;
+
+    const tabId = 'tab_' + sha256Hex(`${normOrganizer}:${title}:${Date.now()}:${Math.random()}`).slice(0, 16);
+    const cbBps = Number(cashbackBps) !== undefined && !isNaN(Number(cashbackBps)) ? Number(cashbackBps) : 250;
+
+    const createBlock = this._appendAccountBlock(organizerAcc, 'GROUP_TAB_CREATE', {
+      tabId,
+      title: String(title).trim(),
+      organizer: normOrganizer,
+      merchant: normMerchant,
+      totalAmountVlr: +(totalVael / VAEL_PER_VLR).toFixed(6),
+      totalVael,
+      organizerShareVlr: orgPart.shareVlr,
+      organizerShareVael: orgPart.shareVael,
+      participantCount: participants.length,
+      participants: participants.map((p) => ({ handle: p.handle, shareVlr: p.shareVlr, status: p.status })),
+      cashbackBps: cbBps
+    });
+
+    const groupTab = {
+      id: tabId,
+      title: String(title).trim(),
+      organizer: normOrganizer,
+      merchant: normMerchant,
+      totalAmountVlr: +(totalVael / VAEL_PER_VLR).toFixed(6),
+      totalVael,
+      cashbackBps: cbBps,
+      status: 'OPEN',
+      createdAt: new Date().toISOString(),
+      settledAt: null,
+      settleBlockHash: null,
+      createBlockHash: createBlock.hash,
+      participants
+    };
+
+    if (!this.state.groupTabs) this.state.groupTabs = {};
+    this.state.groupTabs[tabId] = groupTab;
+    this._save();
+
+    return {
+      ok: true,
+      tab: this.serializeGroupTab(groupTab),
+      createBlock
+    };
+  }
+
+  payGroupTabShare({ tabId, payer }) {
+    if (!tabId) throw new Error('Group tab ID is required');
+    if (!payer) throw new Error('Payer handle is required');
+
+    if (!this.state.groupTabs || !this.state.groupTabs[tabId]) {
+      throw new Error(`Group tab '${tabId}' not found`);
+    }
+
+    const tab = this.state.groupTabs[tabId];
+    if (tab.status === 'SETTLED') {
+      throw new Error('Group tab is already settled');
+    }
+    if (tab.status !== 'OPEN') {
+      throw new Error(`Group tab cannot be paid: status is ${tab.status}`);
+    }
+
+    const normPayer = this.normalizeHandle(payer);
+    const participant = (tab.participants || []).find((p) => p.handle.toLowerCase() === normPayer.toLowerCase());
+    if (!participant) {
+      throw new Error(`Account '${normPayer}' is not a participant in group tab '${tabId}'`);
+    }
+    if (participant.status === 'PAID') {
+      throw new Error(`Participant '${normPayer}' has already paid their share`);
+    }
+
+    const payerAcc = this.resolveAccount(normPayer);
+    if (!payerAcc) {
+      throw new Error(`Payer account '${normPayer}' not found`);
+    }
+    if (payerAcc.balanceVael < participant.shareVael) {
+      throw new Error(`Insufficient funds: ${normPayer} has ${(payerAcc.balanceVael / VAEL_PER_VLR).toFixed(4)} VLR, requires ${participant.shareVlr} VLR`);
+    }
+
+    // Deduct payer share
+    payerAcc.balanceVael -= participant.shareVael;
+    participant.status = 'PAID';
+    participant.paidAt = new Date().toISOString();
+
+    const payBlock = this._appendAccountBlock(payerAcc, 'GROUP_TAB_PAY', {
+      tabId: tab.id,
+      title: tab.title,
+      organizer: tab.organizer,
+      merchant: tab.merchant,
+      shareVlr: participant.shareVlr,
+      shareVael: participant.shareVael,
+      totalAmountVlr: tab.totalAmountVlr
+    });
+
+    let autoSettled = false;
+    let settleBlock = null;
+    const cashbackBlocks = [];
+
+    const allPaid = tab.participants.every((p) => p.status === 'PAID');
+    if (allPaid) {
+      autoSettled = true;
+      let merchantAcc = this.resolveAccount(tab.merchant);
+      if (!merchantAcc) {
+        merchantAcc = this.registerAccount({ handle: tab.merchant, displayName: tab.merchant });
+      }
+
+      merchantAcc.balanceVael += tab.totalVael;
+      settleBlock = this._appendAccountBlock(merchantAcc, 'GROUP_TAB_SETTLE', {
+        tabId: tab.id,
+        title: tab.title,
+        organizer: tab.organizer,
+        totalAmountVlr: tab.totalAmountVlr,
+        totalVael: tab.totalVael,
+        participantCount: tab.participants.length,
+        cashbackBps: tab.cashbackBps || 250,
+        settledAt: new Date().toISOString()
+      });
+
+      // Instant pro-rata cashback rebate to all participants
+      const cbBps = tab.cashbackBps || 250;
+      const totalCashbackVael = Math.floor((tab.totalVael * cbBps) / 10000);
+      if (totalCashbackVael > 0) {
+        let distributedCbVael = 0;
+        for (let i = 0; i < tab.participants.length; i++) {
+          const p = tab.participants[i];
+          let pCbVael = Math.floor((p.shareVael / tab.totalVael) * totalCashbackVael);
+          if (i === tab.participants.length - 1) {
+            pCbVael = totalCashbackVael - distributedCbVael;
+          }
+          distributedCbVael += pCbVael;
+
+          if (pCbVael > 0) {
+            const pAcc = this.resolveAccount(p.handle);
+            if (pAcc) {
+              pAcc.balanceVael += pCbVael;
+              pAcc.totalCashbackEarnedVael = (pAcc.totalCashbackEarnedVael || 0) + pCbVael;
+              this.state.totalCashbackDistributedVael = (this.state.totalCashbackDistributedVael || 0) + pCbVael;
+              const cbBlock = this._appendAccountBlock(pAcc, 'CASHBACK_REBATE', {
+                sourceGroupTabId: tab.id,
+                cashbackVlr: +(pCbVael / VAEL_PER_VLR).toFixed(6),
+                cashbackBps: cbBps,
+                totalCashbackEarnedVlr: +(pAcc.totalCashbackEarnedVael / VAEL_PER_VLR).toFixed(6),
+                memo: `Instant Group Tab Cashback (${(cbBps / 100).toFixed(1)}% ◈ VLR on '${tab.title}')`
+              });
+              cashbackBlocks.push(cbBlock);
+            }
+          }
+        }
+      }
+
+      tab.status = 'SETTLED';
+      tab.settledAt = new Date().toISOString();
+      tab.settleBlockHash = settleBlock.hash;
+    }
+
+    this._save();
+
+    return {
+      ok: true,
+      tab: this.serializeGroupTab(tab),
+      payBlock,
+      autoSettled,
+      settleBlock,
+      cashbackBlocks
+    };
+  }
+
+  serializeGroupTab(tab) {
+    if (!tab) return null;
+    const participants = (tab.participants || []).map((p) => ({
+      handle: p.handle,
+      shareVlr: p.shareVlr !== undefined ? p.shareVlr : +(p.shareVael / VAEL_PER_VLR).toFixed(6),
+      shareVael: p.shareVael,
+      status: p.status,
+      paidAt: p.paidAt || null
+    }));
+    const paidCount = participants.filter((p) => p.status === 'PAID').length;
+    const totalParticipants = participants.length;
+    const paidAmountVlr = +(participants.filter((p) => p.status === 'PAID').reduce((sum, p) => sum + (p.shareVlr || 0), 0)).toFixed(4);
+    const remainingAmountVlr = Math.max(0, +((tab.totalAmountVlr || 0) - paidAmountVlr).toFixed(4));
+    const percentComplete = totalParticipants > 0 ? Math.round((paidCount / totalParticipants) * 100) : 0;
+
+    return {
+      id: tab.id,
+      title: tab.title,
+      organizer: tab.organizer,
+      merchant: tab.merchant,
+      totalAmountVlr: tab.totalAmountVlr,
+      totalVael: tab.totalVael,
+      cashbackBps: tab.cashbackBps || 250,
+      cashbackPct: +((tab.cashbackBps || 250) / 100).toFixed(2),
+      status: tab.status,
+      createdAt: tab.createdAt,
+      settledAt: tab.settledAt || null,
+      settleBlockHash: tab.settleBlockHash || null,
+      createBlockHash: tab.createBlockHash || null,
+      participants,
+      paidCount,
+      totalParticipants,
+      paidAmountVlr,
+      remainingAmountVlr,
+      percentComplete
+    };
+  }
+
+  getGroupTabs(filterHandle = null) {
+    if (!this.state.groupTabs || Object.keys(this.state.groupTabs).length === 0) {
+      this._seedGroupTabs();
+    }
+    let list = Object.values(this.state.groupTabs);
+    if (filterHandle && filterHandle !== '@all' && filterHandle !== 'ALL') {
+      const norm = this.normalizeHandle(filterHandle);
+      list = list.filter((t) =>
+        t.organizer.toLowerCase() === norm.toLowerCase() ||
+        t.merchant.toLowerCase() === norm.toLowerCase() ||
+        (t.participants || []).some((p) => p.handle.toLowerCase() === norm.toLowerCase())
+      );
+    }
+    list.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    return list.map((t) => this.serializeGroupTab(t));
+  }
+
   serializeAccount(acc) {
     if (!acc) return null;
     return {
@@ -3918,6 +4312,11 @@ class VaelorLatticeNode {
     const totalShieldedCount = shieldedTransfersList.length;
     const totalShieldedVolumeVlr = +(Object.values(this.state.shieldedTransfers || {}).reduce((sum, s) => sum + (s.amountVlr || 0), 0)).toFixed(2);
 
+    const groupTabsList = this.getGroupTabs();
+    const totalGroupTabsCount = groupTabsList.length;
+    const openGroupTabsCount = groupTabsList.filter((t) => t.status === 'OPEN').length;
+    const settledGroupTabsCount = groupTabsList.filter((t) => t.status === 'SETTLED').length;
+
     const totalStakedVael = accountsList.reduce((sum, a) => sum + Math.round((a.stakedBalanceVlr || 0) * VAEL_PER_VLR), 0);
     const totalYieldPaidVael = accountsList.reduce((sum, a) => sum + Math.round((a.totalYieldHarvestedVlr || 0) * VAEL_PER_VLR), 0);
     const activeStakers = accountsList.filter((a) => (a.stakedBalanceVlr || 0) > 0);
@@ -3957,6 +4356,9 @@ class VaelorLatticeNode {
       activeSubAccountsCount,
       totalShieldedCount,
       totalShieldedVolumeVlr,
+      totalGroupTabsCount,
+      openGroupTabsCount,
+      settledGroupTabsCount,
       totalStakedVlr: +(totalStakedVael / VAEL_PER_VLR).toFixed(4),
       totalYieldPaidVlr: +(totalYieldPaidVael / VAEL_PER_VLR).toFixed(4),
       activeStakersCount: activeStakers.length,
@@ -3998,6 +4400,7 @@ class VaelorLatticeNode {
       merchantReviews: (this.state.merchantReviews || []).slice(0, 30),
       subaccounts: subAccountsList,
       shieldedTransfers: shieldedTransfersList,
+      groupTabs: groupTabsList.slice(0, 50),
       bridgeSwaps: bridgeSwapsList.slice(0, 30),
       bridgeRates: this.getBridgeAssetConfig(),
       pouwReceipts: (this.state.pouwReceipts || []).slice(0, 30),

@@ -531,6 +531,9 @@
     .tx-type.SUBACCOUNT_SPEND { background: rgba(52, 211, 153, 0.22); color: #34d399; font-weight: 800; }
     .tx-type.SUBACCOUNT_FREEZE { background: rgba(147, 197, 253, 0.25); color: #93c5fd; font-weight: 700; }
     .tx-type.SHIELDED_SEND { background: rgba(168, 85, 247, 0.22); color: #c084fc; font-weight: 800; }
+    .tx-type.GROUP_TAB_CREATE { background: rgba(245, 158, 11, 0.22); color: #fbbf24; font-weight: 700; }
+    .tx-type.GROUP_TAB_PAY { background: rgba(34, 211, 238, 0.2); color: #22d3ee; font-weight: 700; }
+    .tx-type.GROUP_TAB_SETTLE { background: rgba(52, 211, 153, 0.22); color: #34d399; font-weight: 800; }
     .tx-type.POUW_MINT { background: var(--emerald-soft); color: #34d399; }
     .tx-type.BRIDGE_MINT, .tx-type.BRIDGE_BURN, .tx-type.BRIDGE_SWAP { background: rgba(59, 130, 246, 0.18); color: #60a5fa; }
     .tx-type.KEY_ROTATE, .tx-type.SET_GUARDIANS { background: rgba(236, 72, 153, 0.18); color: #f472b6; }
@@ -1222,6 +1225,102 @@
       margin-top: 12px;
     }
 
+    /* Feature 20: Social Group Tabs & Bill Splitter */
+    .grouptab-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      margin-top: 14px;
+    }
+    .grouptab-card {
+      position: relative;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(20, 30, 48, 0.8) 100%);
+      border: 1px solid rgba(245, 158, 11, 0.28);
+      border-radius: 16px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transition: all 0.25s ease;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+    .grouptab-card::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(circle at 80% 20%, rgba(245, 158, 11, 0.1), transparent 45%);
+      pointer-events: none;
+    }
+    .grouptab-card:hover {
+      border-color: rgba(251, 191, 36, 0.55);
+      transform: translateY(-2px);
+      box-shadow: 0 14px 40px rgba(245, 158, 11, 0.16);
+    }
+    .grouptab-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+    .grouptab-badge.open {
+      background: rgba(34, 211, 238, 0.18);
+      color: #22d3ee;
+      border: 1px solid rgba(34, 211, 238, 0.4);
+    }
+    .grouptab-badge.settled {
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+    .grouptab-progress-bar {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 6px 0;
+    }
+    .grouptab-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #f59e0b, #10b981);
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+    .grouptab-participants-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .grouptab-participant-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-family: var(--font-mono);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .grouptab-participant-pill.paid {
+      background: rgba(16, 185, 129, 0.15);
+      border-color: rgba(52, 211, 153, 0.35);
+      color: #34d399;
+    }
+    .grouptab-participant-pill.pending {
+      background: rgba(245, 158, 11, 0.12);
+      border-color: rgba(251, 191, 36, 0.35);
+      color: #fbbf24;
+    }
+
     footer.site-footer {
       border-top: 1px solid var(--border);
       padding: 24px 0 36px;
@@ -1370,10 +1469,11 @@
       <button class="tab-btn" data-tab="directoryTab" type="button">11. 🔎 Verified Directory &amp; Anti-Phishing</button>
       <button class="tab-btn" data-tab="subaccountsTab" type="button">12. 💳 Team &amp; Agent Sub-Accounts</button>
       <button class="tab-btn" data-tab="shieldedTab" type="button">13. 🕵️ Privacy Shield &amp; View Keys</button>
-      <button class="tab-btn" data-tab="bridgeTab" type="button">14. 🌉 Cross-Chain Bridge</button>
-      <button class="tab-btn" data-tab="consensusTab" type="button">15. 🛡️ 5-Node Quorum &amp; Recovery</button>
-      <button class="tab-btn" data-tab="pouwTab" type="button">16. ⛏️ PoUW Miner</button>
-      <button class="tab-btn" data-tab="sdkTab" type="button">17. 📦 Merchant POS &amp; Node Config</button>
+      <button class="tab-btn" data-tab="grouptabsTab" type="button">14. 🍕 Social Group Tabs &amp; Bill Splitter</button>
+      <button class="tab-btn" data-tab="bridgeTab" type="button">15. 🌉 Cross-Chain Bridge</button>
+      <button class="tab-btn" data-tab="consensusTab" type="button">16. 🛡️ 5-Node Quorum &amp; Recovery</button>
+      <button class="tab-btn" data-tab="pouwTab" type="button">17. ⛏️ PoUW Miner</button>
+      <button class="tab-btn" data-tab="sdkTab" type="button">18. 📦 Merchant POS &amp; Node Config</button>
     </nav>
 
     <!-- TAB 1: @HANDLE PASSKEY WALLET & SEND -->
@@ -2598,7 +2698,96 @@
       </div>
     </section>
 
-    <!-- TAB 14: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
+    <!-- TAB 14: SOCIAL GROUP TABS & AUTOMATIC BILL SPLITTER -->
+    <section id="grouptabsTab" class="tab-panel" style="display:none;">
+      <div class="workstation-grid">
+        <!-- Left: Open Social Group Tab Card -->
+        <div class="card">
+          <h3 style="font-family:var(--font-display);font-size:1.2rem;margin-bottom:6px;">
+            🍕 Open Social Group Tab &amp; Split Bill
+          </h3>
+          <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
+            Solve the real-world Venmo/Splitwise dinner &amp; co-op problem. Evenly splits any bill in integer <code>vael</code> with <strong>zero remainder drift</strong>. When the final participant pays their share, the lattice <strong>automatically settles &amp; sweeps</strong> the full amount to the merchant and distributes <strong>2.5% instant cashback</strong> to all participants!
+          </p>
+
+          <form id="createGroupTabForm">
+            <div class="form-group">
+              <label for="tabOrganizerInput">Organizer @Handle (Your Share Auto-Funded)</label>
+              <input class="input" id="tabOrganizerInput" type="text" value="@neal" placeholder="@neal" required />
+            </div>
+
+            <div class="form-group">
+              <label for="tabTitleInput">Tab Description / Bill Title</label>
+              <input class="input" id="tabTitleInput" type="text" value="Artisan Dinner &amp; Drinks @ Sprig Kitchen" placeholder="Dinner with friends, Fiber Internet, Shared SaaS..." required />
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+              <div class="form-group">
+                <label for="tabTotalAmountInput">Total Bill Amount (◈ VLR)</label>
+                <input class="input" id="tabTotalAmountInput" type="number" step="0.01" min="0.01" value="90.00" required />
+              </div>
+              <div class="form-group">
+                <label for="tabMerchantInput">Merchant / Recipient</label>
+                <input class="input" id="tabMerchantInput" type="text" value="@sprig" placeholder="@sprig" required />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="tabParticipantsInput">Participant @Handles (Comma-Separated, Includes Organizer)</label>
+              <input class="input" id="tabParticipantsInput" type="text" value="@neal, @citizen, @zoth" placeholder="@neal, @citizen, @zoth, @coffee757..." required />
+              <div style="font-size:0.73rem;color:var(--muted);margin-top:4px;">
+                Each participant will be allocated an exact equal share. Remainder vael are cleanly balanced without penny loss.
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="tabCashbackSelect">Automated Settlement Cashback Rebate</label>
+              <select class="input" id="tabCashbackSelect">
+                <option value="250" selected>2.5% Instant Cashback (Default Peer Rebate)</option>
+                <option value="500">5.0% VIP Co-Op Rebate</option>
+                <option value="100">1.0% Basic Rebate</option>
+                <option value="0">0.0% No Cashback</option>
+              </select>
+            </div>
+
+            <button type="submit" class="btn btn-primary" id="createGroupTabBtn" style="width:100%;margin-top:6px;">
+              🍕 Open Social Group Tab &amp; Fund Organizer Share
+            </button>
+          </form>
+
+          <div id="createGroupTabResult" style="margin-top:14px;display:none;"></div>
+        </div>
+
+        <!-- Right: Active & Settled Group Tabs -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <div>
+              <h3 style="font-family:var(--font-display);font-size:1.2rem;margin:0;">
+                Active Group Tabs &amp; Split Ledgers
+              </h3>
+              <div style="font-size:0.78rem;color:var(--muted);">
+                Mathematical peer-to-peer tracking with automated merchant settlement
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="badge" style="background:rgba(34, 211, 238, 0.16);color:#22d3ee;font-size:0.75rem;" id="openGroupTabsBadge">
+                1 Open Tab
+              </span>
+              <span class="badge" style="background:rgba(245, 158, 11, 0.16);color:#fbbf24;font-size:0.75rem;" id="totalGroupTabsBadge">
+                2 Total Tabs
+              </span>
+            </div>
+          </div>
+
+          <!-- Group Tabs Container -->
+          <div id="groupTabsContainer" class="grouptab-grid" style="max-height:600px;overflow-y:auto;padding-right:4px;">
+            <!-- Dynamically populated by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 15: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
     <section id="bridgeTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -2738,7 +2927,7 @@
       </div>
     </section>
 
-    <!-- TAB 8: 5-VALIDATOR BFT QUORUM & SEEDLESS GUARDIAN RECOVERY -->
+    <!-- TAB 16: 5-VALIDATOR BFT QUORUM & SEEDLESS GUARDIAN RECOVERY -->
     <section id="consensusTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <!-- Left: 5-Node Validator Quorum Ring Telemetry & Block Inspector -->
@@ -2874,7 +3063,7 @@
       </div>
     </section>
 
-    <!-- TAB 9: PROOF-OF-USEFUL-WORK (PoUW) MINER -->
+    <!-- TAB 17: PROOF-OF-USEFUL-WORK (PoUW) MINER -->
     <section id="pouwTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -2916,7 +3105,7 @@
       </div>
     </section>
 
-    <!-- TAB 10: MERCHANT POS WIDGET & GENESIS VALIDATOR CONFIG (WITH PRO PAYWALL BLUR) -->
+    <!-- TAB 18: MERCHANT POS WIDGET & GENESIS VALIDATOR CONFIG (WITH PRO PAYWALL BLUR) -->
     <section id="sdkTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -3607,6 +3796,63 @@
             }
             if (parsed.totalShieldedCount === undefined) parsed.totalShieldedCount = parsed.shieldedTransfers.length;
             if (parsed.totalShieldedVolumeVlr === undefined) parsed.totalShieldedVolumeVlr = 325.0;
+            if (!parsed.groupTabs) {
+              parsed.groupTabs = [
+                {
+                  id: 'tab_dinner_sprig_c01',
+                  title: 'Artisan Dinner & Drinks @ Sprig Kitchen',
+                  organizer: '@neal',
+                  merchant: '@sprig',
+                  totalAmountVlr: 90.0,
+                  totalVael: 90000000,
+                  cashbackBps: 250,
+                  cashbackPct: 2.5,
+                  status: 'OPEN',
+                  createdAt: new Date(Date.now() - 3600000 * 2).toISOString(),
+                  settledAt: null,
+                  settleBlockHash: null,
+                  createBlockHash: '000seed_tab_create_sprig01',
+                  participants: [
+                    { handle: '@neal', shareVlr: 30.0, shareVael: 30000000, status: 'PAID', paidAt: new Date(Date.now() - 3600000 * 2).toISOString() },
+                    { handle: '@citizen', shareVlr: 30.0, shareVael: 30000000, status: 'PAID', paidAt: new Date(Date.now() - 3600000 * 1).toISOString() },
+                    { handle: '@zoth', shareVlr: 30.0, shareVael: 30000000, status: 'PENDING', paidAt: null }
+                  ],
+                  paidCount: 2,
+                  totalParticipants: 3,
+                  paidAmountVlr: 60.0,
+                  remainingAmountVlr: 30.0,
+                  percentComplete: 67
+                },
+                {
+                  id: 'tab_coop_office_c02',
+                  title: 'NullAI Fiber Internet & Cloud Co-Op',
+                  organizer: '@zoth',
+                  merchant: '@treasury',
+                  totalAmountVlr: 120.0,
+                  totalVael: 120000000,
+                  cashbackBps: 250,
+                  cashbackPct: 2.5,
+                  status: 'SETTLED',
+                  createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+                  settledAt: new Date(Date.now() - 86400000 * 1).toISOString(),
+                  settleBlockHash: '000seed_tab_settle_coop02',
+                  createBlockHash: '000seed_tab_create_coop02',
+                  participants: [
+                    { handle: '@zoth', shareVlr: 40.0, shareVael: 40000000, status: 'PAID', paidAt: new Date(Date.now() - 86400000 * 2).toISOString() },
+                    { handle: '@neal', shareVlr: 40.0, shareVael: 40000000, status: 'PAID', paidAt: new Date(Date.now() - 86400000 * 1.5).toISOString() },
+                    { handle: '@citizen', shareVlr: 40.0, shareVael: 40000000, status: 'PAID', paidAt: new Date(Date.now() - 86400000 * 1).toISOString() }
+                  ],
+                  paidCount: 3,
+                  totalParticipants: 3,
+                  paidAmountVlr: 120.0,
+                  remainingAmountVlr: 0.0,
+                  percentComplete: 100
+                }
+              ];
+            }
+            if (parsed.totalGroupTabsCount === undefined) parsed.totalGroupTabsCount = parsed.groupTabs.length;
+            if (parsed.openGroupTabsCount === undefined) parsed.openGroupTabsCount = parsed.groupTabs.filter(t => t.status === 'OPEN').length;
+            if (parsed.settledGroupTabsCount === undefined) parsed.settledGroupTabsCount = parsed.groupTabs.filter(t => t.status === 'SETTLED').length;
             if (parsed.totalReceiptsCount === undefined) parsed.totalReceiptsCount = 3;
             if (parsed.totalReceiptsVolumeVlr === undefined) parsed.totalReceiptsVolumeVlr = 134.5;
             if (parsed.activeWarrantiesCount === undefined) parsed.activeWarrantiesCount = 3;
@@ -4125,6 +4371,61 @@
             sendBlockHash: '000shldsendtreasurysprig75c02',
             timestamp: new Date(Date.now() - 3600000 * 6).toISOString(),
             status: 'CONFIRMED'
+          }
+        ],
+        totalGroupTabsCount: 2,
+        openGroupTabsCount: 1,
+        settledGroupTabsCount: 1,
+        groupTabs: [
+          {
+            id: 'tab_dinner_sprig_c01',
+            title: 'Artisan Dinner & Drinks @ Sprig Kitchen',
+            organizer: '@neal',
+            merchant: '@sprig',
+            totalAmountVlr: 90.0,
+            totalVael: 90000000,
+            cashbackBps: 250,
+            cashbackPct: 2.5,
+            status: 'OPEN',
+            createdAt: new Date(Date.now() - 3600000 * 2).toISOString(),
+            settledAt: null,
+            settleBlockHash: null,
+            createBlockHash: '000seed_tab_create_sprig01',
+            participants: [
+              { handle: '@neal', shareVlr: 30.0, shareVael: 30000000, status: 'PAID', paidAt: new Date(Date.now() - 3600000 * 2).toISOString() },
+              { handle: '@citizen', shareVlr: 30.0, shareVael: 30000000, status: 'PAID', paidAt: new Date(Date.now() - 3600000 * 1).toISOString() },
+              { handle: '@zoth', shareVlr: 30.0, shareVael: 30000000, status: 'PENDING', paidAt: null }
+            ],
+            paidCount: 2,
+            totalParticipants: 3,
+            paidAmountVlr: 60.0,
+            remainingAmountVlr: 30.0,
+            percentComplete: 67
+          },
+          {
+            id: 'tab_coop_office_c02',
+            title: 'NullAI Fiber Internet & Cloud Co-Op',
+            organizer: '@zoth',
+            merchant: '@treasury',
+            totalAmountVlr: 120.0,
+            totalVael: 120000000,
+            cashbackBps: 250,
+            cashbackPct: 2.5,
+            status: 'SETTLED',
+            createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+            settledAt: new Date(Date.now() - 86400000 * 1).toISOString(),
+            settleBlockHash: '000seed_tab_settle_coop02',
+            createBlockHash: '000seed_tab_create_coop02',
+            participants: [
+              { handle: '@zoth', shareVlr: 40.0, shareVael: 40000000, status: 'PAID', paidAt: new Date(Date.now() - 86400000 * 2).toISOString() },
+              { handle: '@neal', shareVlr: 40.0, shareVael: 40000000, status: 'PAID', paidAt: new Date(Date.now() - 86400000 * 1.5).toISOString() },
+              { handle: '@citizen', shareVlr: 40.0, shareVael: 40000000, status: 'PAID', paidAt: new Date(Date.now() - 86400000 * 1).toISOString() }
+            ],
+            paidCount: 3,
+            totalParticipants: 3,
+            paidAmountVlr: 120.0,
+            remainingAmountVlr: 0.0,
+            percentComplete: 100
           }
         ]
       };
@@ -5416,6 +5717,197 @@
         };
       }
 
+      // Social Group Tabs & Bill Splitting (Browser Fallback)
+      if (endpoint.startsWith('/api/grouptabs') && !endpoint.includes('/pay') && method === 'GET') {
+        return {
+          ok: true,
+          count: (snap.groupTabs || []).length,
+          groupTabs: snap.groupTabs || [],
+          snapshot: snap
+        };
+      }
+
+      if (endpoint === '/api/grouptabs' && method === 'POST' && body) {
+        const organizer = snap.accounts.find((a) => a.handle.toLowerCase() === (body.organizer || '@neal').toLowerCase()) || snap.accounts[0];
+        const title = body.title || 'Group Tab Bill';
+        const totalAmount = Number(body.totalAmount || body.amount || 0);
+        const merchant = body.merchant || '@sprig';
+        const cbBps = Number(body.cashbackBps) || 250;
+
+        let rawParticipants = Array.isArray(body.participantHandles) ? body.participantHandles : String(body.participantHandles || '').split(/[,;\s]+/);
+        let handles = rawParticipants.map(h => '@' + h.replace(/^@+/, '').trim().toLowerCase()).filter(h => h.length > 1);
+        if (!handles.includes(organizer.handle.toLowerCase())) handles.unshift(organizer.handle.toLowerCase());
+        handles = [...new Set(handles)];
+        if (handles.length < 2) throw new Error('Group tab requires at least 2 participants');
+
+        const N = handles.length;
+        const totalVael = Math.round(totalAmount * 1000000);
+        const baseShareVael = Math.floor(totalVael / N);
+        const remVael = totalVael % N;
+
+        const participants = handles.map((h, idx) => {
+          const shareVael = baseShareVael + (idx < remVael ? 1 : 0);
+          const isOrg = (h === organizer.handle.toLowerCase());
+          return {
+            handle: h,
+            shareVlr: +(shareVael / 1000000).toFixed(6),
+            shareVael,
+            status: isOrg ? 'PAID' : 'PENDING',
+            paidAt: isOrg ? new Date().toISOString() : null
+          };
+        });
+
+        const orgPart = participants.find(p => p.handle === organizer.handle.toLowerCase());
+        if (organizer.balanceVlr < orgPart.shareVlr) throw new Error(`Insufficient funds: ${organizer.handle} needs ${orgPart.shareVlr} VLR`);
+        organizer.balanceVlr = +(organizer.balanceVlr - orgPart.shareVlr).toFixed(4);
+
+        const h = await pseudoSha256(organizer.handle + title + Date.now());
+        const tabId = 'tab_' + h.slice(0, 16);
+        const tab = {
+          id: tabId,
+          title,
+          organizer: organizer.handle,
+          merchant,
+          totalAmountVlr: totalAmount,
+          totalVael,
+          cashbackBps: cbBps,
+          cashbackPct: +(cbBps / 100).toFixed(2),
+          status: 'OPEN',
+          createdAt: new Date().toISOString(),
+          settledAt: null,
+          settleBlockHash: null,
+          createBlockHash: '000' + h.slice(3),
+          participants,
+          paidCount: 1,
+          totalParticipants: N,
+          paidAmountVlr: orgPart.shareVlr,
+          remainingAmountVlr: +(totalAmount - orgPart.shareVlr).toFixed(4),
+          percentComplete: Math.round((1 / N) * 100)
+        };
+
+        if (!snap.groupTabs) snap.groupTabs = [];
+        snap.groupTabs.unshift(tab);
+        snap.totalGroupTabsCount = snap.groupTabs.length;
+        snap.openGroupTabsCount = snap.groupTabs.filter(t => t.status === 'OPEN').length;
+
+        snap.recentBlocks.unshift({
+          hash: '000' + h.slice(3),
+          handle: organizer.handle,
+          type: 'GROUP_TAB_CREATE',
+          height: (organizer.recentChain ? organizer.recentChain.length + 1 : 1),
+          balanceAfterVlr: organizer.balanceVlr,
+          finalityMs: 8.9,
+          data: {
+            tabId,
+            title,
+            merchant,
+            totalAmountVlr: totalAmount,
+            organizerShareVlr: orgPart.shareVlr,
+            participantCount: N,
+            cashbackBps: cbBps
+          },
+          timestamp: new Date().toISOString()
+        });
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, tab, snapshot: snap };
+      }
+
+      const grouptabPayMatch = endpoint.match(/^\/api\/grouptabs\/([^/]+)\/pay$/);
+      if (grouptabPayMatch && method === 'POST') {
+        const tabId = decodeURIComponent(grouptabPayMatch[1]);
+        const tab = (snap.groupTabs || []).find(t => t.id === tabId);
+        if (!tab) throw new Error(`Group tab not found: ${tabId}`);
+        if (tab.status === 'SETTLED') throw new Error('Group tab is already settled');
+
+        const payerHandle = body && (body.payer || body.handle) ? (body.payer || body.handle).toLowerCase() : activeHandle.toLowerCase();
+        let participant = (tab.participants || []).find(p => p.handle.toLowerCase() === payerHandle && p.status === 'PENDING');
+        if (!participant) {
+          participant = (tab.participants || []).find(p => p.status === 'PENDING');
+        }
+        if (!participant) throw new Error('No pending shares in this group tab');
+
+        const payerAcc = snap.accounts.find(a => a.handle.toLowerCase() === participant.handle.toLowerCase()) || snap.accounts[0];
+        if (payerAcc.balanceVlr < participant.shareVlr) throw new Error(`Insufficient funds: ${payerAcc.handle} needs ${participant.shareVlr} VLR`);
+        payerAcc.balanceVlr = +(payerAcc.balanceVlr - participant.shareVlr).toFixed(4);
+
+        participant.status = 'PAID';
+        participant.paidAt = new Date().toISOString();
+
+        tab.paidCount = (tab.participants || []).filter(p => p.status === 'PAID').length;
+        tab.paidAmountVlr = +(tab.participants.filter(p => p.status === 'PAID').reduce((sum, p) => sum + p.shareVlr, 0)).toFixed(4);
+        tab.remainingAmountVlr = Math.max(0, +(tab.totalAmountVlr - tab.paidAmountVlr).toFixed(4));
+        tab.percentComplete = Math.round((tab.paidCount / tab.totalParticipants) * 100);
+
+        const h = await pseudoSha256(participant.handle + tabId + Date.now());
+        snap.recentBlocks.unshift({
+          hash: '000' + h.slice(3),
+          handle: participant.handle,
+          type: 'GROUP_TAB_PAY',
+          height: 1,
+          balanceAfterVlr: payerAcc.balanceVlr,
+          finalityMs: 9.3,
+          data: {
+            tabId,
+            title: tab.title,
+            merchant: tab.merchant,
+            shareVlr: participant.shareVlr,
+            totalAmountVlr: tab.totalAmountVlr
+          },
+          timestamp: new Date().toISOString()
+        });
+
+        let autoSettled = false;
+        if (tab.paidCount === tab.totalParticipants) {
+          autoSettled = true;
+          tab.status = 'SETTLED';
+          tab.settledAt = new Date().toISOString();
+          const settleH = await pseudoSha256('settle' + tabId + Date.now());
+          tab.settleBlockHash = '000' + settleH.slice(3);
+
+          const merchantAcc = snap.accounts.find(a => a.handle.toLowerCase() === tab.merchant.toLowerCase());
+          if (merchantAcc) {
+            merchantAcc.balanceVlr = +(merchantAcc.balanceVlr + tab.totalAmountVlr).toFixed(4);
+          }
+
+          snap.recentBlocks.unshift({
+            hash: tab.settleBlockHash,
+            handle: tab.merchant,
+            type: 'GROUP_TAB_SETTLE',
+            height: 1,
+            finalityMs: 11.2,
+            data: {
+              tabId,
+              title: tab.title,
+              totalAmountVlr: tab.totalAmountVlr,
+              cashbackBps: tab.cashbackBps,
+              participantCount: tab.totalParticipants
+            },
+            timestamp: new Date().toISOString()
+          });
+
+          // Pro-rata instant cashback
+          const cbTotal = +(tab.totalAmountVlr * ((tab.cashbackBps || 250) / 10000)).toFixed(4);
+          tab.participants.forEach(p => {
+            const pCb = +(p.shareVlr * ((tab.cashbackBps || 250) / 10000)).toFixed(4);
+            const pAcc = snap.accounts.find(a => a.handle.toLowerCase() === p.handle.toLowerCase());
+            if (pAcc) {
+              pAcc.balanceVlr = +(pAcc.balanceVlr + pCb).toFixed(4);
+              pAcc.totalCashbackEarnedVlr = +((pAcc.totalCashbackEarnedVlr || 0) + pCb).toFixed(4);
+            }
+          });
+          snap.totalCashbackDistributedVlr = +((snap.totalCashbackDistributedVlr || 0) + cbTotal).toFixed(4);
+        }
+
+        snap.openGroupTabsCount = snap.groupTabs.filter(t => t.status === 'OPEN').length;
+        snap.settledGroupTabsCount = snap.groupTabs.filter(t => t.status === 'SETTLED').length;
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, tab, autoSettled, snapshot: snap };
+      }
+
       if (endpoint === '/api/escrow/create' && body) {
         const buyer = snap.accounts.find((a) => a.handle === body.buyer);
         const amt = Number(body.amountVlr || 0);
@@ -6085,6 +6577,8 @@
           if (subP) subP.value = activeHandle;
           const shldFrom = document.getElementById('shieldedFromInput');
           if (shldFrom) shldFrom.value = activeHandle;
+          const tabOrg = document.getElementById('tabOrganizerInput');
+          if (tabOrg) tabOrg.value = activeHandle;
           renderSnapshot();
           if (typeof window.refreshBridgeQuote === 'function') window.refreshBridgeQuote();
         });
@@ -6146,6 +6640,8 @@
         if (subP) subP.value = currentAcc.handle;
         const shldFrom = document.getElementById('shieldedFromInput');
         if (shldFrom) shldFrom.value = currentAcc.handle;
+        const tabOrg = document.getElementById('tabOrganizerInput');
+        if (tabOrg) tabOrg.value = currentAcc.handle;
       }
 
       // Render Recent Blocks
@@ -6218,6 +6714,12 @@
           ? `${b.data.frozen ? '❄️ Frozen Virtual Card' : '🔥 Unfrozen Virtual Card'} <strong>${b.data.subHandle}</strong> by parent <strong>${b.data.caller || b.handle}</strong>`
           : b.type === 'SHIELDED_SEND'
           ? `Shielded Stealth Transfer from <strong>${b.handle}</strong> to <strong>${b.data.toHandle}</strong> (Amount: <span class="shielded-badge">🔒 SHIELDED</span>, Commitment: <code>${(b.data.commitment || '').slice(0, 20)}...</code>)`
+          : b.type === 'GROUP_TAB_CREATE'
+          ? `Opened Group Tab "${b.data.title}" for <strong>${b.data.totalAmountVlr} ◈</strong> split across ${b.data.participantCount || 3} peers (Organizer funded <strong>${b.data.organizerShareVlr} ◈</strong>)`
+          : b.type === 'GROUP_TAB_PAY'
+          ? `Paid Group Tab Share of <strong>${b.data.shareVlr} ◈</strong> for "${b.data.title}" (Merchant: <strong>${b.data.merchant}</strong>)`
+          : b.type === 'GROUP_TAB_SETTLE'
+          ? `Automated Group Tab Settlement: Swept <strong>${b.data.totalAmountVlr} ◈</strong> to merchant <strong>${b.handle}</strong> for "${b.data.title}" (+${(b.data.cashbackBps || 250) / 100}% Instant Cashback Rebated)`
           : `Account Chain Event (${b.type}) on ${b.handle}`;
 
         div.innerHTML = `
@@ -7166,6 +7668,121 @@
               </div>
             `;
             shldContainer.appendChild(card);
+          });
+        }
+      }
+
+      // Render Social Group Tabs
+      const openTabsCountBadge = document.getElementById('openGroupTabsBadge');
+      if (openTabsCountBadge) {
+        const openCount = (snap.groupTabs || []).filter((t) => t.status === 'OPEN').length;
+        openTabsCountBadge.textContent = `${openCount} Open Tab${openCount === 1 ? '' : 's'}`;
+      }
+      const totalTabsCountBadge = document.getElementById('totalGroupTabsBadge');
+      if (totalTabsCountBadge) {
+        const totalCount = (snap.groupTabs || []).length;
+        totalTabsCountBadge.textContent = `${totalCount} Total Tab${totalCount === 1 ? '' : 's'}`;
+      }
+
+      const tabsContainer = document.getElementById('groupTabsContainer');
+      if (tabsContainer) {
+        tabsContainer.innerHTML = '';
+        const list = snap.groupTabs || [];
+        if (list.length === 0) {
+          tabsContainer.innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted);font-size:0.83rem;">No social group tabs open yet. Start a tab using the form on the left!</div>';
+        } else {
+          list.forEach((t) => {
+            const card = document.createElement('div');
+            card.className = 'grouptab-card';
+            const isOpen = t.status === 'OPEN';
+            const safeId = (t.id || '').replace(/'/g, "\\'");
+            const currentParticipant = (t.participants || []).find((p) => p.handle.toLowerCase() === activeHandle.toLowerCase());
+            const userOwes = isOpen && currentParticipant && currentParticipant.status === 'PENDING';
+            const userPaid = currentParticipant && currentParticipant.status === 'PAID';
+
+            // Participants HTML pills
+            const partPills = (t.participants || []).map((p) => {
+              const isPaid = p.status === 'PAID';
+              return `<span class="grouptab-participant-pill ${isPaid ? 'paid' : 'pending'}">
+                <span>${p.handle}</span>
+                <strong>${Number(p.shareVlr).toFixed(2)} ◈</strong>
+                <span style="font-size:0.65rem;">${isPaid ? '✓ PAID' : '⏳ OWES'}</span>
+              </span>`;
+            }).join('');
+
+            // Action button
+            let actionHtml = '';
+            if (isOpen) {
+              if (userOwes) {
+                actionHtml = `<div style="margin-top:8px;">
+                  <button type="button" class="btn btn-emerald" style="width:100%;padding:8px 14px;font-size:0.82rem;" onclick="window.payGroupTabShare('${safeId}')">
+                    ⚡ Pay My Share (${Number(currentParticipant.shareVlr).toFixed(2)} ◈) &amp; Auto-Settle
+                  </button>
+                </div>`;
+              } else if (userPaid) {
+                actionHtml = `<div style="margin-top:6px;font-size:0.75rem;color:#34d399;font-family:var(--font-mono);">
+                  ✓ Your share is PAID (${Number(currentParticipant.shareVlr).toFixed(2)} ◈). Waiting for other participants to trigger automatic merchant sweep.
+                </div>`;
+              } else {
+                actionHtml = `<div style="margin-top:8px;">
+                  <button type="button" class="btn btn-outline" style="width:100%;padding:6px 12px;font-size:0.76rem;" onclick="window.payGroupTabShare('${safeId}')">
+                    ⚡ Pay Next Pending Share as ${activeHandle}
+                  </button>
+                </div>`;
+              }
+            } else {
+              actionHtml = `<div style="margin-top:6px;font-size:0.75rem;color:#34d399;font-family:var(--font-mono);background:rgba(16,185,129,0.08);padding:8px 10px;border-radius:8px;border:1px solid rgba(52,211,153,0.25);">
+                🎉 <strong>Fully Settled &amp; Swept to ${t.merchant}</strong> • +${t.cashbackPct || '2.5'}% Instant Cashback Rebated to All Participants
+              </div>`;
+            }
+
+            card.innerHTML = `
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                  <span class="grouptab-badge ${isOpen ? 'open' : 'settled'}">
+                    ${isOpen ? '⏳ OPEN TAB' : '✓ SETTLED &amp; SWEPT'}
+                  </span>
+                  <span style="font-family:var(--font-mono);font-size:0.72rem;color:var(--gold);">
+                    +${t.cashbackPct || '2.5'}% Auto-Cashback
+                  </span>
+                </div>
+
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+                  <div>
+                    <div style="font-size:1.05rem;font-weight:700;color:#fff;">
+                      ${t.title}
+                    </div>
+                    <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">
+                      Organizer: <code>${t.organizer}</code> • Merchant: <code>${t.merchant}</code> • ID: <code>${t.id}</code>
+                    </div>
+                  </div>
+                  <div style="text-align:right;">
+                    <div style="font-family:var(--font-mono);font-size:1.15rem;font-weight:800;color:var(--gold);">
+                      ${Number(t.totalAmountVlr).toFixed(2)} ◈
+                    </div>
+                    <div style="font-size:0.68rem;color:var(--muted);">Total Bill</div>
+                  </div>
+                </div>
+
+                <div class="grouptab-progress-bar">
+                  <div class="grouptab-progress-fill" style="width: ${t.percentComplete || 0}%;"></div>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:0.72rem;color:var(--muted);margin-bottom:10px;">
+                  <span>${t.paidCount} / ${t.totalParticipants} Paid (${Number(t.paidAmountVlr).toFixed(2)} ◈)</span>
+                  <span>${t.remainingAmountVlr > 0 ? `${Number(t.remainingAmountVlr).toFixed(2)} ◈ Remaining` : '100% Complete'}</span>
+                </div>
+
+                <div style="font-size:0.72rem;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.04em;font-weight:600;">
+                  Participant Split Shares:
+                </div>
+                <div class="grouptab-participants-list">
+                  ${partPills}
+                </div>
+              </div>
+
+              ${actionHtml}
+            `;
+            tabsContainer.appendChild(card);
           });
         }
       }
@@ -9272,6 +9889,82 @@
           }
         });
       }
+
+      // Social Group Tabs Handlers
+      const createGroupTabForm = document.getElementById('createGroupTabForm');
+      if (createGroupTabForm) {
+        createGroupTabForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const organizer = (document.getElementById('tabOrganizerInput').value || activeHandle).trim();
+          const title = document.getElementById('tabTitleInput').value.trim();
+          const totalAmount = parseFloat(document.getElementById('tabTotalAmountInput').value);
+          const merchant = document.getElementById('tabMerchantInput').value.trim();
+          const participantHandles = document.getElementById('tabParticipantsInput').value.trim();
+          const cashbackBps = parseInt(document.getElementById('tabCashbackSelect').value, 10) || 250;
+          const resultDiv = document.getElementById('createGroupTabResult');
+
+          try {
+            const res = await apiCall('/api/grouptabs', 'POST', {
+              organizer,
+              title,
+              totalAmount,
+              merchant,
+              participantHandles,
+              cashbackBps
+            });
+
+            if (res && res.ok && res.tab) {
+              if (resultDiv) {
+                resultDiv.style.display = 'block';
+                resultDiv.style.background = 'rgba(16, 185, 129, 0.12)';
+                resultDiv.style.border = '1px solid rgba(52, 211, 153, 0.35)';
+                resultDiv.style.color = '#34d399';
+                resultDiv.style.padding = '12px 14px';
+                resultDiv.style.borderRadius = '10px';
+                resultDiv.style.fontSize = '0.8rem';
+                resultDiv.innerHTML = `
+                  <div style="font-weight:700;margin-bottom:4px;color:#fff;">🍕 Group Tab Opened Successfully!</div>
+                  <div>Organizer share paid and attested with 5-validator BFT quorum certificate.</div>
+                  <div style="font-family:var(--font-mono);font-size:0.72rem;margin-top:4px;color:#cbd5e1;">Tab ID: <code>${res.tab.id}</code> • Total: <strong>${res.tab.totalAmountVlr} ◈</strong></div>
+                `;
+              }
+              animatedArcs.push({ fromIdx: 0, toIdx: 2, color: '#f59e0b', progress: 0 });
+              renderSnapshot();
+            }
+          } catch (err) {
+            if (resultDiv) {
+              resultDiv.style.display = 'block';
+              resultDiv.style.background = 'rgba(244, 63, 94, 0.16)';
+              resultDiv.style.border = '1px solid rgba(244, 63, 94, 0.4)';
+              resultDiv.style.color = '#fda4af';
+              resultDiv.style.padding = '10px 12px';
+              resultDiv.style.borderRadius = '8px';
+              resultDiv.style.fontSize = '0.78rem';
+              resultDiv.textContent = `⚠️ Failed to open group tab: ${err.message}`;
+            }
+          }
+        });
+      }
+
+      window.payGroupTabShare = async function(tabId) {
+        try {
+          const res = await apiCall(`/api/grouptabs/${encodeURIComponent(tabId)}/pay`, 'POST', {
+            tabId,
+            payer: activeHandle
+          });
+          if (res && res.ok) {
+            if (res.autoSettled) {
+              alert(`🎉 Final share paid! Group tab '${res.tab.title}' automatically settled and swept ${res.tab.totalAmountVlr} ◈ to ${res.tab.merchant}! Pro-rata ${res.tab.cashbackPct}% instant cashback rebated to all participants!`);
+            } else {
+              alert(`✓ Share paid for group tab '${res.tab.title}'! (${res.tab.paidCount}/${res.tab.totalParticipants} paid)`);
+            }
+            animatedArcs.push({ fromIdx: 1, toIdx: 0, color: '#10b981', progress: 0 });
+            renderSnapshot();
+          }
+        } catch (err) {
+          alert(`⚠️ Share Payment Error: ${err.message}`);
+        }
+      };
 
       window.prefillPayMerchant = function(merchantHandle) {
         // Switch to Tab 1 (walletTab)
