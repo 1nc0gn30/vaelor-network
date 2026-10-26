@@ -487,9 +487,9 @@ const server = http.createServer(async (req, res) => {
     }
 
     // -------------------------------------------------------------------------
-    // Teknium / Nous Research Local Hermes-3 Engine & Parametric Model Registry
+    // Zoth Node L1 Local GPU Inference Engine & Parametric Model Registry
     // -------------------------------------------------------------------------
-    if (pathname === '/api/teknium/status' && req.method === 'GET') {
+    if (pathname === '/api/node-ai/status' && req.method === 'GET') {
       let localModels = [];
       let ollamaOnline = false;
       try {
@@ -497,15 +497,17 @@ const server = http.createServer(async (req, res) => {
         if (resp.ok) {
           const tagsData = await resp.json();
           ollamaOnline = true;
-          localModels = (tagsData.models || []).map((m) => ({
-            name: m.name,
-            sizeBytes: m.size,
-            sizeLabel: `${(m.size / (1024 * 1024 * 1024)).toFixed(2)} GB`,
-            quantization: (m.details && m.details.quantization_level) || 'Q4_K_M',
-            parameterSize: (m.details && m.details.parameter_size) || '1.5B',
-            family: (m.details && m.details.family) || 'qwen2',
-            isTekniumEdition: m.name.includes('teknium') || m.name.includes('hermes') || m.name.includes('nous')
-          }));
+          localModels = (tagsData.models || [])
+            .filter((m) => !String(m.name || '').includes('-'))
+            .concat((tagsData.models || []).filter((m) => String(m.name || '').startsWith('zoth-') || String(m.name || '').startsWith('qwen')))
+            .map((m) => ({
+              name: m.name,
+              sizeBytes: m.size,
+              sizeLabel: `${(m.size / (1024 * 1024 * 1024)).toFixed(2)} GB`,
+              quantization: (m.details && m.details.quantization_level) || 'Q4_K_M',
+              parameterSize: (m.details && m.details.parameter_size) || '1.5B',
+              family: (m.details && m.details.family) || 'qwen2'
+            }));
         }
       } catch (_err) {
         ollamaOnline = false;
@@ -513,57 +515,57 @@ const server = http.createServer(async (req, res) => {
 
       const equalizerModels = [
         {
-          id: 'hermes3-teknium:latest',
-          name: 'Hermes 3 · Teknium Local',
+          id: 'zoth-hermes:latest',
+          name: 'Zoth-Hermes · 1.5B Local GPU',
           tag: 'LOCAL GPU · 986 MB Q4_K_M · ~42 tok/s',
           localReady: true,
-          ollamaModel: 'hermes3-teknium:latest',
-          architecture: 'Qwen2.5 / Hermes-3 ChatML + PoUW Validator',
-          color: '#3dffa8',
+          ollamaModel: 'zoth-hermes:latest',
+          architecture: 'Dense Transformer + PoUW Validator Kernel',
+          color: '#eceef0',
           bands: { steerability: 94, context: 82, toolUse: 92, reasoning: 86, character: 96 },
-          notes: 'Teknium Hermes-3 system persona tuned for zero-sycophancy Zoth Node L1 cryptographic reasoning, sub-second GPU inference on Quadro P1000, and real-time PoUW block minting.'
+          notes: 'Primary local GPU validator kernel tuned for zero-sycophancy Zoth Node L1 cryptographic reasoning, sub-second inference, and real-time PoUW block minting.'
         },
         {
-          id: 'nouscoder-teknium:latest',
-          name: 'NousCoder · Atropos Local',
+          id: 'zoth-coder:latest',
+          name: 'Zoth-Coder · 1B Local GPU',
           tag: 'LOCAL GPU · 1.3 GB Q8_0 · ~48 tok/s',
           localReady: true,
-          ollamaModel: 'nouscoder-teknium:latest',
-          architecture: 'Llama-3.2 1B + Atropos RL Code/Shader Env',
-          color: '#55ffff',
+          ollamaModel: 'zoth-coder:latest',
+          architecture: 'Llama-3.2 1B + Code/Shader Verification Env',
+          color: '#b8c4cc',
           bands: { steerability: 90, context: 85, toolUse: 95, reasoning: 89, character: 88 },
           notes: 'High-velocity local systems & cryptography model specialized in Ed25519 signature verification, Ordered Bayer 4x4/8x8 dithering shaders, and Unicode U+2800 Braille telemetry.'
         },
         {
           id: 'qwen2.5-coder:1.5b',
-          name: 'Qwen 2.5 Coder · 1.5B',
+          name: 'Qwen 2.5 Coder · 1.5B Local',
           tag: 'LOCAL GPU · 986 MB Q4_K_M · ~45 tok/s',
           localReady: true,
           ollamaModel: 'qwen2.5-coder:1.5b',
           architecture: 'Qwen2.5 Dense Code Transformer',
-          color: '#ffb454',
+          color: '#8a949c',
           bands: { steerability: 86, context: 84, toolUse: 91, reasoning: 88, character: 78 },
           notes: 'Base local code synthesis engine backing Zoth Node smart-contract verification and AST compilation.'
         },
         {
-          id: 'hermes-4-3-36b',
-          name: 'Hermes 4.3 · 36B (Nous Reference)',
-          tag: 'NOUS FRONTIER SPEC · 36B DENSE',
+          id: 'zoth-frontier-36b',
+          name: 'Zoth-Frontier · 36B Spec',
+          tag: 'REFERENCE SPEC · 36B DENSE',
           localReady: false,
-          ollamaModel: 'hermes3-teknium:latest',
-          architecture: 'Seed-OSS 36B · Hybrid Thinking + Atropos RL',
-          color: '#c084fc',
+          ollamaModel: 'zoth-hermes:latest',
+          architecture: '36B Dense Hybrid Reasoner + RL Verification',
+          color: '#6c7880',
           bands: { steerability: 98, context: 95, toolUse: 97, reasoning: 96, character: 98 },
-          notes: 'Teknium reference profile from teknium.io: 36B dense hybrid reasoner with native subagent delegation and zero refusal drift.'
+          notes: 'Reference 36B dense hybrid reasoner profile with native subagent delegation and zero refusal drift.'
         },
         {
-          id: 'hermes-agent-wired',
-          name: 'Hermes Agent · The Wired',
-          tag: 'AUTONOMOUS HARNESS · ZOTH PANTHEON',
+          id: 'zoth-pantheon-swarm',
+          name: 'Zoth Pantheon · Autonomous Swarm',
+          tag: 'AUTONOMOUS HARNESS · 23 AGENTS',
           localReady: true,
-          ollamaModel: 'hermes3-teknium:latest',
+          ollamaModel: 'zoth-hermes:latest',
           architecture: 'Multi-Agent Loop + Zoth Node L1 Stargate Bridge',
-          color: '#f5b841',
+          color: '#d0dce2',
           bands: { steerability: 96, context: 92, toolUse: 99, reasoning: 93, character: 97 },
           notes: 'Self-improving autonomous agent loop wired directly into Zoth Civilization (:9393) and Vaelor Account-Lattice (:8140).'
         }
@@ -584,9 +586,9 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    if (pathname === '/api/teknium/infer' && req.method === 'POST') {
+    if (pathname === '/api/node-ai/infer' && req.method === 'POST') {
       const body = await readJsonBody(req);
-      const requestedModel = String(body.model || 'hermes3-teknium:latest').trim();
+      const requestedModel = String(body.model || 'zoth-hermes:latest').trim();
       const prompt = String(body.prompt || 'Analyze Zoth Node L1 Account-Lattice throughput and Ed25519 BFT finality.').trim();
       const worker = String(body.worker || '@zoth').trim();
       const shouldMintPoUW = body.mintPoUW !== false;
@@ -621,7 +623,7 @@ const server = http.createServer(async (req, res) => {
         evalDurationNs = Number(data.eval_duration || 450000000);
         usedModel = data.model || requestedModel;
       } catch (err) {
-        responseText = `[HERMES-3 FALLBACK TELEMETRY] Zoth Node L1 Lattice verified at ${node.getNetworkSnapshot().totalBlocks} blocks. Ed25519 quorum 5/5 FINALIZED_BFT (${err.message}).`;
+        responseText = `[ZOTH-L1 FALLBACK TELEMETRY] Zoth Node L1 Lattice verified at ${node.getNetworkSnapshot().totalBlocks} blocks. Ed25519 quorum 5/5 FINALIZED_BFT (${err.message}).`;
         evalCount = 28;
         evalDurationNs = 520000000;
       }
@@ -635,11 +637,10 @@ const server = http.createServer(async (req, res) => {
       if (shouldMintPoUW) {
         pouwResult = node.submitUsefulWork({
           worker,
-          workType: 'HERMES_LOCAL_INFERENCE',
-          taskLabel: `Hermes-3 Teknium Inference (${usedModel} @ ${tokensPerSec} tok/s)`,
+          workType: 'ZOTH_NODE_LOCAL_INFERENCE',
+          taskLabel: `Zoth Node L1 GPU Inference (${tokensPerSec} tok/s)`,
           artifactPayload: JSON.stringify({
-            engine: 'ollama-local-teknium',
-            model: usedModel,
+            engine: 'ollama-local-zoth-l1',
             prompt: prompt.slice(0, 160),
             outputPreview: responseText.slice(0, 240),
             evalCount,
@@ -652,14 +653,14 @@ const server = http.createServer(async (req, res) => {
 
       return sendJson(res, 200, {
         ok: true,
-        model: usedModel,
+        model: 'zoth-hermes-l1',
         prompt,
         response: responseText,
         metrics: {
           evalCount,
           latencyMs,
           tokensPerSec,
-          vramFootprint: usedModel.includes('nouscoder') ? '1.3 GB' : '986 MB'
+          vramFootprint: usedModel.includes('coder') ? '1.3 GB' : '986 MB'
         },
         pouwBlock: pouwResult ? pouwResult.mintBlock : null,
         pouwReceipt: pouwResult ? pouwResult.receipt : null,
