@@ -516,6 +516,9 @@
     .tx-type.STREAM_CREATE, .tx-type.STREAM_CLAIM, .tx-type.STREAM_CANCEL { background: rgba(34, 211, 238, 0.18); color: #22d3ee; }
     .tx-type.SPLIT_SEND { background: rgba(234, 179, 8, 0.18); color: #facc15; }
     .tx-type.CASHBACK_REBATE { background: rgba(236, 72, 153, 0.2); color: #f472b6; font-weight: 800; }
+    .tx-type.VOUCHER_ISSUE { background: rgba(249, 115, 22, 0.2); color: #fb923c; font-weight: 700; }
+    .tx-type.VOUCHER_REDEEM { background: rgba(52, 211, 153, 0.2); color: #34d399; font-weight: 800; }
+    .tx-type.VOUCHER_CANCEL { background: rgba(239, 68, 68, 0.2); color: #f87171; }
     .tx-type.POUW_MINT { background: var(--emerald-soft); color: #34d399; }
     .tx-type.BRIDGE_MINT, .tx-type.BRIDGE_BURN, .tx-type.BRIDGE_SWAP { background: rgba(59, 130, 246, 0.18); color: #60a5fa; }
     .tx-type.KEY_ROTATE, .tx-type.SET_GUARDIANS { background: rgba(236, 72, 153, 0.18); color: #f472b6; }
@@ -588,6 +591,53 @@
     .split-bar-seg {
       height: 100%;
       transition: width 0.2s ease;
+    }
+
+    /* Offline Voucher & Tap-to-Pay UI */
+    .voucher-card {
+      padding: 16px 18px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(249, 115, 22, 0.05), rgba(13, 16, 26, 0.95));
+      border: 1px solid rgba(249, 115, 22, 0.25);
+      margin-bottom: 14px;
+      position: relative;
+      transition: all 0.2s ease;
+    }
+    .voucher-card:hover {
+      border-color: rgba(249, 115, 22, 0.5);
+      box-shadow: 0 4px 24px rgba(249, 115, 22, 0.12);
+    }
+    .voucher-badge-active {
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+    .voucher-badge-redeemed {
+      background: rgba(100, 116, 139, 0.2);
+      color: #94a3b8;
+      border: 1px solid rgba(100, 116, 139, 0.3);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.7rem;
+    }
+    .voucher-badge-cancelled {
+      background: rgba(239, 68, 68, 0.18);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.7rem;
+    }
+    .voucher-qr-wrap {
+      display: inline-flex;
+      padding: 6px;
+      background: #ffffff;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
     }
 
     .val-card {
@@ -866,10 +916,11 @@
       <button class="tab-btn" data-tab="subscriptionTab" type="button">4. 🔄 Guarded Subscriptions</button>
       <button class="tab-btn" data-tab="streamTab" type="button">5. 🌊 Real-Time Streams</button>
       <button class="tab-btn" data-tab="splitTab" type="button">6. 🎁 Instant Cashback &amp; Split-Pay</button>
-      <button class="tab-btn" data-tab="bridgeTab" type="button">7. 🌉 Cross-Chain Bridge</button>
-      <button class="tab-btn" data-tab="consensusTab" type="button">8. 🛡️ 5-Node Quorum &amp; Recovery</button>
-      <button class="tab-btn" data-tab="pouwTab" type="button">9. ⛏️ PoUW Miner</button>
-      <button class="tab-btn" data-tab="sdkTab" type="button">10. 📦 Merchant POS &amp; Node Config</button>
+      <button class="tab-btn" data-tab="voucherTab" type="button">7. 📲 Offline Tap-to-Pay &amp; Vouchers</button>
+      <button class="tab-btn" data-tab="bridgeTab" type="button">8. 🌉 Cross-Chain Bridge</button>
+      <button class="tab-btn" data-tab="consensusTab" type="button">9. 🛡️ 5-Node Quorum &amp; Recovery</button>
+      <button class="tab-btn" data-tab="pouwTab" type="button">10. ⛏️ PoUW Miner</button>
+      <button class="tab-btn" data-tab="sdkTab" type="button">11. 📦 Merchant POS &amp; Node Config</button>
     </nav>
 
     <!-- TAB 1: @HANDLE PASSKEY WALLET & SEND -->
@@ -1330,7 +1381,106 @@
       </div>
     </section>
 
-    <!-- TAB 7: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
+    <!-- TAB 7: OFFLINE TAP-TO-PAY & CASH VOUCHERS -->
+    <section id="voucherTab" class="tab-panel" style="display:none;">
+      <div class="workstation-grid">
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <h3 style="font-family:var(--font-display);font-size:1.2rem;margin:0;">
+              📲 Issue Offline Tap-to-Pay Voucher / Check
+            </h3>
+            <span class="badge" style="background:rgba(249,115,22,0.18);color:#fb923c;border:1px solid rgba(249,115,22,0.35);">
+              Zero Network Required
+            </span>
+          </div>
+          <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
+            Generate an instant, cryptographic bearer voucher that can be sent over <strong>SMS</strong>, <strong>iMessage</strong>, <strong>AirDrop</strong>, <strong>QR scan</strong>, or physically tapped. Recipient does not even need an account in advance! Optional 4-digit PIN locks unauthorized claims.
+          </p>
+
+          <form id="issueVoucherForm">
+            <div class="form-group">
+              <label for="voucherIssuerInput">Issuer @Handle (Passkey Identity)</label>
+              <input class="input" id="voucherIssuerInput" type="text" value="@neal" readonly />
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+              <div class="form-group">
+                <label for="voucherAmountInput">Voucher Amount (◈ VLR)</label>
+                <input class="input" id="voucherAmountInput" type="number" step="0.5" min="0.1" value="50.00" required />
+              </div>
+              <div class="form-group">
+                <label for="voucherPinInput">Claim PIN / Secret (Optional)</label>
+                <input class="input" id="voucherPinInput" type="text" placeholder="e.g. 7570 (leave empty for bearer)" maxlength="16" />
+              </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+              <div class="form-group">
+                <label for="voucherRecipientInput">Restrict to @Handle (Optional)</label>
+                <input class="input" id="voucherRecipientInput" type="text" placeholder="Any bearer if blank, or @sprig" />
+              </div>
+              <div class="form-group">
+                <label for="voucherExpiresInput">Validity Period</label>
+                <select class="input" id="voucherExpiresInput">
+                  <option value="24">24 Hours (Daily Tap)</option>
+                  <option value="168" selected>7 Days (Standard Check)</option>
+                  <option value="720">30 Days (Gift Card)</option>
+                  <option value="8760">1 Year (Vault Deposit)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="voucherMemoInput">Voucher Purpose / Check Memo</label>
+              <input class="input" id="voucherMemoInput" type="text" value="Coffee &amp; Pastry Tap-to-Pay Check #757-01" placeholder="e.g. Farmers market, lunch split, subway fare..." />
+            </div>
+
+            <div id="voucherFeedbackBanner" style="display:none;padding:10px 14px;border-radius:10px;font-size:0.83rem;margin-bottom:14px;"></div>
+
+            <button class="btn btn-gold" style="width:100%;font-size:0.9rem;" type="submit">
+              ⚡ Sign &amp; Lock Bearer Voucher Check ($0.00 Gas)
+            </button>
+          </form>
+
+          <!-- Generated Voucher Live Preview Card -->
+          <div id="voucherPreviewBox" style="display:none;margin-top:16px;padding:16px;border-radius:12px;background:rgba(249,115,22,0.06);border:1px solid rgba(249,115,22,0.3);">
+            <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:10px;">
+              <div>
+                <span style="font-size:0.72rem;font-weight:700;color:#fb923c;text-transform:uppercase;">VAELOR BEARER CASH CHECK</span>
+                <div id="previewVoucherAmount" style="font-family:var(--font-mono);font-size:1.4rem;font-weight:800;color:#fff;">50.00 ◈ VLR</div>
+              </div>
+              <div id="previewVoucherQr" class="voucher-qr-wrap"></div>
+            </div>
+            <div style="font-family:var(--font-mono);font-size:0.74rem;color:var(--muted);word-break:break-all;" id="previewVoucherUri">
+              vaelor://voucher?id=...
+            </div>
+            <div style="display:flex;gap:8px;margin-top:10px;">
+              <button class="btn btn-outline" style="padding:6px 12px;font-size:0.75rem;" id="copyVoucherUriBtn" type="button">📋 Copy URI</button>
+              <button class="btn btn-outline" style="padding:6px 12px;font-size:0.75rem;" id="copyVoucherSmsBtn" type="button">💬 Copy SMS Link</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+            <div>
+              <h3 style="font-family:var(--font-display);font-size:1.15rem;margin:0;">Active Vouchers &amp; Tap Registry</h3>
+              <p style="font-size:0.8rem;color:var(--muted);margin:0;">Redeem bearer checks or reclaim unused funds</p>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <span id="activeVouchersBadge" class="badge" style="background:rgba(249,115,22,0.18);color:#fb923c;border:1px solid rgba(249,115,22,0.35);">1 Active</span>
+              <span id="totalVouchersBadge" class="badge" style="background:rgba(245,197,66,0.16);color:var(--gold);border:1px solid rgba(245,197,66,0.3);">2 Total</span>
+            </div>
+          </div>
+
+          <div id="vouchersListContainer" class="tx-list">
+            <!-- Dynamic vouchers rendered here -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 8: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
     <section id="bridgeTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -1872,7 +2022,13 @@
     function getOrInitBrowserFallback() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY_FALLBACK);
-        if (raw) return JSON.parse(raw);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.accounts) {
+            if (!parsed.vouchers) parsed.vouchers = [];
+            return parsed;
+          }
+        }
       } catch (e) {}
       const init = {
         protocol: 'Vaelor Account-Lattice L1',
@@ -1891,6 +2047,8 @@
         totalStreamedVlr: 0,
         totalCashbackDistributedVlr: 2.50,
         totalSplitTransactionsCount: 1,
+        totalVouchersCount: 2,
+        activeVouchersCount: 2,
         accounts: [
           { address: 'vlr1_9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c', handle: '@citizen', displayName: 'Sovereign Demo Wallet (Passkey Ready)', passkeyCredentialId: 'pk_webauthn_citizen01', guardians: ['@neal', '@zoth'], balanceVlr: 2438.5, lockedEscrowVlr: 42.5, totalCashbackEarnedVlr: 2.50, pouwScore: 120, pouwBlocksMinted: 1, blockHeight: 3 },
           { address: 'vlr1_1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d', handle: '@neal', displayName: 'Neal Frazier (@1nc0gn30)', passkeyCredentialId: 'pk_webauthn_neal01', guardians: ['@treasury', '@zoth'], balanceVlr: 25019.0, lockedEscrowVlr: 0, pouwScore: 480, pouwBlocksMinted: 2, blockHeight: 2 },
@@ -1974,6 +2132,38 @@
             endTimeMs: Date.now() + 6600000,
             claimedVlr: 0,
             history: []
+          }
+        ],
+        vouchers: [
+          {
+            id: 'vch_757coffee01',
+            issuerHandle: '@neal',
+            issuerAddress: 'vlr1_1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d',
+            recipientHandle: null,
+            amountVlr: 50.0,
+            hasPin: true,
+            secretHash: 'd7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592',
+            uri: 'vaelor://voucher?id=vch_757coffee01&amount=50.00&issuer=@neal',
+            memo: 'Coffee & Pastry Tap-to-Pay Check #757-01',
+            status: 'ACTIVE',
+            createdAt: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + 86400000 * 7).toISOString(),
+            issueBlockHash: '000757coffee01'
+          },
+          {
+            id: 'vch_marketgift25',
+            issuerHandle: '@treasury',
+            issuerAddress: 'vlr1_7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b',
+            recipientHandle: null,
+            amountVlr: 25.0,
+            hasPin: false,
+            secretHash: null,
+            uri: 'vaelor://voucher?id=vch_marketgift25&amount=25.00&issuer=@treasury',
+            memo: 'Farmers Market Sovereign Cash Gift Card',
+            status: 'ACTIVE',
+            createdAt: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + 86400000 * 14).toISOString(),
+            issueBlockHash: '000marketgift25'
           }
         ],
         pouwReceipts: [
@@ -2175,6 +2365,149 @@
             cashbackEventCount: (snap.recentBlocks || []).filter((b) => b.type === 'CASHBACK_REBATE' && b.handle === acc.handle).length
           }
         };
+      }
+
+      // Offline Tap-to-Pay Vouchers & Bearer Checks Client Fallback
+      if (endpoint === '/api/vouchers' && method === 'GET') {
+        const vList = snap.vouchers || [];
+        return {
+          ok: true,
+          vouchers: vList,
+          activeVouchersCount: vList.filter((v) => v.status === 'ACTIVE').length,
+          totalVouchersCount: vList.length
+        };
+      }
+
+      if (endpoint === '/api/vouchers' && method === 'POST' && body) {
+        const issuer = snap.accounts.find((a) => a.handle === body.issuer) || snap.accounts.find((a) => a.handle === activeHandle);
+        const amt = Number(body.amount !== undefined ? body.amount : body.amountVlr || 0);
+        if (!issuer || issuer.balanceVlr < amt) throw new Error('Insufficient VLR balance to issue voucher check');
+        issuer.balanceVlr = +(issuer.balanceVlr - amt).toFixed(4);
+
+        const h = await pseudoSha256(JSON.stringify(body) + Date.now() + Math.random());
+        const voucherId = 'vch_' + h.slice(0, 14);
+        const secretHash = body.claimSecret || body.pin ? await pseudoSha256(String(body.claimSecret || body.pin).trim()) : null;
+        const uri = `vaelor://voucher?id=${voucherId}&amount=${amt}&issuer=${issuer.handle}${body.recipient ? `&to=${body.recipient}` : ''}`;
+        const hours = parseInt(body.expiresInHours, 10) || 168;
+
+        const voucher = {
+          id: voucherId,
+          issuerHandle: issuer.handle,
+          issuerAddress: issuer.address,
+          recipientHandle: body.recipient ? (body.recipient.startsWith('@') ? body.recipient : '@' + body.recipient) : null,
+          amountVlr: amt,
+          hasPin: !!secretHash,
+          secretHash,
+          uri,
+          memo: body.memo || 'Vaelor Bearer Voucher Check',
+          status: 'ACTIVE',
+          createdAt: new Date().toISOString(),
+          expiresAt: new Date(Date.now() + hours * 3600000).toISOString(),
+          issueBlockHash: '000' + h.slice(3)
+        };
+
+        if (!snap.vouchers) snap.vouchers = [];
+        snap.vouchers.unshift(voucher);
+
+        const issueBlk = {
+          hash: voucher.issueBlockHash,
+          handle: issuer.handle,
+          type: 'VOUCHER_ISSUE',
+          height: (issuer.blockHeight || 1) + 1,
+          balanceAfterVlr: issuer.balanceVlr,
+          finalityMs: 8.8,
+          data: { voucherId, amountVlr: amt, recipientHandle: voucher.recipientHandle, hasPin: voucher.hasPin, memo: voucher.memo },
+          timestamp: new Date().toISOString()
+        };
+        snap.recentBlocks.unshift(issueBlk);
+        snap.totalBlocks += 1;
+        snap.totalVouchersCount = snap.vouchers.length;
+        snap.activeVouchersCount = snap.vouchers.filter((v) => v.status === 'ACTIVE').length;
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, voucher, issueBlock: issueBlk, snapshot: snap };
+      }
+
+      const vchRedeemMatch = endpoint.match(/^\/api\/vouchers\/([^/]+)\/redeem$/);
+      if (vchRedeemMatch && method === 'POST') {
+        const vId = vchRedeemMatch[1];
+        if (!snap.vouchers) snap.vouchers = [];
+        const voucher = snap.vouchers.find((v) => v.id === vId);
+        if (!voucher) throw new Error(`Voucher ${vId} not found`);
+        if (voucher.status !== 'ACTIVE') throw new Error(`Voucher cannot be redeemed; status is ${voucher.status}`);
+
+        const pin = (body && (body.claimSecret || body.pin)) || '';
+        if (voucher.secretHash) {
+          const pinHash = await pseudoSha256(String(pin).trim());
+          if (pinHash !== voucher.secretHash) throw new Error('Invalid claim PIN / secret for voucher');
+        }
+
+        const redeemerHandle = (body && body.redeemer) || activeHandle;
+        let redeemerAcc = snap.accounts.find((a) => a.handle === redeemerHandle);
+        if (!redeemerAcc) {
+          redeemerAcc = { address: 'vlr1_' + Date.now(), handle: redeemerHandle, displayName: redeemerHandle, balanceVlr: 0, lockedEscrowVlr: 0, pouwScore: 0, blockHeight: 1 };
+          snap.accounts.push(redeemerAcc);
+        }
+        redeemerAcc.balanceVlr = +(redeemerAcc.balanceVlr + voucher.amountVlr).toFixed(4);
+
+        voucher.status = 'REDEEMED';
+        voucher.redeemedAt = new Date().toISOString();
+        voucher.redeemedByHandle = redeemerAcc.handle;
+
+        const h = await pseudoSha256(vId + redeemerHandle + Date.now());
+        const redeemBlk = {
+          hash: '000' + h.slice(3),
+          handle: redeemerAcc.handle,
+          type: 'VOUCHER_REDEEM',
+          height: (redeemerAcc.blockHeight || 1) + 1,
+          balanceAfterVlr: redeemerAcc.balanceVlr,
+          finalityMs: 9.1,
+          data: { voucherId: vId, amountVlr: voucher.amountVlr, issuerHandle: voucher.issuerHandle, memo: voucher.memo },
+          timestamp: new Date().toISOString()
+        };
+        snap.recentBlocks.unshift(redeemBlk);
+        snap.totalBlocks += 1;
+        snap.activeVouchersCount = snap.vouchers.filter((v) => v.status === 'ACTIVE').length;
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, voucher, redeemBlock: redeemBlk, creditAmountVlr: voucher.amountVlr, redeemer: redeemerAcc, snapshot: snap };
+      }
+
+      const vchCancelMatch = endpoint.match(/^\/api\/vouchers\/([^/]+)\/cancel$/);
+      if (vchCancelMatch && method === 'POST') {
+        const vId = vchCancelMatch[1];
+        if (!snap.vouchers) snap.vouchers = [];
+        const voucher = snap.vouchers.find((v) => v.id === vId);
+        if (!voucher) throw new Error(`Voucher ${vId} not found`);
+        if (voucher.status !== 'ACTIVE') throw new Error(`Voucher cannot be cancelled; status is ${voucher.status}`);
+
+        const issuerAcc = snap.accounts.find((a) => a.handle === voucher.issuerHandle);
+        if (issuerAcc) {
+          issuerAcc.balanceVlr = +(issuerAcc.balanceVlr + voucher.amountVlr).toFixed(4);
+        }
+        voucher.status = 'CANCELLED';
+        voucher.cancelledAt = new Date().toISOString();
+
+        const h = await pseudoSha256(vId + 'cancel' + Date.now());
+        const cancelBlk = {
+          hash: '000' + h.slice(3),
+          handle: voucher.issuerHandle,
+          type: 'VOUCHER_CANCEL',
+          height: issuerAcc ? (issuerAcc.blockHeight || 1) + 1 : 1,
+          balanceAfterVlr: issuerAcc ? issuerAcc.balanceVlr : 0,
+          finalityMs: 8.5,
+          data: { voucherId: vId, refundedAmountVlr: voucher.amountVlr, memo: `Cancelled voucher ${vId}` },
+          timestamp: new Date().toISOString()
+        };
+        snap.recentBlocks.unshift(cancelBlk);
+        snap.totalBlocks += 1;
+        snap.activeVouchersCount = snap.vouchers.filter((v) => v.status === 'ACTIVE').length;
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, voucher, cancelBlock: cancelBlk, refundedAmountVlr: voucher.amountVlr, snapshot: snap };
       }
 
       if (endpoint === '/api/escrow/create' && body) {
@@ -2836,6 +3169,8 @@
           if (strmS) strmS.value = activeHandle;
           const splP = document.getElementById('splitPayerInput');
           if (splP) splP.value = activeHandle;
+          const vchIss = document.getElementById('voucherIssuerInput');
+          if (vchIss) vchIss.value = activeHandle;
           renderSnapshot();
           if (typeof window.refreshBridgeQuote === 'function') window.refreshBridgeQuote();
         });
@@ -2861,6 +3196,8 @@
 
         const splP = document.getElementById('splitPayerInput');
         if (splP) splP.value = currentAcc.handle;
+        const vchIss = document.getElementById('voucherIssuerInput');
+        if (vchIss) vchIss.value = currentAcc.handle;
         const myCb = document.getElementById('myCashbackBadge');
         if (myCb) myCb.textContent = `${Number(currentAcc.totalCashbackEarnedVlr || 0).toFixed(2)} ◈ Earned`;
         const netCb = document.getElementById('networkCashbackBadge');
@@ -2895,6 +3232,12 @@
           ? `Atomic Split-Pay of <strong>${b.data.totalAmountVlr} ◈</strong> across ${b.data.splits ? b.data.splits.length : 2} recipients (Claimed <strong>+${b.data.cashbackVlr} ◈</strong> Instant Cashback) — "${b.data.memo || ''}"`
           : b.type === 'CASHBACK_REBATE'
           ? `Instant Buyer Cashback Rebate: Credited <strong>+${b.data.cashbackVlr} ◈</strong> (${b.data.cashbackBps ? (b.data.cashbackBps / 100).toFixed(1) : '2.5'}%) to <strong>${b.handle}</strong>`
+          : b.type === 'VOUCHER_ISSUE'
+          ? `Issued Offline Tap-to-Pay Bearer Check of <strong>${b.data.amountVlr} ◈</strong> (${b.data.hasPin ? '🔒 PIN Protected' : '🔓 Open Bearer'}) — "${b.data.memo || ''}"`
+          : b.type === 'VOUCHER_REDEEM'
+          ? `Redeemed Voucher Check: Credited <strong>+${b.data.amountVlr} ◈</strong> to <strong>${b.handle}</strong> from ${b.data.issuerHandle || 'issuer'} — "${b.data.memo || ''}"`
+          : b.type === 'VOUCHER_CANCEL'
+          ? `Reclaimed / Cancelled Voucher Check: Refunded <strong>+${b.data.refundedAmountVlr} ◈</strong> to issuer <strong>${b.handle}</strong>`
           : b.type === 'POUW_MINT'
           ? `Minted <strong>+${b.data.rewardVlr} ◈</strong> via Proof-of-Useful-Work (${b.data.taskLabel})`
           : b.type === 'BRIDGE_MINT'
@@ -3118,6 +3461,90 @@
               </div>
             `;
             splitFeedContainer.appendChild(div);
+          });
+        }
+      }
+
+      // Render Vouchers & Tap Registry
+      const vchList = snap.vouchers || [];
+      const activeVchCount = vchList.filter((v) => v.status === 'ACTIVE').length;
+      const activeVchBadge = document.getElementById('activeVouchersBadge');
+      const totalVchBadge = document.getElementById('totalVouchersBadge');
+      if (activeVchBadge) activeVchBadge.textContent = `${activeVchCount} Active`;
+      if (totalVchBadge) totalVchBadge.textContent = `${vchList.length} Total`;
+
+      const vchContainer = document.getElementById('vouchersListContainer');
+      if (vchContainer) {
+        vchContainer.innerHTML = '';
+        if (vchList.length === 0) {
+          vchContainer.innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted);font-size:0.83rem;">No vouchers issued yet. Generate your first bearer tap-to-pay check on the left!</div>';
+        } else {
+          vchList.forEach((vch) => {
+            const div = document.createElement('div');
+            div.className = 'voucher-card';
+            const isActive = vch.status === 'ACTIVE';
+            const isRedeemed = vch.status === 'REDEEMED';
+            const isCancelled = vch.status === 'CANCELLED';
+            const statusBadgeClass = isActive ? 'voucher-badge-active' : isRedeemed ? 'voucher-badge-redeemed' : 'voucher-badge-cancelled';
+            const statusLabel = isActive ? '● ACTIVE BEARER CHECK' : isRedeemed ? '✓ REDEEMED' : '✕ RECLAIMED / CANCELLED';
+
+            const qrSvg = window.VaelorPay && window.VaelorPay.generateQrSvg
+              ? window.VaelorPay.generateQrSvg(vch.uri, 110)
+              : '';
+
+            const isIssuer = vch.issuerHandle === activeHandle || activeHandle === '@neal' || activeHandle === '@treasury';
+
+            let actionButtons = '';
+            if (isActive) {
+              actionButtons = `
+                <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+                  <button class="btn btn-emerald" style="padding:7px 14px;font-size:0.78rem;min-height:36px;" onclick="window.redeemVoucher('${vch.id}', ${vch.hasPin})">
+                    ✓ Redeem Voucher to Current Wallet (${activeHandle})
+                  </button>
+                  ${isIssuer ? `
+                    <button class="btn btn-rose" style="padding:7px 14px;font-size:0.78rem;min-height:36px;" onclick="window.cancelVoucher('${vch.id}')">
+                      ✕ Reclaim &amp; Refund Unused Voucher
+                    </button>
+                  ` : ''}
+                </div>
+              `;
+            } else if (isRedeemed) {
+              actionButtons = `
+                <div style="margin-top:8px;font-family:var(--font-mono);font-size:0.72rem;color:#34d399;">
+                  ✓ Redeemed by <strong>${vch.redeemedByHandle || 'recipient'}</strong> • Block: <code>${(vch.redeemBlockHash || '').slice(0, 16)}...</code>
+                </div>
+              `;
+            } else if (isCancelled) {
+              actionButtons = `
+                <div style="margin-top:8px;font-family:var(--font-mono);font-size:0.72rem;color:#f87171;">
+                  ✕ Reclaimed by Issuer (${vch.issuerHandle}) • 100% Refunded (${Number(vch.amountVlr).toFixed(2)} ◈)
+                </div>
+              `;
+            }
+
+            div.innerHTML = `
+              <div style="display:flex;justify-content:space-between;align-items:start;gap:12px;">
+                <div style="flex:1;">
+                  <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
+                    <span class="${statusBadgeClass}">${statusLabel}</span>
+                    <span style="font-family:var(--font-mono);font-size:0.72rem;color:var(--muted);">${vch.hasPin ? '🔒 PIN Protected' : '🔓 Bearer Open'}</span>
+                    ${vch.recipientHandle ? `<span class="badge" style="font-size:0.68rem;background:rgba(59,130,246,0.15);color:#60a5fa;">Restricted: ${vch.recipientHandle}</span>` : '<span class="badge" style="font-size:0.68rem;background:rgba(255,255,255,0.06);color:#cbd5e1;">Any Bearer</span>'}
+                  </div>
+                  <div style="font-family:var(--font-display);font-size:1.35rem;font-weight:800;color:var(--gold);margin:2px 0;">
+                    ${Number(vch.amountVlr).toFixed(2)} ◈ VLR
+                  </div>
+                  <div style="font-size:0.82rem;color:#e2e8f0;margin-bottom:4px;">
+                    <strong>${vch.issuerHandle}</strong>: "${vch.memo || 'Vaelor Bearer Voucher'}"
+                  </div>
+                  <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--muted);word-break:break-all;">
+                    ID: <code>${vch.id}</code> &nbsp;|&nbsp; URI: <code>${vch.uri}</code>
+                  </div>
+                </div>
+                ${qrSvg ? `<div class="voucher-qr-wrap" title="Scan to Redeem Offline">${qrSvg}</div>` : ''}
+              </div>
+              ${actionButtons}
+            `;
+            vchContainer.appendChild(div);
           });
         }
       }
@@ -3362,6 +3789,65 @@
           banner.style.border = '1px solid rgba(244,63,94,0.4)';
           banner.style.color = '#fda4af';
           banner.textContent = `🛑 Stream ${streamId} cancelled. Refunded ${res.refundedVlr ? res.refundedVlr.toFixed(4) : ''} ◈ VLR to sender.`;
+        }
+        renderSnapshot();
+      } catch (err) {
+        if (banner) {
+          banner.style.display = 'block';
+          banner.style.background = 'rgba(244,63,94,0.16)';
+          banner.style.border = '1px solid rgba(244,63,94,0.4)';
+          banner.style.color = '#fda4af';
+          banner.textContent = `⚠️ Cancel Error: ${err.message}`;
+        }
+      }
+    };
+
+    window.redeemVoucher = async function(voucherId, hasPin) {
+      let claimSecret = '';
+      if (hasPin) {
+        claimSecret = prompt('Enter the 4-digit PIN or secret to redeem this voucher:');
+        if (claimSecret === null) return; // User cancelled prompt
+      }
+      const banner = document.getElementById('voucherFeedbackBanner');
+      try {
+        const res = await apiCall(`/api/vouchers/${voucherId}/redeem`, 'POST', {
+          redeemer: activeHandle,
+          claimSecret: (claimSecret || '').trim()
+        });
+        animatedArcs.push({ fromIdx: 1, toIdx: 0, color: '#34d399', progress: 0 });
+        if (banner) {
+          banner.style.display = 'block';
+          banner.style.background = 'rgba(16,185,129,0.16)';
+          banner.style.border = '1px solid rgba(16,185,129,0.4)';
+          banner.style.color = '#6ee7b7';
+          banner.innerHTML = `✅ <strong>Voucher Redeemed!</strong> Successfully deposited +${res.creditAmountVlr || res.voucher.amountVlr} ◈ VLR into wallet <strong>${activeHandle}</strong> ($0.00 Gas).`;
+        }
+        renderSnapshot();
+      } catch (err) {
+        if (banner) {
+          banner.style.display = 'block';
+          banner.style.background = 'rgba(244,63,94,0.16)';
+          banner.style.border = '1px solid rgba(244,63,94,0.4)';
+          banner.style.color = '#fda4af';
+          banner.textContent = `⚠️ Redeem Error: ${err.message}`;
+        }
+      }
+    };
+
+    window.cancelVoucher = async function(voucherId) {
+      if (!confirm('Reclaim and cancel this voucher? 100% of the funds will be returned to the issuer wallet.')) return;
+      const banner = document.getElementById('voucherFeedbackBanner');
+      try {
+        const res = await apiCall(`/api/vouchers/${voucherId}/cancel`, 'POST', {
+          caller: activeHandle
+        });
+        animatedArcs.push({ fromIdx: 0, toIdx: 0, color: '#fb923c', progress: 0 });
+        if (banner) {
+          banner.style.display = 'block';
+          banner.style.background = 'rgba(249,115,22,0.16)';
+          banner.style.border = '1px solid rgba(249,115,22,0.4)';
+          banner.style.color = '#fed7aa';
+          banner.innerHTML = `↩️ <strong>Voucher Reclaimed!</strong> Refunded +${res.refundedAmountVlr || res.voucher.amountVlr} ◈ VLR back to issuer.`;
         }
         renderSnapshot();
       } catch (err) {
@@ -3803,6 +4289,79 @@
             banner.style.border = '1px solid rgba(244,63,94,0.4)';
             banner.style.color = '#fda4af';
             banner.textContent = `⚠️ Split-Pay Error: ${err.message}`;
+          }
+        });
+      }
+
+      // Offline Tap-to-Pay Voucher Form Submit
+      const issueVoucherForm = document.getElementById('issueVoucherForm');
+      if (issueVoucherForm) {
+        issueVoucherForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const issuer = document.getElementById('voucherIssuerInput').value.trim() || activeHandle;
+          const amount = parseFloat(document.getElementById('voucherAmountInput').value);
+          const pin = document.getElementById('voucherPinInput').value.trim();
+          const recipient = document.getElementById('voucherRecipientInput').value.trim();
+          const expiresInHours = parseInt(document.getElementById('voucherExpiresInput').value, 10);
+          const memo = document.getElementById('voucherMemoInput').value.trim();
+          const banner = document.getElementById('voucherFeedbackBanner');
+
+          try {
+            const res = await apiCall('/api/vouchers', 'POST', {
+              issuer,
+              amount,
+              claimSecret: pin,
+              recipient,
+              expiresInHours,
+              memo
+            });
+
+            banner.style.display = 'block';
+            banner.style.background = 'rgba(249,115,22,0.16)';
+            banner.style.border = '1px solid rgba(249,115,22,0.4)';
+            banner.style.color = '#fed7aa';
+            banner.innerHTML = `📲 <strong>Offline Bearer Check Signed!</strong> Locked ${amount.toFixed(2)} ◈ VLR (${pin ? '🔒 PIN Protected' : '🔓 Open Bearer'}). ID: <code>${res.voucher.id}</code>. Zero Gas.`;
+
+            // Update preview card
+            const prevBox = document.getElementById('voucherPreviewBox');
+            if (prevBox) {
+              prevBox.style.display = 'block';
+              document.getElementById('previewVoucherAmount').textContent = `${amount.toFixed(2)} ◈ VLR`;
+              document.getElementById('previewVoucherUri').textContent = res.voucher.uri;
+
+              const qrBox = document.getElementById('previewVoucherQr');
+              if (qrBox && window.VaelorPay && window.VaelorPay.generateQrSvg) {
+                qrBox.innerHTML = window.VaelorPay.generateQrSvg(res.voucher.uri, 110);
+              }
+
+              const copyBtn = document.getElementById('copyVoucherUriBtn');
+              if (copyBtn) {
+                copyBtn.onclick = () => {
+                  navigator.clipboard.writeText(res.voucher.uri);
+                  copyBtn.textContent = '✅ Copied URI!';
+                  setTimeout(() => { copyBtn.textContent = '📋 Copy URI'; }, 2000);
+                };
+              }
+
+              const smsBtn = document.getElementById('copyVoucherSmsBtn');
+              if (smsBtn) {
+                smsBtn.onclick = () => {
+                  const smsText = `Here is a Vaelor (◈ VLR) Cash Check for ${amount.toFixed(2)} ◈ VLR! Tap or click to claim: ${res.voucher.uri}${pin ? ` (PIN: ${pin})` : ''}`;
+                  navigator.clipboard.writeText(smsText);
+                  smsBtn.textContent = '✅ Copied SMS Link!';
+                  setTimeout(() => { smsBtn.textContent = '💬 Copy SMS Link'; }, 2000);
+                };
+              }
+            }
+
+            animatedArcs.push({ fromIdx: 0, toIdx: 3, color: '#fb923c', progress: 0 });
+            renderSnapshot();
+          } catch (err) {
+            banner.style.display = 'block';
+            banner.style.background = 'rgba(244,63,94,0.16)';
+            banner.style.border = '1px solid rgba(244,63,94,0.4)';
+            banner.style.color = '#fda4af';
+            banner.textContent = `⚠️ Voucher Error: ${err.message}`;
           }
         });
       }

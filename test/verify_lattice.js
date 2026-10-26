@@ -408,5 +408,94 @@ const cbSummary = nodeReloaded.getCashbackSummary('@citizen');
 assert(cbSummary.totalCashbackEarnedVlr >= 5.0, '@citizen must have accumulated cashback record');
 assert(cbSummary.cashbackEventCount >= 1, 'Must track cashback rebate events');
 
+// 13. Test Cryptographic Offline Tap-to-Pay Vouchers & Bearer Checks
+console.log('Testing Cryptographic Offline Tap-to-Pay Vouchers & Bearer Checks...');
+const nealBalBeforeVoucher = nodeReloaded.resolveAccount('@neal').balanceVael;
+const voucherIssueRes = nodeReloaded.issueVoucher({
+  issuer: '@neal',
+  amount: 50.0,
+  claimSecret: '7570',
+  memo: 'Artisan Bakery Tap-to-Pay Bearer Check #44'
+});
+
+assert.strictEqual(voucherIssueRes.voucher.status, 'ACTIVE');
+assert.strictEqual(voucherIssueRes.voucher.amountVlr, 50.0);
+assert.strictEqual(voucherIssueRes.voucher.hasPin, true);
+assert(voucherIssueRes.voucher.uri.startsWith('vaelor://voucher?id='), 'Voucher URI must be generated');
+assert.strictEqual(voucherIssueRes.issueBlock.type, 'VOUCHER_ISSUE');
+assert.strictEqual(voucherIssueRes.issueBlock.signatureValid, true);
+assert(voucherIssueRes.issueBlock.quorumCertificate, 'VOUCHER_ISSUE must receive 5-validator quorum certificate');
+
+// Neal's balance should be debited 50 VLR immediately
+const nealBalAfterVoucher = nodeReloaded.resolveAccount('@neal').balanceVael;
+assert.strictEqual(nealBalAfterVoucher, nealBalBeforeVoucher - 50 * 1_000_000, 'Issuer balance must be debited on voucher issuance');
+
+// Attempt redemption with wrong PIN -> should throw
+assert.throws(() => {
+  nodeReloaded.redeemVoucher({
+    voucherId: voucherIssueRes.voucher.id,
+    redeemer: '@zoth',
+    claimSecret: 'wrong_pin'
+  });
+}, /Invalid claim PIN/, 'Redemption with incorrect PIN must fail');
+
+// Successful redemption with correct PIN
+const zothBalBeforeRedeem = nodeReloaded.resolveAccount('@zoth').balanceVael;
+const redeemRes = nodeReloaded.redeemVoucher({
+  voucherId: voucherIssueRes.voucher.id,
+  redeemer: '@zoth',
+  claimSecret: '7570'
+});
+
+assert.strictEqual(redeemRes.voucher.status, 'REDEEMED');
+assert.strictEqual(redeemRes.redeemBlock.type, 'VOUCHER_REDEEM');
+assert.strictEqual(redeemRes.redeemBlock.signatureValid, true);
+assert(redeemRes.redeemBlock.quorumCertificate, 'VOUCHER_REDEEM must receive 5-validator quorum certificate');
+
+const zothBalAfterRedeem = nodeReloaded.resolveAccount('@zoth').balanceVael;
+assert.strictEqual(zothBalAfterRedeem, zothBalBeforeRedeem + 50 * 1_000_000, 'Redeemer balance must be credited 50 VLR');
+
+// Double-spend / double-redemption must fail
+assert.throws(() => {
+  nodeReloaded.redeemVoucher({
+    voucherId: voucherIssueRes.voucher.id,
+    redeemer: '@zoth',
+    claimSecret: '7570'
+  });
+}, /cannot be redeemed; status is REDEEMED/, 'Double-redemption must be rejected atomically');
+
+// Test voucher cancellation & refund
+const treasuryBalBeforeVch = nodeReloaded.resolveAccount('@treasury').balanceVael;
+const vch2 = nodeReloaded.issueVoucher({
+  issuer: '@treasury',
+  amount: 25.0,
+  claimSecret: '',
+  memo: 'Unclaimed Community Seed Voucher'
+});
+assert.strictEqual(nodeReloaded.resolveAccount('@treasury').balanceVael, treasuryBalBeforeVch - 25 * 1_000_000);
+
+const vchCancelRes = nodeReloaded.cancelVoucher({
+  voucherId: vch2.voucher.id,
+  caller: '@treasury'
+});
+assert.strictEqual(vchCancelRes.voucher.status, 'CANCELLED');
+assert.strictEqual(vchCancelRes.refundedAmountVlr, 25.0);
+assert.strictEqual(vchCancelRes.cancelBlock.type, 'VOUCHER_CANCEL');
+assert.strictEqual(vchCancelRes.cancelBlock.signatureValid, true);
+assert.strictEqual(nodeReloaded.resolveAccount('@treasury').balanceVael, treasuryBalBeforeVch, 'Issuer must receive 100% refund on voucher cancellation');
+
+// Redemptions on cancelled vouchers must fail
+assert.throws(() => {
+  nodeReloaded.redeemVoucher({
+    voucherId: vch2.voucher.id,
+    redeemer: '@zoth'
+  });
+}, /cannot be redeemed; status is CANCELLED/, 'Redemption on cancelled voucher must fail');
+
+// Check snapshot counters
+const finalSnap = nodeReloaded.getNetworkSnapshot();
+assert(finalSnap.totalVouchersCount >= 2, 'Snapshot must list vouchers');
+assert(Array.isArray(finalSnap.vouchers), 'Snapshot must return vouchers array');
+
 if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming & Split Cashback tests PASSED!');
+console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback & Offline Tap Vouchers tests PASSED!');

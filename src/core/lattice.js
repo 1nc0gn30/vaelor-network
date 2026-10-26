@@ -123,6 +123,7 @@ class VaelorLatticeNode {
       bridgeQuotes: {},   // quoteId -> { id, accountHandle, fromAsset, toAsset, fromAmount, toAmount, effectiveRate, status, ... }
       bridgeSwaps: {},    // swapId -> { id, quoteId, accountHandle, fromAsset, toAsset, fromAmount, toAmount, usdValue, blockHash, status, ... }
       streams: {},        // streamId -> { id, senderAddress, recipientAddress, totalAmountVlr, durationSeconds, ratePerSecondVlr, status, ... }
+      vouchers: {},       // voucherId -> { id, issuerAddress, issuerHandle, recipientHandle, amountVlr, secretHash, uri, memo, status, ... }
       pouwReceipts: [],   // recent verified Proof-of-Useful-Work receipts
       recentBlocks: []    // global DAG index of latest 150 blocks across all account chains
     };
@@ -228,6 +229,23 @@ class VaelorLatticeNode {
                 ],
                 cashbackBps: 250,
                 memo: 'Zoth Studio Enterprise Suite + 757 Platform Fee (Instant 2.5% Buyer Cashback)'
+              });
+            } catch (e) {}
+          }
+          if (!this.state.vouchers) this.state.vouchers = {};
+          if (Object.keys(this.state.vouchers).length === 0) {
+            try {
+              this.issueVoucher({
+                issuer: '@neal',
+                amount: 50.0,
+                claimSecret: '7570',
+                memo: 'Coffee & Pastry Tap-to-Pay Check #757-01'
+              });
+              this.issueVoucher({
+                issuer: '@treasury',
+                amount: 25.0,
+                claimSecret: '',
+                memo: 'Farmers Market Sovereign Cash Gift Card'
               });
             } catch (e) {}
           }
@@ -356,6 +374,21 @@ class VaelorLatticeNode {
         ],
         cashbackBps: 250,
         memo: 'Zoth Studio Enterprise Suite + 757 Platform Fee (Instant 2.5% Buyer Cashback)'
+      });
+    } catch (e) {}
+
+    try {
+      this.issueVoucher({
+        issuer: '@neal',
+        amount: 50.0,
+        claimSecret: '7570',
+        memo: 'Coffee & Pastry Tap-to-Pay Check #757-01'
+      });
+      this.issueVoucher({
+        issuer: '@treasury',
+        amount: 25.0,
+        claimSecret: '',
+        memo: 'Farmers Market Sovereign Cash Gift Card'
       });
     } catch (e) {}
 
@@ -1889,6 +1922,211 @@ class VaelorLatticeNode {
     };
   }
 
+  issueVoucher({ issuer, recipient = '', amount, claimSecret = '', memo = '', expiresInHours = 168 }) {
+    const issuerAcc = this.resolveAccount(issuer);
+    if (!issuerAcc) {
+      throw new Error(`Issuer account not found: ${issuer}`);
+    }
+    const amountVal = Number(amount);
+    if (!amountVal || isNaN(amountVal) || amountVal <= 0) {
+      throw new Error('Voucher amount must be greater than 0 VLR');
+    }
+    const amountVael = Math.round(amountVal * VAEL_PER_VLR);
+    if (issuerAcc.balanceVael < amountVael) {
+      throw new Error(`Insufficient funds: ${issuerAcc.handle} has ${(issuerAcc.balanceVael / VAEL_PER_VLR).toFixed(4)} VLR, requires ${amountVal} VLR`);
+    }
+
+    // Deduct balance from issuer immediately to lock into bearer voucher
+    issuerAcc.balanceVael -= amountVael;
+
+    const voucherId = 'vch_' + sha256Hex(`${issuerAcc.address}:${amountVael}:${Date.now()}:${Math.random()}`).slice(0, 16);
+    const secretHash = claimSecret && String(claimSecret).trim().length > 0
+      ? sha256Hex(String(claimSecret).trim())
+      : null;
+    const recipientHandle = recipient ? this.normalizeHandle(recipient) : null;
+    const hours = Number(expiresInHours) || 168;
+    const expiresAt = new Date(Date.now() + hours * 3600 * 1000).toISOString();
+    const uri = `vaelor://voucher?id=${voucherId}&amount=${amountVal}&issuer=${issuerAcc.handle}${recipientHandle ? `&to=${recipientHandle}` : ''}`;
+
+    const issueBlock = this._appendAccountBlock(issuerAcc, 'VOUCHER_ISSUE', {
+      voucherId,
+      amountVlr: amountVal,
+      amountVael,
+      recipientHandle,
+      hasPin: !!secretHash,
+      memo: memo || 'Vaelor Bearer Voucher Check',
+      expiresAt
+    });
+
+    const voucher = {
+      id: voucherId,
+      issuerAddress: issuerAcc.address,
+      issuerHandle: issuerAcc.handle,
+      recipientHandle,
+      amountVlr: amountVal,
+      amountVael,
+      secretHash,
+      uri,
+      memo: memo || 'Vaelor Bearer Voucher Check',
+      status: 'ACTIVE',
+      createdAt: new Date().toISOString(),
+      expiresAt,
+      issueBlockHash: issueBlock.hash,
+      redeemedAt: null,
+      redeemedByHandle: null,
+      redeemedByAddress: null,
+      redeemBlockHash: null,
+      cancelledAt: null,
+      cancelBlockHash: null
+    };
+
+    if (!this.state.vouchers) this.state.vouchers = {};
+    this.state.vouchers[voucherId] = voucher;
+    this._save();
+
+    return {
+      voucher: this.serializeVoucher(voucher),
+      issueBlock
+    };
+  }
+
+  redeemVoucher({ voucherId, redeemer, claimSecret = '' }) {
+    if (!voucherId) throw new Error('Missing voucherId parameter');
+    if (!this.state.vouchers || !this.state.vouchers[voucherId]) {
+      throw new Error(`Voucher not found: ${voucherId}`);
+    }
+    const voucher = this.state.vouchers[voucherId];
+
+    if (voucher.status !== 'ACTIVE') {
+      throw new Error(`Voucher cannot be redeemed; status is ${voucher.status}`);
+    }
+
+    if (new Date(voucher.expiresAt).getTime() < Date.now()) {
+      voucher.status = 'EXPIRED';
+      this._save();
+      throw new Error('Voucher has expired');
+    }
+
+    if (voucher.secretHash) {
+      if (!claimSecret || sha256Hex(String(claimSecret).trim()) !== voucher.secretHash) {
+        throw new Error('Invalid claim PIN / secret for voucher');
+      }
+    }
+
+    if (voucher.recipientHandle) {
+      const targetHandle = this.normalizeHandle(voucher.recipientHandle);
+      const claimedHandle = this.normalizeHandle(redeemer);
+      if (claimedHandle !== targetHandle) {
+        throw new Error(`Voucher is restricted to recipient: ${voucher.recipientHandle}`);
+      }
+    }
+
+    let redeemerAcc = this.resolveAccount(redeemer);
+    if (!redeemerAcc) {
+      const norm = this.normalizeHandle(redeemer);
+      if (norm && norm.startsWith('@')) {
+        redeemerAcc = this.registerAccount({ handle: norm, displayName: norm, initialGrantVlr: 0 });
+      } else {
+        throw new Error(`Recipient account not found: ${redeemer}`);
+      }
+    }
+
+    redeemerAcc.balanceVael += voucher.amountVael;
+
+    const redeemBlock = this._appendAccountBlock(redeemerAcc, 'VOUCHER_REDEEM', {
+      voucherId: voucher.id,
+      amountVlr: voucher.amountVlr,
+      amountVael: voucher.amountVael,
+      issuerHandle: voucher.issuerHandle,
+      issuerAddress: voucher.issuerAddress,
+      memo: voucher.memo
+    });
+
+    voucher.status = 'REDEEMED';
+    voucher.redeemedAt = new Date().toISOString();
+    voucher.redeemedByHandle = redeemerAcc.handle;
+    voucher.redeemedByAddress = redeemerAcc.address;
+    voucher.redeemBlockHash = redeemBlock.hash;
+
+    this._save();
+
+    return {
+      voucher: this.serializeVoucher(voucher),
+      redeemBlock,
+      creditAmountVlr: voucher.amountVlr,
+      redeemer: this.serializeAccount(redeemerAcc)
+    };
+  }
+
+  cancelVoucher({ voucherId, caller }) {
+    if (!voucherId) throw new Error('Missing voucherId parameter');
+    if (!this.state.vouchers || !this.state.vouchers[voucherId]) {
+      throw new Error(`Voucher not found: ${voucherId}`);
+    }
+    const voucher = this.state.vouchers[voucherId];
+
+    if (voucher.status !== 'ACTIVE') {
+      throw new Error(`Voucher cannot be cancelled; status is ${voucher.status}`);
+    }
+
+    const callerAcc = this.resolveAccount(caller);
+    const isIssuer = callerAcc && (callerAcc.address === voucher.issuerAddress || callerAcc.handle === voucher.issuerHandle);
+    const isAdmin = callerAcc && (callerAcc.handle === '@neal' || callerAcc.handle === '@treasury');
+
+    if (!isIssuer && !isAdmin) {
+      throw new Error(`Unauthorized: Only the issuer (${voucher.issuerHandle}) can cancel this voucher`);
+    }
+
+    const issuerAcc = this.resolveAccount(voucher.issuerAddress);
+    if (issuerAcc) {
+      issuerAcc.balanceVael += voucher.amountVael;
+    }
+
+    const cancelBlock = this._appendAccountBlock(issuerAcc, 'VOUCHER_CANCEL', {
+      voucherId: voucher.id,
+      refundedAmountVlr: voucher.amountVlr,
+      refundedAmountVael: voucher.amountVael,
+      cancelledBy: callerAcc ? callerAcc.handle : voucher.issuerHandle,
+      memo: `Reclaim cancelled voucher ${voucher.id}`
+    });
+
+    voucher.status = 'CANCELLED';
+    voucher.cancelledAt = new Date().toISOString();
+    voucher.cancelBlockHash = cancelBlock.hash;
+
+    this._save();
+
+    return {
+      voucher: this.serializeVoucher(voucher),
+      cancelBlock,
+      refundedAmountVlr: voucher.amountVlr
+    };
+  }
+
+  serializeVoucher(voucher) {
+    if (!voucher) return null;
+    return {
+      id: voucher.id,
+      issuerAddress: voucher.issuerAddress,
+      issuerHandle: voucher.issuerHandle,
+      recipientHandle: voucher.recipientHandle || null,
+      amountVlr: voucher.amountVlr,
+      hasPin: !!voucher.secretHash,
+      uri: voucher.uri,
+      memo: voucher.memo,
+      status: voucher.status,
+      createdAt: voucher.createdAt,
+      expiresAt: voucher.expiresAt,
+      issueBlockHash: voucher.issueBlockHash,
+      redeemedAt: voucher.redeemedAt,
+      redeemedByHandle: voucher.redeemedByHandle,
+      redeemedByAddress: voucher.redeemedByAddress,
+      redeemBlockHash: voucher.redeemBlockHash,
+      cancelledAt: voucher.cancelledAt,
+      cancelBlockHash: voucher.cancelBlockHash
+    };
+  }
+
   serializeAccount(acc) {
     if (!acc) return null;
     return {
@@ -1919,6 +2157,7 @@ class VaelorLatticeNode {
     const subscriptionsList = Object.values(this.state.subscriptions || {}).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     const bridgeSwapsList = Object.values(this.state.bridgeSwaps || {}).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
     const streamsList = Object.values(this.state.streams || {}).map((s) => this.serializeStream(s)).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    const vouchersList = Object.values(this.state.vouchers || {}).map((v) => this.serializeVoucher(v)).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
     return {
       protocol: this.state.protocol,
@@ -1940,6 +2179,8 @@ class VaelorLatticeNode {
       totalCashbackDistributedVlr: +((this.state.totalCashbackDistributedVael || 0) / VAEL_PER_VLR).toFixed(4),
       totalSplitTransactionsCount: this.state.totalSplitTransactionsCount || 0,
       totalInvoicesCount: invoicesList.length,
+      totalVouchersCount: vouchersList.length,
+      activeVouchersCount: vouchersList.filter((v) => v.status === 'ACTIVE').length,
       bridgeSwapsCount: bridgeSwapsList.length,
       consensusSummary: {
         quorumSize: this.consensus.quorumSize,
@@ -1954,6 +2195,7 @@ class VaelorLatticeNode {
       invoices: invoicesList,
       subscriptions: subscriptionsList,
       streams: streamsList,
+      vouchers: vouchersList,
       bridgeSwaps: bridgeSwapsList.slice(0, 30),
       bridgeRates: this.getBridgeAssetConfig(),
       pouwReceipts: (this.state.pouwReceipts || []).slice(0, 30),

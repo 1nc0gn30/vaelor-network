@@ -494,6 +494,71 @@ const server = http.createServer(async (req, res) => {
         snapshot: node.getNetworkSnapshot()
       });
     }
+
+    // Offline Tap-to-Pay & Cash Voucher Engine API
+    if (pathname === '/api/vouchers' && req.method === 'GET') {
+      const snap = node.getNetworkSnapshot();
+      return sendJson(res, 200, {
+        ok: true,
+        vouchers: snap.vouchers,
+        activeVouchersCount: snap.activeVouchersCount,
+        totalVouchersCount: snap.totalVouchersCount
+      });
+    }
+
+    if (pathname === '/api/vouchers' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.issueVoucher({
+        issuer: body.issuer,
+        recipient: body.recipient,
+        amount: body.amount !== undefined ? body.amount : body.amountVlr,
+        claimSecret: body.claimSecret || body.pin || '',
+        memo: body.memo,
+        expiresInHours: body.expiresInHours
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        voucher: result.voucher,
+        issueBlock: result.issueBlock,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    const voucherRedeemMatch = pathname.match(/^\/api\/vouchers\/([^/]+)\/redeem$/);
+    if (voucherRedeemMatch && req.method === 'POST') {
+      const voucherId = voucherRedeemMatch[1];
+      const body = (await readJsonBody(req).catch(() => ({}))) || {};
+      const result = node.redeemVoucher({
+        voucherId,
+        redeemer: body.redeemer,
+        claimSecret: body.claimSecret || body.pin || ''
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        voucher: result.voucher,
+        redeemBlock: result.redeemBlock,
+        creditAmountVlr: result.creditAmountVlr,
+        redeemer: result.redeemer,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    const voucherCancelMatch = pathname.match(/^\/api\/vouchers\/([^/]+)\/cancel$/);
+    if (voucherCancelMatch && req.method === 'POST') {
+      const voucherId = voucherCancelMatch[1];
+      const body = (await readJsonBody(req).catch(() => ({}))) || {};
+      const result = node.cancelVoucher({
+        voucherId,
+        caller: body.caller
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        voucher: result.voucher,
+        cancelBlock: result.cancelBlock,
+        refundedAmountVlr: result.refundedAmountVlr,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
   } catch (err) {
     return sendJson(res, 400, {
       ok: false,
