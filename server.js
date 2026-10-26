@@ -743,6 +743,46 @@ const server = http.createServer(async (req, res) => {
         snapshot: node.getNetworkSnapshot()
       });
     }
+
+    // Verified @Handle Merchant Directory, Reputation & Anti-Phishing Guard
+    if (pathname === '/api/directory' && req.method === 'GET') {
+      const directory = node.getDirectory();
+      return sendJson(res, 200, {
+        ok: true,
+        count: directory.length,
+        directory,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    const checkHandleMatch = pathname.match(/^\/api\/directory\/check\/([^/]+)$/);
+    if (checkHandleMatch && req.method === 'GET') {
+      const targetHandle = decodeURIComponent(checkHandleMatch[1]);
+      const safety = node.checkHandleSafety(targetHandle);
+      return sendJson(res, 200, {
+        ok: true,
+        handle: targetHandle,
+        safety,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/directory/review' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.submitMerchantReview({
+        reviewer: body.reviewer || body.handle,
+        merchant: body.merchant,
+        rating: body.rating,
+        comment: body.comment
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        review: result.review,
+        reviewBlock: result.reviewBlock,
+        merchantDirectory: result.merchantDirectory,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
   } catch (err) {
     return sendJson(res, 400, {
       ok: false,

@@ -1,7 +1,7 @@
 const assert = require('assert');
 const path = require('path');
 const fs = require('fs');
-const { VaelorLatticeNode } = require('../src/core/lattice');
+const { VaelorLatticeNode, levenshteinDistance, normalizeHomoglyphs } = require('../src/core/lattice');
 
 const tmpFile = path.join('/tmp', `vaelor_test_${Date.now()}.json`);
 const node = new VaelorLatticeNode(tmpFile);
@@ -841,5 +841,136 @@ assert.throws(() => {
   });
 }, /Cannot cancel: bounty is already CANCELLED/, 'Re-cancellation must throw');
 
+// ==========================================
+// FEATURE 17: Verified Merchant Directory, Reputation & Anti-Phishing Lookalike Guard
+// ==========================================
+console.log('Testing Feature 17: Verified Directory, Anti-Phishing Guard & On-Lattice Reviews...');
+
+// 1. Directory presence on boot
+const directory = nodeReloaded.getDirectory();
+assert(Array.isArray(directory), 'Directory must be an array');
+assert(directory.length >= 4, 'Must seed at least 4 verified merchants');
+const nealEntry = directory.find((d) => d.handle === '@neal');
+assert(nealEntry, 'Merchant @neal must exist in verified directory');
+assert.strictEqual(nealEntry.domain, 'nealfrazier.tech');
+assert(nealEntry.trustScore >= 95, 'Trust score should be high for verified merchants');
+assert(nealEntry.ratingAvg >= 4.5, 'Rating average should be seeded');
+
+// 2. Anti-Phishing Lookalike Guard Tests
+// 2a. Verified Safe Handles
+const safeNeal = nodeReloaded.checkHandleSafety('@neal');
+assert.strictEqual(safeNeal.safe, true);
+assert.strictEqual(safeNeal.riskLevel, 'VERIFIED_SAFE');
+assert.strictEqual(safeNeal.domain, 'nealfrazier.tech');
+
+const safeZoth = nodeReloaded.checkHandleSafety('@zoth');
+assert.strictEqual(safeZoth.safe, true);
+assert.strictEqual(safeZoth.riskLevel, 'VERIFIED_SAFE');
+
+// 2b. Homoglyph Substitution Attacks
+const phishZoth0 = nodeReloaded.checkHandleSafety('@z0th');
+assert.strictEqual(phishZoth0.safe, false);
+assert.strictEqual(phishZoth0.riskLevel, 'HIGH_LOOKALIKE_RISK');
+assert.strictEqual(phishZoth0.suggestedHandle, '@zoth');
+
+const phishNeal1 = nodeReloaded.checkHandleSafety('@nea1');
+assert.strictEqual(phishNeal1.safe, false);
+assert.strictEqual(phishNeal1.riskLevel, 'HIGH_LOOKALIKE_RISK');
+assert.strictEqual(phishNeal1.suggestedHandle, '@neal');
+
+const phishSprigQ = nodeReloaded.checkHandleSafety('@spriq');
+assert.strictEqual(phishSprigQ.safe, false);
+assert.strictEqual(phishSprigQ.riskLevel, 'HIGH_LOOKALIKE_RISK');
+assert.strictEqual(phishSprigQ.suggestedHandle, '@sprig');
+
+// 2c. Levenshtein Distance 1 Typosquatting Attacks
+const phishZoths = nodeReloaded.checkHandleSafety('@zoths');
+assert.strictEqual(phishZoths.safe, false);
+assert.strictEqual(phishZoths.riskLevel, 'HIGH_LOOKALIKE_RISK');
+assert.strictEqual(phishZoths.suggestedHandle, '@zoth');
+
+// 2d. Legitimate Unverified Community Handles
+const safeCommunity = nodeReloaded.checkHandleSafety('@coffee757');
+assert.strictEqual(safeCommunity.safe, true);
+assert.strictEqual(safeCommunity.riskLevel, 'UNVERIFIED_COMMUNITY');
+assert.strictEqual(safeCommunity.suggestedHandle, null);
+
+// 3. Submit On-Lattice Merchant Review
+const reviewsCountBefore = (nodeReloaded.state.merchantReviews || []).length;
+const nealReviewCountBefore = nealEntry.reviewCount;
+const reviewRes = nodeReloaded.submitMerchantReview({
+  reviewer: '@citizen',
+  merchant: '@neal',
+  rating: 5,
+  comment: 'Top-tier sovereign cryptography and $0.00 gas POS integration!'
+});
+
+assert.strictEqual(reviewRes.ok, true);
+assert.strictEqual(reviewRes.review.reviewer, '@citizen');
+assert.strictEqual(reviewRes.review.merchant, '@neal');
+assert.strictEqual(reviewRes.review.rating, 5);
+assert.strictEqual(reviewRes.reviewBlock.type, 'MERCHANT_REVIEW');
+assert.strictEqual(reviewRes.reviewBlock.signatureValid, true, 'Review block Ed25519 signature must be valid');
+assert(reviewRes.reviewBlock.quorumCertificate, 'Review block must have BFT quorum certificate');
+assert.strictEqual(reviewRes.reviewBlock.quorumCertificate.status, 'FINALIZED_BFT');
+assert(reviewRes.reviewBlock.quorumCertificate.validatorSignatures.length >= 4, 'Quorum signatures must meet BFT threshold');
+assert.strictEqual(reviewRes.reviewBlock.quorumCertificate.approvals, 5);
+
+// Verify updated directory record
+assert.strictEqual(reviewRes.merchantDirectory.reviewCount, nealReviewCountBefore + 1);
+assert.strictEqual((nodeReloaded.state.merchantReviews || []).length, reviewsCountBefore + 1);
+
+// 4. Rejection Guards
+// 4a. Self-review rejected
+assert.throws(() => {
+  nodeReloaded.submitMerchantReview({
+    reviewer: '@neal',
+    merchant: '@neal',
+    rating: 5,
+    comment: 'Self-serving review'
+  });
+}, /Self-reviews are not permitted/, 'Self-review must throw');
+
+// 4b. Rating out of bounds
+assert.throws(() => {
+  nodeReloaded.submitMerchantReview({
+    reviewer: '@citizen',
+    merchant: '@neal',
+    rating: 0,
+    comment: 'Invalid rating'
+  });
+}, /rating must be an integer between 1 and 5/i, 'Rating 0 must throw');
+
+assert.throws(() => {
+  nodeReloaded.submitMerchantReview({
+    reviewer: '@citizen',
+    merchant: '@neal',
+    rating: 6,
+    comment: 'Invalid rating'
+  });
+}, /rating must be an integer between 1 and 5/i, 'Rating 6 must throw');
+
+// 4c. Non-existent accounts
+assert.throws(() => {
+  nodeReloaded.submitMerchantReview({
+    reviewer: '@citizen',
+    merchant: '@ghost_merchant_xyz',
+    rating: 5,
+    comment: 'Unknown merchant'
+  });
+}, /Merchant account.*not found/, 'Nonexistent merchant must throw');
+
+// 5. Network Snapshot Integration
+const finalSnapshot = nodeReloaded.getNetworkSnapshot();
+assert(Array.isArray(finalSnapshot.directory), 'Snapshot must contain directory array');
+assert(finalSnapshot.totalVerifiedMerchantsCount >= 4, 'Snapshot must report totalVerifiedMerchantsCount');
+assert(finalSnapshot.totalReviewsCount >= 1, 'Snapshot must report totalReviewsCount');
+
+// 6. Test exported algorithms
+assert.strictEqual(levenshteinDistance('vaelor', 'vaelor'), 0);
+assert.strictEqual(levenshteinDistance('zoth', 'zoths'), 1);
+assert.strictEqual(normalizeHomoglyphs('z0th'), 'zoth');
+assert.strictEqual(normalizeHomoglyphs('nea1'), 'neal');
+
 if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts & AI Agent M2M Bounties tests PASSED!');
+console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties & Verified Merchant Directory tests PASSED!');

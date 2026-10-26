@@ -526,6 +526,7 @@
     .tx-type.BOUNTY_POST { background: rgba(168, 85, 247, 0.22); color: #c084fc; font-weight: 700; }
     .tx-type.BOUNTY_SETTLE { background: rgba(52, 211, 153, 0.22); color: #34d399; font-weight: 800; }
     .tx-type.BOUNTY_CANCEL { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+    .tx-type.MERCHANT_REVIEW { background: rgba(245, 158, 11, 0.22); color: #fbbf24; font-weight: 700; }
     .tx-type.POUW_MINT { background: var(--emerald-soft); color: #34d399; }
     .tx-type.BRIDGE_MINT, .tx-type.BRIDGE_BURN, .tx-type.BRIDGE_SWAP { background: rgba(59, 130, 246, 0.18); color: #60a5fa; }
     .tx-type.KEY_ROTATE, .tx-type.SET_GUARDIANS { background: rgba(236, 72, 153, 0.18); color: #f472b6; }
@@ -960,6 +961,106 @@
       box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85);
     }
 
+    /* Verified Merchant Directory & Anti-Phishing Guard Styles */
+    .phish-scanner-card {
+      padding: 18px 20px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      margin-bottom: 20px;
+    }
+    .phish-chip {
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-family: var(--font-mono);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #e2e8f0;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      min-height: 28px;
+    }
+    .phish-chip:hover {
+      background: rgba(212, 175, 55, 0.15);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+    .phish-chip.chip-danger {
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #f87171;
+    }
+    .phish-chip.chip-danger:hover {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: #ef4444;
+    }
+    .phish-chip.chip-success {
+      border-color: rgba(52, 211, 153, 0.4);
+      color: #34d399;
+    }
+    .phish-chip.chip-success:hover {
+      background: rgba(52, 211, 153, 0.15);
+      border-color: #10b981;
+    }
+    .phish-alert-danger {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      box-shadow: 0 0 25px rgba(239, 68, 68, 0.22);
+      border-radius: 12px;
+      padding: 16px 18px;
+      animation: phishPulse 2s infinite ease-in-out;
+    }
+    @keyframes phishPulse {
+      0%, 100% { box-shadow: 0 0 15px rgba(239, 68, 68, 0.18); }
+      50% { box-shadow: 0 0 30px rgba(239, 68, 68, 0.38); }
+    }
+    .phish-alert-success {
+      background: rgba(52, 211, 153, 0.1);
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      box-shadow: 0 0 20px rgba(52, 211, 153, 0.18);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .phish-alert-info {
+      background: rgba(148, 163, 184, 0.08);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .dir-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+      margin-top: 14px;
+    }
+    .dir-card {
+      background: rgba(13, 18, 30, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: all 0.25s ease;
+    }
+    .dir-card:hover {
+      border-color: rgba(212, 175, 55, 0.4);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+    .dir-domain-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      background: rgba(34, 211, 238, 0.12);
+      border: 1px solid rgba(34, 211, 238, 0.3);
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-family: var(--font-mono);
+      color: var(--cyan);
+    }
+
     footer.site-footer {
       border-top: 1px solid var(--border);
       padding: 24px 0 36px;
@@ -1105,10 +1206,11 @@
       <button class="tab-btn" data-tab="vaultTab" type="button">8. 🏦 Zero-Lockup Savings Vault (8.5% APY)</button>
       <button class="tab-btn" data-tab="receiptsTab" type="button">9. 🧾 Smart Receipts &amp; Tax Export</button>
       <button class="tab-btn" data-tab="bountiesTab" type="button">10. 🤖 AI Agent M2M Bounties</button>
-      <button class="tab-btn" data-tab="bridgeTab" type="button">11. 🌉 Cross-Chain Bridge</button>
-      <button class="tab-btn" data-tab="consensusTab" type="button">12. 🛡️ 5-Node Quorum &amp; Recovery</button>
-      <button class="tab-btn" data-tab="pouwTab" type="button">13. ⛏️ PoUW Miner</button>
-      <button class="tab-btn" data-tab="sdkTab" type="button">14. 📦 Merchant POS &amp; Node Config</button>
+      <button class="tab-btn" data-tab="directoryTab" type="button">11. 🔎 Verified Directory &amp; Anti-Phishing</button>
+      <button class="tab-btn" data-tab="bridgeTab" type="button">12. 🌉 Cross-Chain Bridge</button>
+      <button class="tab-btn" data-tab="consensusTab" type="button">13. 🛡️ 5-Node Quorum &amp; Recovery</button>
+      <button class="tab-btn" data-tab="pouwTab" type="button">14. ⛏️ PoUW Miner</button>
+      <button class="tab-btn" data-tab="sdkTab" type="button">15. 📦 Merchant POS &amp; Node Config</button>
     </nav>
 
     <!-- TAB 1: @HANDLE PASSKEY WALLET & SEND -->
@@ -2052,7 +2154,90 @@
       </div>
     </section>
 
-    <!-- TAB 11: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
+    <!-- TAB 11: VERIFIED @HANDLE MERCHANT DIRECTORY & ANTI-PHISHING LOOKALIKE GUARD -->
+    <section id="directoryTab" class="tab-panel" style="display:none;">
+      <div class="workstation-grid">
+        <!-- Left Column: Anti-Phishing Guard Scanner -->
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <h3 style="font-family:var(--font-display);font-size:1.2rem;margin:0;">
+              🔎 Real-Time Anti-Phishing Guard
+            </h3>
+            <span class="badge" style="background:rgba(52, 211, 153, 0.16);color:#34d399;border:1px solid rgba(52, 211, 153, 0.4);">
+              🛡️ Homoglyph Shield Active
+            </span>
+          </div>
+          <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
+            Vaelor protects consumers against lookalike scams and typosquatting attacks before you sign a transaction. Deceptive Unicode substitutions (e.g. <code>@z0th</code> vs <code>@zoth</code>, <code>@nea1</code> vs <code>@neal</code>, <code>@spriq</code> vs <code>@sprig</code>) are detected in real-time.
+          </p>
+
+          <form id="phishScannerForm" onsubmit="return false;" style="margin-bottom:14px;">
+            <div class="form-group">
+              <label for="phishHandleInput">Inspect Any @Handle for Phishing / Impersonation</label>
+              <div style="display:flex;gap:8px;">
+                <input class="input" id="phishHandleInput" type="text" placeholder="@z0th or @neal" value="@z0th" autocomplete="off" />
+                <button type="button" class="btn btn-emerald" id="scanPhishBtn" style="white-space:nowrap;padding:8px 16px;">
+                  🔎 Scan
+                </button>
+              </div>
+            </div>
+
+            <!-- Quick Attack & Safety Test Chips -->
+            <div style="margin-top:10px;">
+              <div style="font-size:0.73rem;color:var(--muted);margin-bottom:6px;font-weight:700;">QUICK TEST KNOWN ATTACK VECTORS &amp; MERCHANTS:</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="phish-chip chip-danger" onclick="window.testPhishChip('@z0th')">⚠️ @z0th (0 vs o)</button>
+                <button type="button" class="phish-chip chip-danger" onclick="window.testPhishChip('@nea1')">⚠️ @nea1 (1 vs l)</button>
+                <button type="button" class="phish-chip chip-danger" onclick="window.testPhishChip('@spriq')">⚠️ @spriq (q vs g)</button>
+                <button type="button" class="phish-chip chip-danger" onclick="window.testPhishChip('@zoths')">⚠️ @zoths (Typosquat +1)</button>
+                <button type="button" class="phish-chip chip-success" onclick="window.testPhishChip('@zoth')">🛡️ @zoth (Verified)</button>
+                <button type="button" class="phish-chip chip-success" onclick="window.testPhishChip('@neal')">🛡️ @neal (Verified)</button>
+                <button type="button" class="phish-chip" onclick="window.testPhishChip('@coffee757')">ℹ️ @coffee757 (Unverified)</button>
+              </div>
+            </div>
+          </form>
+
+          <!-- Live Scan Verdict Result Card -->
+          <div id="phishResultCard" style="margin-top:14px;">
+            <!-- Dynamically populated by JS -->
+          </div>
+        </div>
+
+        <!-- Right Column: Verified Merchant Directory & Reputation -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+            <div>
+              <h3 style="font-family:var(--font-display);font-size:1.2rem;margin:0;">
+                🏛️ Verified Merchant Registry &amp; BFT Reviews
+              </h3>
+              <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">
+                Decentralized DNS domain attestation &amp; 5-validator BFT buyer ratings.
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="badge" style="background:rgba(52, 211, 153, 0.16);color:#34d399;font-size:0.75rem;" id="totalMerchantsBadge">
+                5 Verified Merchants
+              </span>
+              <span class="badge" style="background:rgba(212, 175, 55, 0.16);color:var(--gold);font-size:0.75rem;" id="totalReviewsBadge">
+                9 Reviews
+              </span>
+            </div>
+          </div>
+
+          <!-- Search Merchants Input -->
+          <div style="margin-bottom:12px;">
+            <input class="input" id="dirSearchInput" type="text" placeholder="🔍 Search merchants by handle, domain, or category..." style="font-size:0.82rem;padding:8px 12px;" />
+          </div>
+
+          <!-- Directory Grid Container -->
+          <div id="directoryGridContainer" class="dir-grid" style="max-height:560px;overflow-y:auto;padding-right:4px;">
+            <!-- Dynamically populated by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 12: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
     <section id="bridgeTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -2531,6 +2716,49 @@
     </div>
   </div>
 
+  <!-- Write On-Lattice Merchant Review Modal -->
+  <div class="modal-backdrop" id="merchantReviewModal">
+    <div class="modal-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <h3 style="font-family:var(--font-display);font-size:1.3rem;color:var(--gold);margin:0;">
+          ⭐ Submit On-Lattice Merchant Review
+        </h3>
+        <span class="badge" style="background:rgba(212, 175, 55, 0.18);color:var(--gold);border:1px solid rgba(212, 175, 55, 0.4);" id="reviewModalMerchantBadge">
+          @neal
+        </span>
+      </div>
+      <p style="font-size:0.84rem;color:var(--muted);margin-bottom:14px;">
+        Publish an immutable, signed review to your personal micro-chain. Broadcasts to 5 BFT consensus validators with <strong>$0.00 gas fees</strong> and permanently updates the merchant's trust score.
+      </p>
+
+      <form id="merchantReviewForm">
+        <input type="hidden" id="reviewMerchantHandleInput" />
+        <div class="form-group">
+          <label for="reviewerHandleInput">Reviewer Account (@Handle)</label>
+          <input class="input" id="reviewerHandleInput" type="text" value="@citizen" readonly />
+        </div>
+        <div class="form-group">
+          <label for="reviewRatingSelect">Rating (1 to 5 Stars)</label>
+          <select class="input" id="reviewRatingSelect" required>
+            <option value="5" selected>★★★★★ — 5 Stars (Exceptional Service &amp; Zero Friction)</option>
+            <option value="4">★★★★☆ — 4 Stars (Great Experience)</option>
+            <option value="3">★★★☆☆ — 3 Stars (Average / Standard)</option>
+            <option value="2">★★☆☆☆ — 2 Stars (Needs Improvement)</option>
+            <option value="1">★☆☆☆☆ — 1 Star (Unsatisfactory)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="reviewCommentInput">Review Comments &amp; Merchant Experience</label>
+          <textarea class="input" id="reviewCommentInput" rows="3" style="resize:vertical;" placeholder="e.g. Instant payment with $0.00 gas fee and instant receipt confirmation!" required></textarea>
+        </div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
+          <button class="btn btn-outline" id="closeReviewModalBtn" type="button">Cancel</button>
+          <button class="btn btn-gold" type="submit">⭐ Sign &amp; Publish BFT Review ($0.00 Gas)</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- 15s Architecture Showreel Modal -->
   <div class="modal-backdrop" id="showreelModal">
     <div class="modal-card">
@@ -2630,6 +2858,108 @@
       return (h >>> 0).toString(16).padStart(64, '0');
     }
 
+    // Levenshtein distance & Homoglyph detection algorithms (pure client-side)
+    function clientLevenshtein(a, b) {
+      if (a === b) return 0;
+      if (!a.length) return b.length;
+      if (!b.length) return a.length;
+      const matrix = [];
+      for (let i = 0; i <= b.length; i++) matrix[i] = [i];
+      for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
+      for (let i = 1; i <= b.length; i++) {
+        for (let j = 1; j <= a.length; j++) {
+          if (b.charAt(i - 1) === a.charAt(j - 1)) {
+            matrix[i][j] = matrix[i - 1][j - 1];
+          } else {
+            matrix[i][j] = Math.min(
+              matrix[i - 1][j - 1] + 1,
+              matrix[i][j - 1] + 1,
+              matrix[i - 1][j] + 1
+            );
+          }
+        }
+      }
+      return matrix[b.length][a.length];
+    }
+
+    function clientNormalizeHomoglyphs(str) {
+      if (!str) return '';
+      let s = str.toLowerCase();
+      s = s.replace(/rn/g, 'm');
+      s = s.replace(/vv/g, 'w');
+      s = s.replace(/cl/g, 'd');
+      const map = {
+        '0': 'o', '1': 'l', '!': 'l', '|': 'l', 'i': 'l',
+        '3': 'e', '4': 'a', '@': 'a', '5': 's', '$': 's',
+        '8': 'b', '9': 'g', 'q': 'g', 'u': 'v'
+      };
+      let out = '';
+      for (let i = 0; i < s.length; i++) {
+        const ch = s[i];
+        out += map[ch] !== undefined ? map[ch] : ch;
+      }
+      return out;
+    }
+
+    function clientCheckHandleSafety(rawHandle, directory) {
+      const normTarget = '@' + String(rawHandle || '').trim().replace(/^@+/, '').toLowerCase();
+      const sTarget = normTarget.replace(/^@+/, '');
+      const hTarget = clientNormalizeHomoglyphs(sTarget);
+
+      const exact = (directory || []).find((d) => d.handle.toLowerCase() === normTarget);
+      if (exact) {
+        return {
+          safe: true,
+          isVerified: true,
+          riskLevel: 'VERIFIED_SAFE',
+          handle: exact.handle,
+          displayName: exact.displayName || exact.name,
+          domain: exact.domain,
+          category: exact.category,
+          trustScore: exact.trustScore,
+          ratingAvg: exact.ratingAvg,
+          reviewCount: exact.reviewCount,
+          suggestedHandle: null,
+          message: `Verified sovereign entity bound to official domain ${exact.domain}`
+        };
+      }
+
+      for (const d of (directory || [])) {
+        const sVer = d.handle.replace(/^@+/, '').toLowerCase();
+        const hVer = clientNormalizeHomoglyphs(sVer);
+
+        const isHomoglyphMatch = (hTarget === hVer);
+        const rawDist = clientLevenshtein(sTarget, sVer);
+        const homoDist = clientLevenshtein(hTarget, hVer);
+
+        if (isHomoglyphMatch || rawDist === 1 || (homoDist === 1 && sTarget.length >= 3)) {
+          return {
+            safe: false,
+            isVerified: false,
+            riskLevel: 'HIGH_LOOKALIKE_RISK',
+            warning: `Lookalike handle detected! Did you mean verified handle ${d.handle}?`,
+            suggestedHandle: d.handle,
+            suggestedName: d.displayName || d.name,
+            suggestedDomain: d.domain,
+            attackType: isHomoglyphMatch ? 'HOMOGLYPH_SUBSTITUTION' : 'TYPOSQUAT_DISTANCE_1',
+            trustScore: 10,
+            matchedVerified: d
+          };
+        }
+      }
+
+      return {
+        safe: true,
+        isVerified: false,
+        riskLevel: 'UNVERIFIED_COMMUNITY',
+        warning: 'Handle is not in the verified merchant registry, but no lookalike risk detected.',
+        handle: normTarget,
+        suggestedHandle: null,
+        domain: null,
+        trustScore: 70
+      };
+    }
+
     // Fallback browser-native state when running on static Netlify without Node backend
     function getOrInitBrowserFallback() {
       try {
@@ -2640,6 +2970,89 @@
             if (!parsed.vouchers) parsed.vouchers = [];
             if (!parsed.receipts) parsed.receipts = [];
             if (!parsed.bounties) parsed.bounties = [];
+            if (!parsed.directory) {
+              parsed.directory = [
+                {
+                  handle: '@neal',
+                  displayName: 'Neal Frazier Tech (@1nc0gn30)',
+                  domain: 'nealfrazier.tech',
+                  category: 'Platform Architecture & Sovereign Cryptography',
+                  trustScore: 99,
+                  ratingAvg: 5.0,
+                  reviewCount: 3,
+                  verifiedSince: '2025-01-15',
+                  tags: ['Core Architect', 'L1 Consensus', 'Zero-Gas'],
+                  reviews: [
+                    { id: 'rev_gen_neal1', reviewer: '@citizen', rating: 5, comment: 'Pioneered feeless personal chains with instantaneous BFT finality.', createdAt: '2025-02-10T12:00:00Z' },
+                    { id: 'rev_gen_neal2', reviewer: '@sprig', rating: 5, comment: 'One-line POS integration took less than 2 minutes. Flawless!', createdAt: '2025-03-01T15:30:00Z' }
+                  ]
+                },
+                {
+                  handle: '@zoth',
+                  displayName: 'Zoth Studio & ZothOS AI Compute',
+                  domain: 'zoth.nullai.tech',
+                  category: 'AI Agents & PoUW Distributed Compute',
+                  trustScore: 98,
+                  ratingAvg: 4.9,
+                  reviewCount: 2,
+                  verifiedSince: '2025-02-01',
+                  tags: ['PoUW Mining', 'AI Compute', 'ZothOS'],
+                  reviews: [
+                    { id: 'rev_gen_zoth1', reviewer: '@neal', rating: 5, comment: 'High-throughput AST verification with sub-second execution.', createdAt: '2025-02-20T10:00:00Z' }
+                  ]
+                },
+                {
+                  handle: '@sprig',
+                  displayName: 'Sprig Kitchen • 757 Artisan Roasters',
+                  domain: 'sprig.757tech.pro',
+                  category: 'Coffee & Farm-to-Table Retail POS',
+                  trustScore: 96,
+                  ratingAvg: 4.8,
+                  reviewCount: 2,
+                  verifiedSince: '2025-03-01',
+                  tags: ['Local Merchant', 'Tap-to-Pay', 'Itemized Receipts'],
+                  reviews: [
+                    { id: 'rev_gen_sprig1', reviewer: '@citizen', rating: 5, comment: 'Best pour-over in 757, paid in ◈ VLR with $0.00 fees and 2.5% cashback.', createdAt: '2025-03-05T09:15:00Z' }
+                  ]
+                },
+                {
+                  handle: '@treasury',
+                  displayName: 'Vaelor Sovereign Treasury Reserve',
+                  domain: 'vaelor.nullai.tech',
+                  category: 'Reserve Assets & Multi-Sig Vaults',
+                  trustScore: 100,
+                  ratingAvg: 5.0,
+                  reviewCount: 1,
+                  verifiedSince: '2025-01-01',
+                  tags: ['Sovereign Reserve', 'BFT Multi-Sig', 'Peg Stability'],
+                  reviews: [
+                    { id: 'rev_gen_tr1', reviewer: '@zoth', rating: 5, comment: '100% cryptographic reserve transparency and zero-fee minting.', createdAt: '2025-01-10T08:00:00Z' }
+                  ]
+                },
+                {
+                  handle: '@citizen',
+                  displayName: 'Citizen Demo & Verified Testbed',
+                  domain: 'demo.vaelor.nullai.tech',
+                  category: 'Community Testbed & Verified Citizen',
+                  trustScore: 92,
+                  ratingAvg: 4.7,
+                  reviewCount: 1,
+                  verifiedSince: '2025-03-10',
+                  tags: ['Community', 'Passkey Wallet', 'Smart Escrow'],
+                  reviews: [
+                    { id: 'rev_gen_cit1', reviewer: '@neal', rating: 5, comment: 'Active participant in lattice stress testing and escrow validation.', createdAt: '2025-03-12T14:20:00Z' }
+                  ]
+                }
+              ];
+            }
+            if (!parsed.merchantReviews) {
+              parsed.merchantReviews = [];
+              parsed.directory.forEach((d) => {
+                if (d.reviews) parsed.merchantReviews.push(...d.reviews);
+              });
+            }
+            if (parsed.totalVerifiedMerchantsCount === undefined) parsed.totalVerifiedMerchantsCount = parsed.directory.length;
+            if (parsed.totalReviewsCount === undefined) parsed.totalReviewsCount = parsed.merchantReviews.length;
             if (parsed.totalReceiptsCount === undefined) parsed.totalReceiptsCount = 3;
             if (parsed.totalReceiptsVolumeVlr === undefined) parsed.totalReceiptsVolumeVlr = 134.5;
             if (parsed.activeWarrantiesCount === undefined) parsed.activeWarrantiesCount = 3;
@@ -2976,6 +3389,87 @@
           { hash: '0009a8f7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9', handle: '@zoth', type: 'POUW_MINT', height: 1, balanceAfterVlr: 15014.0, finalityMs: 9.4, data: { rewardVlr: 15.82, taskLabel: 'Schema.org AEO Knowledge Graph Synthesis' }, timestamp: new Date().toISOString() },
           { hash: '0004c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4', handle: '@citizen', type: 'ESCROW_LOCK', height: 2, balanceAfterVlr: 2438.5, finalityMs: 11.2, data: { merchantHandle: '@sprig', amountVlr: 42.5, memo: 'Sprig Kitchen 2x Harvest Bowl Order #757-884' }, timestamp: new Date().toISOString() },
           { hash: '0001f2e3d4c5b6a7f8e9d0c1b2a3f4e5d6c7b8a9f0e1d2c3b4a5f6e7d8c9b0a1', handle: '@neal', type: 'RECEIVE', height: 1, balanceAfterVlr: 25019.0, finalityMs: 8.7, data: { fromHandle: '@citizen', amountVlr: 19.0, memo: 'Zoth Studio v2 Sovereign Pro License' }, timestamp: new Date().toISOString() }
+        ],
+        totalVerifiedMerchantsCount: 5,
+        totalReviewsCount: 9,
+        directory: [
+          {
+            handle: '@neal',
+            displayName: 'Neal Frazier Tech (@1nc0gn30)',
+            domain: 'nealfrazier.tech',
+            category: 'Platform Architecture & Sovereign Cryptography',
+            trustScore: 99,
+            ratingAvg: 5.0,
+            reviewCount: 3,
+            verifiedSince: '2025-01-15',
+            tags: ['Core Architect', 'L1 Consensus', 'Zero-Gas'],
+            reviews: [
+              { id: 'rev_gen_neal1', reviewer: '@citizen', rating: 5, comment: 'Pioneered feeless personal chains with instantaneous BFT finality.', createdAt: '2025-02-10T12:00:00Z' },
+              { id: 'rev_gen_neal2', reviewer: '@sprig', rating: 5, comment: 'One-line POS integration took less than 2 minutes. Flawless!', createdAt: '2025-03-01T15:30:00Z' }
+            ]
+          },
+          {
+            handle: '@zoth',
+            displayName: 'Zoth Studio & ZothOS AI Compute',
+            domain: 'zoth.nullai.tech',
+            category: 'AI Agents & PoUW Distributed Compute',
+            trustScore: 98,
+            ratingAvg: 4.9,
+            reviewCount: 2,
+            verifiedSince: '2025-02-01',
+            tags: ['PoUW Mining', 'AI Compute', 'ZothOS'],
+            reviews: [
+              { id: 'rev_gen_zoth1', reviewer: '@neal', rating: 5, comment: 'High-throughput AST verification with sub-second execution.', createdAt: '2025-02-20T10:00:00Z' }
+            ]
+          },
+          {
+            handle: '@sprig',
+            displayName: 'Sprig Kitchen • 757 Artisan Roasters',
+            domain: 'sprig.757tech.pro',
+            category: 'Coffee & Farm-to-Table Retail POS',
+            trustScore: 96,
+            ratingAvg: 4.8,
+            reviewCount: 2,
+            verifiedSince: '2025-03-01',
+            tags: ['Local Merchant', 'Tap-to-Pay', 'Itemized Receipts'],
+            reviews: [
+              { id: 'rev_gen_sprig1', reviewer: '@citizen', rating: 5, comment: 'Best pour-over in 757, paid in ◈ VLR with $0.00 fees and 2.5% cashback.', createdAt: '2025-03-05T09:15:00Z' }
+            ]
+          },
+          {
+            handle: '@treasury',
+            displayName: 'Vaelor Sovereign Treasury Reserve',
+            domain: 'vaelor.nullai.tech',
+            category: 'Reserve Assets & Multi-Sig Vaults',
+            trustScore: 100,
+            ratingAvg: 5.0,
+            reviewCount: 1,
+            verifiedSince: '2025-01-01',
+            tags: ['Sovereign Reserve', 'BFT Multi-Sig', 'Peg Stability'],
+            reviews: [
+              { id: 'rev_gen_tr1', reviewer: '@zoth', rating: 5, comment: '100% cryptographic reserve transparency and zero-fee minting.', createdAt: '2025-01-10T08:00:00Z' }
+            ]
+          },
+          {
+            handle: '@citizen',
+            displayName: 'Citizen Demo & Verified Testbed',
+            domain: 'demo.vaelor.nullai.tech',
+            category: 'Community Testbed & Verified Citizen',
+            trustScore: 92,
+            ratingAvg: 4.7,
+            reviewCount: 1,
+            verifiedSince: '2025-03-10',
+            tags: ['Community', 'Passkey Wallet', 'Smart Escrow'],
+            reviews: [
+              { id: 'rev_gen_cit1', reviewer: '@neal', rating: 5, comment: 'Active participant in lattice stress testing and escrow validation.', createdAt: '2025-03-12T14:20:00Z' }
+            ]
+          }
+        ],
+        merchantReviews: [
+          { id: 'rev_gen_neal1', reviewer: '@citizen', merchant: '@neal', rating: 5, comment: 'Pioneered feeless personal chains with instantaneous BFT finality.', createdAt: '2025-02-10T12:00:00Z' },
+          { id: 'rev_gen_neal2', reviewer: '@sprig', merchant: '@neal', rating: 5, comment: 'One-line POS integration took less than 2 minutes. Flawless!', createdAt: '2025-03-01T15:30:00Z' },
+          { id: 'rev_gen_zoth1', reviewer: '@neal', merchant: '@zoth', rating: 5, comment: 'High-throughput AST verification with sub-second execution.', createdAt: '2025-02-20T10:00:00Z' },
+          { id: 'rev_gen_sprig1', reviewer: '@citizen', merchant: '@sprig', rating: 5, comment: 'Best pour-over in 757, paid in ◈ VLR with $0.00 fees and 2.5% cashback.', createdAt: '2025-03-05T09:15:00Z' }
         ]
       };
       localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(init));
@@ -3825,6 +4319,115 @@
         return { ok: true, bounty: bty, cancelBlock: blk, snapshot: snap };
       }
 
+      // Verified Merchant Directory & Anti-Phishing Guard Fallback
+      if (endpoint === '/api/directory' && method === 'GET') {
+        const dList = snap.directory || [];
+        return {
+          ok: true,
+          count: dList.length,
+          directory: dList,
+          snapshot: snap
+        };
+      }
+
+      const matchDirCheck = endpoint.match(/^\/api\/directory\/check\/([^/]+)$/);
+      if (matchDirCheck && method === 'GET') {
+        const targetHandle = decodeURIComponent(matchDirCheck[1]);
+        const safety = clientCheckHandleSafety(targetHandle, snap.directory || []);
+        return {
+          ok: true,
+          handle: targetHandle,
+          safety,
+          snapshot: snap
+        };
+      }
+
+      if (endpoint === '/api/directory/review' && method === 'POST' && body) {
+        const reviewerAcc = snap.accounts.find((a) => a.handle === (body.reviewer || activeHandle));
+        if (!reviewerAcc) throw new Error(`Reviewer account '${body.reviewer || activeHandle}' not found`);
+        const normMerchant = '@' + String(body.merchant || '').replace(/^@+/, '').toLowerCase();
+        const merchantAcc = snap.accounts.find((a) => a.handle.toLowerCase() === normMerchant);
+        if (!merchantAcc) throw new Error(`Merchant account '${body.merchant}' not found`);
+        if (reviewerAcc.handle.toLowerCase() === merchantAcc.handle.toLowerCase()) {
+          throw new Error('Self-reviews are not permitted on the lattice');
+        }
+
+        const rNum = parseInt(body.rating, 10);
+        if (!Number.isFinite(rNum) || rNum < 1 || rNum > 5) {
+          throw new Error('Review rating must be an integer between 1 and 5');
+        }
+
+        const commentClean = String(body.comment || '').trim().slice(0, 500);
+        const h = await pseudoSha256(reviewerAcc.address + merchantAcc.address + Date.now());
+        const reviewId = 'rev_' + h.slice(0, 16);
+        const nowIso = new Date().toISOString();
+
+        const reviewRecord = {
+          id: reviewId,
+          reviewer: reviewerAcc.handle,
+          merchant: merchantAcc.handle,
+          reviewerHandle: reviewerAcc.handle,
+          reviewerAddress: reviewerAcc.address,
+          merchantHandle: merchantAcc.handle,
+          merchantAddress: merchantAcc.address,
+          rating: rNum,
+          comment: commentClean,
+          blockHash: '000' + h.slice(3),
+          quorumStatus: 'FINALIZED_BFT',
+          createdAt: nowIso
+        };
+
+        if (!snap.merchantReviews) snap.merchantReviews = [];
+        snap.merchantReviews.unshift(reviewRecord);
+
+        if (!snap.directory) snap.directory = [];
+        let dirEntry = snap.directory.find((d) => d.handle.toLowerCase() === merchantAcc.handle.toLowerCase());
+        if (!dirEntry) {
+          dirEntry = {
+            handle: merchantAcc.handle,
+            displayName: merchantAcc.displayName || merchantAcc.handle,
+            domain: merchantAcc.handle.replace('@', '') + '.nullai.tech',
+            category: 'Merchant',
+            trustScore: 90,
+            ratingAvg: rNum,
+            reviewCount: 0,
+            reviews: []
+          };
+          snap.directory.push(dirEntry);
+        }
+        if (!dirEntry.reviews) dirEntry.reviews = [];
+        dirEntry.reviews.unshift(reviewRecord);
+        dirEntry.reviewCount = dirEntry.reviews.length;
+        const totalRating = dirEntry.reviews.reduce((sum, r) => sum + r.rating, 0);
+        dirEntry.ratingAvg = +(totalRating / dirEntry.reviewCount).toFixed(1);
+        dirEntry.trustScore = Math.min(100, Math.round(90 + (dirEntry.ratingAvg * 2)));
+
+        const blk = {
+          hash: reviewRecord.blockHash,
+          handle: reviewerAcc.handle,
+          type: 'MERCHANT_REVIEW',
+          height: (reviewerAcc.blockHeight || 1) + 1,
+          balanceAfterVlr: reviewerAcc.balanceVlr,
+          finalityMs: 8.6,
+          data: {
+            reviewId,
+            merchantHandle: merchantAcc.handle,
+            rating: rNum,
+            comment: commentClean,
+            trustScoreAfter: dirEntry.trustScore
+          },
+          timestamp: nowIso
+        };
+        snap.recentBlocks.unshift(blk);
+        snap.totalBlocks += 1;
+        snap.totalReviewsCount = snap.merchantReviews.length;
+        snap.totalVerifiedMerchantsCount = snap.directory.length;
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, review: reviewRecord, reviewBlock: blk, merchantDirectory: dirEntry, snapshot: snap };
+      }
+
       if (endpoint === '/api/escrow/create' && body) {
         const buyer = snap.accounts.find((a) => a.handle === body.buyer);
         const amt = Number(body.amountVlr || 0);
@@ -4609,6 +5212,8 @@
           ? `Claimed M2M Bounty: Awarded <strong>+${b.data.rewardVlr} ◈</strong> from <strong>${b.data.posterHandle}</strong> for "${b.data.title}" (PoUW Score: +1)`
           : b.type === 'BOUNTY_CANCEL'
           ? `Cancelled M2M Bounty: Refunded <strong>+${b.data.refundVlr} ◈</strong> to poster <strong>${b.handle}</strong>`
+          : b.type === 'MERCHANT_REVIEW'
+          ? `Verified Merchant Review: <strong>${b.handle}</strong> rated <strong>${b.data.merchantHandle}</strong> ${'★'.repeat(b.data.rating || 5)}${'☆'.repeat(5 - (b.data.rating || 5))} — "${b.data.comment || 'Verified Merchant Review'}"`
           : `Account Chain Event (${b.type}) on ${b.handle}`;
 
         div.innerHTML = `
@@ -5185,6 +5790,92 @@
               ${actionsHtml}
             `;
             btyContainer.appendChild(div);
+          });
+        }
+      }
+
+      // Render Verified Merchant Directory & Anti-Phishing Workstation
+      const dirList = snap.directory || [];
+      const totalMerchantsBadge = document.getElementById('totalMerchantsBadge');
+      if (totalMerchantsBadge) {
+        totalMerchantsBadge.textContent = `${snap.totalVerifiedMerchantsCount !== undefined ? snap.totalVerifiedMerchantsCount : dirList.length} Verified Merchants`;
+      }
+      const totalReviewsBadge = document.getElementById('totalReviewsBadge');
+      if (totalReviewsBadge) {
+        const revCount = snap.totalReviewsCount !== undefined ? snap.totalReviewsCount : (snap.merchantReviews || []).length;
+        totalReviewsBadge.textContent = `${revCount} Reviews`;
+      }
+
+      const dirContainer = document.getElementById('directoryGridContainer');
+      if (dirContainer) {
+        dirContainer.innerHTML = '';
+        const searchQ = (window.currentDirSearch || '').toLowerCase().trim();
+        const filteredDir = searchQ
+          ? dirList.filter((m) =>
+              (m.handle || '').toLowerCase().includes(searchQ) ||
+              (m.displayName || '').toLowerCase().includes(searchQ) ||
+              (m.domain || '').toLowerCase().includes(searchQ) ||
+              (m.category || '').toLowerCase().includes(searchQ) ||
+              (m.tags || []).some((t) => t.toLowerCase().includes(searchQ))
+            )
+          : dirList;
+
+        if (filteredDir.length === 0) {
+          dirContainer.innerHTML = '<div style="padding:16px;text-align:center;color:var(--muted);font-size:0.82rem;">No verified merchants match your search.</div>';
+        } else {
+          filteredDir.forEach((m) => {
+            const div = document.createElement('div');
+            div.className = 'dir-card';
+            const stars = '★'.repeat(Math.round(m.ratingAvg || 5)) + '☆'.repeat(5 - Math.round(m.ratingAvg || 5));
+            const tagsHtml = (m.tags || []).map((t) => `<span class="badge" style="background:rgba(212,175,55,0.12);color:var(--gold);font-size:0.68rem;margin-right:4px;">${t}</span>`).join('');
+            const safeHandle = m.handle.replace(/'/g, "\\'");
+            const safeName = (m.displayName || m.name || m.handle).replace(/'/g, "\\'");
+
+            div.innerHTML = `
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;gap:8px;">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      <strong style="font-size:1.05rem;color:#fff;">${m.handle}</strong>
+                      <span class="badge" style="background:rgba(52,211,153,0.15);color:#34d399;font-size:0.68rem;">✓ VERIFIED</span>
+                    </div>
+                    <div style="font-size:0.8rem;color:var(--muted);margin-top:2px;">${m.displayName || m.name || ''}</div>
+                  </div>
+                  <div style="text-align:right;">
+                    <div style="font-family:var(--font-mono);font-size:1.15rem;font-weight:800;color:#34d399;">
+                      ${m.trustScore || 98}<span style="font-size:0.7rem;color:var(--muted);">/100</span>
+                    </div>
+                    <div style="font-size:0.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;">Trust Score</div>
+                  </div>
+                </div>
+
+                <div style="display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
+                  <span class="dir-domain-badge">🌐 ${m.domain}</span>
+                  <span style="font-size:0.75rem;color:var(--gold);">${stars}</span>
+                  <span style="font-size:0.75rem;color:var(--muted);">(${m.ratingAvg || 5.0} • ${m.reviewCount || (m.reviews ? m.reviews.length : 0)} rev)</span>
+                </div>
+
+                <p style="font-size:0.8rem;color:#cbd5e1;margin-bottom:12px;line-height:1.4;">${m.category || ''}</p>
+                <div style="margin-bottom:12px;">${tagsHtml}</div>
+
+                ${(m.reviews && m.reviews.length > 0) ? `
+                  <div style="background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px 10px;margin-bottom:12px;font-size:0.74rem;">
+                    <div style="color:var(--muted);font-size:0.68rem;margin-bottom:2px;">Latest Review by <strong>${m.reviews[0].reviewer || m.reviews[0].reviewerHandle}</strong>:</div>
+                    <div style="color:#e2e8f0;font-style:italic;">"${m.reviews[0].comment}"</div>
+                  </div>
+                ` : ''}
+              </div>
+
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+                <button type="button" class="btn btn-outline" style="padding:6px 12px;font-size:0.75rem;min-height:32px;flex:1;" onclick="window.openReviewModal('${safeHandle}', '${safeName}')">
+                  ⭐ Write Review
+                </button>
+                <button type="button" class="btn btn-emerald" style="padding:6px 12px;font-size:0.75rem;min-height:32px;" onclick="window.prefillPayMerchant('${safeHandle}')">
+                  ⚡ Pay ◈ VLR
+                </button>
+              </div>
+            `;
+            dirContainer.appendChild(div);
           });
         }
       }
@@ -6910,6 +7601,209 @@
           alert(`Cancel error: ${err.message}`);
         }
       };
+
+      // ==========================================
+      // Wave 10: Verified Directory, Anti-Phishing Guard & Reviews Logic
+      // ==========================================
+      const phishInput = document.getElementById('phishHandleInput');
+      const scanPhishBtn = document.getElementById('scanPhishBtn');
+      const phishResultCard = document.getElementById('phishResultCard');
+      let phishDebounceTimer = null;
+
+      window.scanHandleForPhishing = async function(targetHandle) {
+        if (!phishResultCard) return;
+        const raw = String(targetHandle || (phishInput ? phishInput.value : '')).trim();
+        if (!raw) {
+          phishResultCard.innerHTML = '<div style="color:var(--muted);font-size:0.8rem;text-align:center;padding:12px;">Enter an @handle above to scan for lookalike or homoglyph risk.</div>';
+          return;
+        }
+
+        try {
+          const res = await apiCall(`/api/directory/check/${encodeURIComponent(raw)}`);
+          if (res && res.safety) {
+            const s = res.safety;
+            if (s.riskLevel === 'HIGH_LOOKALIKE_RISK') {
+              phishResultCard.innerHTML = `
+                <div class="phish-alert-danger">
+                  <div style="display:flex;align-items:flex-start;gap:10px;">
+                    <span style="font-size:1.6rem;line-height:1;">🚨</span>
+                    <div style="flex:1;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+                        <strong style="color:#f87171;font-size:0.95rem;">HIGH-RISK LOOKALIKE PHISHING ATTACK DETECTED!</strong>
+                        <span class="badge" style="background:rgba(239,68,68,0.25);color:#fca5a5;font-size:0.68rem;border:1px solid rgba(239,68,68,0.5);">
+                          Trust Score: ${s.trustScore}/100
+                        </span>
+                      </div>
+                      <p style="font-size:0.82rem;color:#fecaca;margin:6px 0 10px 0;line-height:1.4;">
+                        The handle <code style="color:#fff;background:rgba(0,0,0,0.4);padding:2px 6px;border-radius:4px;font-weight:700;">${res.handle}</code> is an unauthorized <strong>${s.attackType || 'HOMOGLYPH_SUBSTITUTION'}</strong> lookalike designed to impersonate verified entity <strong style="color:#34d399;">${s.suggestedHandle}</strong> (${s.suggestedName || ''})!
+                      </p>
+                      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-top:1px solid rgba(239,68,68,0.3);padding-top:8px;">
+                        <span style="font-size:0.73rem;color:var(--muted);">Bound Domain: <code style="color:var(--cyan);">${s.suggestedDomain || 'Verified'}</code></span>
+                        <button type="button" class="btn btn-emerald" style="padding:6px 14px;font-size:0.75rem;min-height:30px;" onclick="window.useSafeHandle('${s.suggestedHandle}')">
+                          🛡️ Switch to Verified ${s.suggestedHandle}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              `;
+            } else if (s.riskLevel === 'VERIFIED_SAFE') {
+              const stars = '★'.repeat(Math.round(s.ratingAvg || 5)) + '☆'.repeat(5 - Math.round(s.ratingAvg || 5));
+              phishResultCard.innerHTML = `
+                <div class="phish-alert-success">
+                  <div style="display:flex;align-items:flex-start;gap:10px;">
+                    <span style="font-size:1.6rem;line-height:1;">🛡️</span>
+                    <div style="flex:1;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+                        <strong style="color:#34d399;font-size:0.95rem;">VERIFIED SOVEREIGN ENTITY (100% SAFE)</strong>
+                        <span class="badge" style="background:rgba(52,211,153,0.25);color:#6ee7b7;font-size:0.68rem;border:1px solid rgba(52,211,153,0.5);">
+                          Trust Score: ${s.trustScore}/100
+                        </span>
+                      </div>
+                      <p style="font-size:0.82rem;color:#d1fae5;margin:6px 0 10px 0;line-height:1.4;">
+                        <code style="color:#fff;background:rgba(0,0,0,0.4);padding:2px 6px;border-radius:4px;font-weight:700;">${res.handle}</code> is cryptographically bound to official domain <strong style="color:var(--cyan);">${s.domain}</strong> with 5-validator BFT finality.
+                      </p>
+                      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-top:1px solid rgba(52,211,153,0.25);padding-top:8px;font-size:0.75rem;color:var(--muted);">
+                        <span>Rating: <strong style="color:var(--gold);">${stars}</strong> (${s.ratingAvg || 5.0} • ${s.reviewCount || 0} reviews)</span>
+                        <button type="button" class="btn btn-gold" style="padding:4px 12px;font-size:0.73rem;min-height:28px;" onclick="window.prefillPayMerchant('${res.handle}')">
+                          ⚡ Pay Merchant
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              `;
+            } else {
+              phishResultCard.innerHTML = `
+                <div class="phish-alert-info">
+                  <div style="display:flex;align-items:flex-start;gap:10px;">
+                    <span style="font-size:1.6rem;line-height:1;">ℹ️</span>
+                    <div style="flex:1;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+                        <strong style="color:#94a3b8;font-size:0.95rem;">UNVERIFIED COMMUNITY ACCOUNT</strong>
+                        <span class="badge" style="background:rgba(148,163,184,0.18);color:#cbd5e1;font-size:0.68rem;">
+                          Community Trust: ${s.trustScore}/100
+                        </span>
+                      </div>
+                      <p style="font-size:0.82rem;color:#cbd5e1;margin:6px 0 4px 0;line-height:1.4;">
+                        <code style="color:#fff;background:rgba(0,0,0,0.4);padding:2px 6px;border-radius:4px;font-weight:700;">${res.handle}</code> is not currently in the verified registry, but <strong>no homoglyph or lookalike risk was detected</strong>. Standard feeless personal chain rules apply.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }
+          }
+        } catch (e) {
+          console.warn('Phishing scan error:', e);
+        }
+      };
+
+      if (phishInput) {
+        phishInput.addEventListener('input', () => {
+          clearTimeout(phishDebounceTimer);
+          phishDebounceTimer = setTimeout(() => {
+            window.scanHandleForPhishing(phishInput.value);
+          }, 250);
+        });
+      }
+
+      if (scanPhishBtn) {
+        scanPhishBtn.addEventListener('click', () => {
+          if (phishInput) window.scanHandleForPhishing(phishInput.value);
+        });
+      }
+
+      window.testPhishChip = function(handle) {
+        if (phishInput) phishInput.value = handle;
+        window.scanHandleForPhishing(handle);
+      };
+
+      window.useSafeHandle = function(safeHandle) {
+        if (phishInput) phishInput.value = safeHandle;
+        window.scanHandleForPhishing(safeHandle);
+      };
+
+      // Directory search filter
+      const dirSearchInput = document.getElementById('dirSearchInput');
+      if (dirSearchInput) {
+        dirSearchInput.addEventListener('input', (e) => {
+          window.currentDirSearch = e.target.value;
+          renderSnapshot();
+        });
+      }
+
+      // Review Modal Controls & Submission
+      const revModal = document.getElementById('merchantReviewModal');
+      const closeRevModalBtn = document.getElementById('closeReviewModalBtn');
+      if (closeRevModalBtn && revModal) {
+        closeRevModalBtn.addEventListener('click', () => {
+          revModal.classList.remove('open');
+        });
+      }
+
+      window.openReviewModal = function(merchantHandle, merchantName) {
+        if (!revModal) return;
+        document.getElementById('reviewMerchantHandleInput').value = merchantHandle;
+        const badge = document.getElementById('reviewModalMerchantBadge');
+        if (badge) badge.textContent = `${merchantHandle} (${merchantName || ''})`;
+        const reviewerInput = document.getElementById('reviewerHandleInput');
+        if (reviewerInput) reviewerInput.value = activeHandle;
+        document.getElementById('reviewCommentInput').value = '';
+        revModal.classList.add('open');
+      };
+
+      const revForm = document.getElementById('merchantReviewForm');
+      if (revForm) {
+        revForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const merchant = document.getElementById('reviewMerchantHandleInput').value;
+          const reviewer = document.getElementById('reviewerHandleInput').value || activeHandle;
+          const rating = parseInt(document.getElementById('reviewRatingSelect').value, 10);
+          const comment = document.getElementById('reviewCommentInput').value.trim();
+
+          try {
+            const res = await apiCall('/api/directory/review', 'POST', {
+              reviewer,
+              merchant,
+              rating,
+              comment
+            });
+            if (res && res.ok) {
+              if (revModal) revModal.classList.remove('open');
+              animatedArcs.push({ fromIdx: 0, toIdx: 1, color: '#fbbf24', progress: 0 });
+              renderSnapshot();
+              alert(`⭐ Review published for ${merchant}! BFT Quorum Certificate attached with $0.00 gas.`);
+            }
+          } catch (err) {
+            alert(`Review submission error: ${err.message}`);
+          }
+        });
+      }
+
+      window.prefillPayMerchant = function(merchantHandle) {
+        // Switch to Tab 1 (walletTab)
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach((p) => (p.style.display = 'none'));
+        const wTabBtn = document.querySelector('.tab-btn[data-tab="walletTab"]');
+        if (wTabBtn) wTabBtn.classList.add('active');
+        const wPanel = document.getElementById('walletTab');
+        if (wPanel) wPanel.style.display = 'block';
+
+        const toInput = document.getElementById('txToInput');
+        if (toInput) toInput.value = merchantHandle;
+        const amtInput = document.getElementById('txAmountInput');
+        if (amtInput) {
+          amtInput.value = '15.00';
+          amtInput.focus();
+        }
+        window.scrollTo({ top: 400, behavior: 'smooth' });
+      };
+
+      // Initial phishing scanner check on page load
+      setTimeout(() => {
+        window.scanHandleForPhishing('@z0th');
+      }, 300);
     });
   </script>
 </body>

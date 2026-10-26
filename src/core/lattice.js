@@ -20,6 +20,44 @@ function sha256Hex(input) {
   return crypto.createHash('sha256').update(String(input)).digest('hex');
 }
 
+function levenshteinDistance(a, b) {
+  const strA = String(a || '');
+  const strB = String(b || '');
+  const m = strA.length;
+  const n = strB.length;
+  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      if (strA[i - 1] === strB[j - 1]) {
+        dp[i][j] = dp[i - 1][j - 1];
+      } else {
+        dp[i][j] = 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+      }
+    }
+  }
+  return dp[m][n];
+}
+
+function normalizeHomoglyphs(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/^@+/, '')
+    .replace(/0/g, 'o')
+    .replace(/1/g, 'l')
+    .replace(/!/g, 'l')
+    .replace(/3/g, 'e')
+    .replace(/4/g, 'a')
+    .replace(/5/g, 's')
+    .replace(/8/g, 'b')
+    .replace(/rn/g, 'm')
+    .replace(/vv/g, 'w')
+    .replace(/q/g, 'g')
+    .replace(/cl/g, 'd');
+}
+
 function generateEd25519Wallet(seedLabel = '') {
   const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
   const pubDer = publicKey.export({ type: 'spki', format: 'der' });
@@ -126,6 +164,8 @@ class VaelorLatticeNode {
       vouchers: {},       // voucherId -> { id, issuerAddress, issuerHandle, recipientHandle, amountVlr, secretHash, uri, memo, status, ... }
       receipts: {},       // receiptId -> { id, buyerHandle, merchantHandle, category, items, grossVlr, cashbackVlr, netVlr, warrantyExpiresAt, ... }
       bounties: {},       // bountyId -> { id, posterAddress, posterHandle, title, category, rewardVlr, requiredProofType, status, ... }
+      merchantDirectory: {}, // handle -> { handle, name, domain, badge, category, trustScore, ratingAvg, reviewCount, reviews: [] }
+      merchantReviews: [],   // global list of on-chain reviews
       pouwReceipts: [],   // recent verified Proof-of-Useful-Work receipts
       recentBlocks: []    // global DAG index of latest 150 blocks across all account chains
     };
@@ -360,6 +400,10 @@ class VaelorLatticeNode {
             } catch (e) {}
           }
 
+          if (!this.state.merchantDirectory || Object.keys(this.state.merchantDirectory).length === 0) {
+            this._seedMerchantDirectory();
+          }
+
           this._save();
           return;
         }
@@ -577,7 +621,145 @@ class VaelorLatticeNode {
       }
     } catch (e) {}
 
+    if (!this.state.merchantDirectory || Object.keys(this.state.merchantDirectory).length === 0) {
+      this._seedMerchantDirectory();
+    }
+
     this._save();
+  }
+
+  _seedMerchantDirectory() {
+    this.state.merchantDirectory = {
+      '@neal': {
+        handle: '@neal',
+        name: 'Neal Frazier Tech (@1nc0gn30)',
+        domain: 'nealfrazier.tech',
+        badge: '✓ Verified Sovereign Architect',
+        category: 'Platform & Architecture',
+        trustScore: 99,
+        escrowFulfillmentPct: 100.0,
+        ratingAvg: 5.0,
+        reviewCount: 1,
+        verifiedAt: '2026-01-01T00:00:00.000Z',
+        reviews: [
+          {
+            id: 'rev_neal_genesis_01',
+            reviewerHandle: '@citizen',
+            merchantHandle: '@neal',
+            rating: 5,
+            comment: 'Flawless Layer-1 architecture: sub-10ms finality with true zero gas fees.',
+            createdAt: '2026-10-20T12:00:00.000Z'
+          }
+        ]
+      },
+      '@zoth': {
+        handle: '@zoth',
+        name: 'Zoth Studio & ZothOS AI Engine',
+        domain: 'zoth.nullai.tech',
+        badge: '✓ Verified Sovereign AI Engine',
+        category: 'Software & SaaS',
+        trustScore: 99,
+        escrowFulfillmentPct: 99.8,
+        ratingAvg: 5.0,
+        reviewCount: 2,
+        verifiedAt: '2026-01-15T00:00:00.000Z',
+        reviews: [
+          {
+            id: 'rev_zoth_genesis_01',
+            reviewerHandle: '@citizen',
+            merchantHandle: '@zoth',
+            rating: 5,
+            comment: 'Instant lifetime license key activation and real-time PoUW compute inference.',
+            createdAt: '2026-10-22T14:30:00.000Z'
+          },
+          {
+            id: 'rev_zoth_genesis_02',
+            reviewerHandle: '@neal',
+            merchantHandle: '@zoth',
+            rating: 5,
+            comment: 'Deterministic ARM64 Metal benchmark attestation passed with 100% test coverage.',
+            createdAt: '2026-10-25T09:15:00.000Z'
+          }
+        ]
+      },
+      '@sprig': {
+        handle: '@sprig',
+        name: 'Sprig Kitchen • 757 Local Merchant',
+        domain: 'sprig.757tech.pro',
+        badge: '✓ Verified Local Merchant',
+        category: 'Food & Dining',
+        trustScore: 97,
+        escrowFulfillmentPct: 99.5,
+        ratingAvg: 5.0,
+        reviewCount: 1,
+        verifiedAt: '2026-02-01T00:00:00.000Z',
+        reviews: [
+          {
+            id: 'rev_sprig_genesis_01',
+            reviewerHandle: '@citizen',
+            merchantHandle: '@sprig',
+            rating: 5,
+            comment: 'Artisan Matcha bowl and fresh sourdough delivered hot. Protected-Pay escrow is great!',
+            createdAt: '2026-10-24T08:45:00.000Z'
+          }
+        ]
+      },
+      '@treasury': {
+        handle: '@treasury',
+        name: 'Vaelor Sovereign Treasury Reserve',
+        domain: 'vaelor.nullai.tech',
+        badge: '✓ Sovereign Protocol Reserve',
+        category: 'Protocol & Treasury',
+        trustScore: 100,
+        escrowFulfillmentPct: 100.0,
+        ratingAvg: 5.0,
+        reviewCount: 0,
+        verifiedAt: '2026-01-01T00:00:00.000Z',
+        reviews: []
+      },
+      '@citizen': {
+        handle: '@citizen',
+        name: 'Sovereign Citizen Demo Wallet',
+        domain: 'demo.vaelor.nullai.tech',
+        badge: '✓ Verified Community Member',
+        category: 'Community & Consumer',
+        trustScore: 92,
+        escrowFulfillmentPct: 100.0,
+        ratingAvg: 5.0,
+        reviewCount: 0,
+        verifiedAt: '2026-03-01T00:00:00.000Z',
+        reviews: []
+      }
+    };
+
+    if (!this.state.merchantReviews || this.state.merchantReviews.length === 0) {
+      this.state.merchantReviews = [
+        {
+          id: 'rev_zoth_genesis_01',
+          reviewerHandle: '@citizen',
+          merchantHandle: '@zoth',
+          rating: 5,
+          comment: 'Instant lifetime license key activation and real-time PoUW compute inference.',
+          createdAt: '2026-10-22T14:30:00.000Z'
+        },
+        {
+          id: 'rev_sprig_genesis_01',
+          reviewerHandle: '@citizen',
+          merchantHandle: '@sprig',
+          rating: 5,
+          comment: 'Artisan Matcha bowl and fresh sourdough delivered hot. Protected-Pay escrow is great!',
+          createdAt: '2026-10-24T08:45:00.000Z'
+        },
+        {
+          id: 'rev_neal_genesis_01',
+          reviewerHandle: '@citizen',
+          merchantHandle: '@neal',
+          rating: 5,
+          comment: 'Flawless Layer-1 architecture: sub-10ms finality with true zero gas fees.',
+          createdAt: '2026-10-20T12:00:00.000Z'
+        }
+      ];
+    }
   }
 
   _save() {
@@ -2871,6 +3053,164 @@ class VaelorLatticeNode {
     return (this.state.bounties && this.state.bounties[id]) ? this.state.bounties[id] : null;
   }
 
+  // =========================================================================
+  // Feature #17: Verified Merchant Directory & Anti-Phishing Lookalike Guard
+  // Homoglyph & Levenshtein distance protection against typosquatting scams
+  // =========================================================================
+
+  checkHandleSafety(rawHandle) {
+    if (!rawHandle) {
+      return { safe: false, isVerified: false, riskLevel: 'INVALID_HANDLE', warning: 'Handle is required.' };
+    }
+    const normTarget = this.normalizeHandle(rawHandle);
+    if (!normTarget || !normTarget.startsWith('@')) {
+      return { safe: false, isVerified: false, riskLevel: 'INVALID_HANDLE', warning: 'Must be a valid @handle.' };
+    }
+
+    if (!this.state.merchantDirectory || Object.keys(this.state.merchantDirectory).length === 0) {
+      this._seedMerchantDirectory();
+    }
+
+    // 1. Exact match in verified directory:
+    if (this.state.merchantDirectory[normTarget]) {
+      const m = this.state.merchantDirectory[normTarget];
+      return {
+        safe: true,
+        isVerified: true,
+        riskLevel: 'VERIFIED_SAFE',
+        handle: m.handle,
+        name: m.name,
+        domain: m.domain,
+        badge: m.badge,
+        category: m.category,
+        trustScore: m.trustScore,
+        ratingAvg: m.ratingAvg,
+        reviewCount: m.reviewCount,
+        escrowFulfillmentPct: m.escrowFulfillmentPct,
+        verifiedAt: m.verifiedAt,
+        suggestedHandle: null,
+        message: `Verified sovereign entity bound to official domain ${m.domain}`
+      };
+    }
+
+    // 2. Check for lookalike / homoglyph phishing attacks against all verified directory handles
+    const sTarget = normTarget.replace(/^@+/, '');
+    const hTarget = normalizeHomoglyphs(sTarget);
+
+    for (const vHandle of Object.keys(this.state.merchantDirectory)) {
+      const sVer = vHandle.replace(/^@+/, '');
+      const hVer = normalizeHomoglyphs(sVer);
+
+      const isHomoglyphMatch = (hTarget === hVer);
+      const rawDistance = levenshteinDistance(sTarget, sVer);
+      const homoDistance = levenshteinDistance(hTarget, hVer);
+
+      if (isHomoglyphMatch || rawDistance === 1 || (homoDistance === 1 && sTarget.length >= 3)) {
+        const vMerchant = this.state.merchantDirectory[vHandle];
+        return {
+          safe: false,
+          isVerified: false,
+          riskLevel: 'HIGH_LOOKALIKE_RISK',
+          warning: `Lookalike handle detected! Did you mean verified handle ${vHandle}?`,
+          suggestedHandle: vHandle,
+          suggestedName: vMerchant.name,
+          suggestedDomain: vMerchant.domain,
+          attackType: isHomoglyphMatch ? 'HOMOGLYPH_SUBSTITUTION' : 'TYPOSQUAT_DISTANCE_1',
+          trustScore: 10,
+          matchedVerified: vMerchant
+        };
+      }
+    }
+
+    // 3. Unverified community handle (no lookalike attack detected)
+    return {
+      safe: true,
+      isVerified: false,
+      riskLevel: 'UNVERIFIED_COMMUNITY',
+      warning: 'Handle is not in the verified merchant registry, but no lookalike risk detected.',
+      handle: normTarget,
+      suggestedHandle: null,
+      domain: null,
+      trustScore: 70
+    };
+  }
+
+  submitMerchantReview({ reviewer, merchant, rating = 5, comment = '' }) {
+    const reviewerAcc = this.resolveAccount(reviewer);
+    if (!reviewerAcc) throw new Error(`Reviewer account '${reviewer}' not found`);
+    const normMerchant = this.normalizeHandle(merchant);
+    const merchantAcc = this.resolveAccount(normMerchant);
+    if (!merchantAcc) throw new Error(`Merchant account '${merchant}' not found`);
+
+    if (reviewerAcc.address === merchantAcc.address || reviewerAcc.handle === merchantAcc.handle) {
+      throw new Error('Self-reviews are not permitted on the lattice');
+    }
+
+    const rNum = parseInt(rating, 10);
+    if (!Number.isFinite(rNum) || rNum < 1 || rNum > 5) {
+      throw new Error('Review rating must be an integer between 1 and 5');
+    }
+
+    const commentClean = String(comment || '').trim().slice(0, 500);
+
+    const reviewId = 'rev_' + sha256Hex(`${reviewerAcc.address}:${merchantAcc.address}:${Date.now()}:${Math.random()}`).slice(0, 16);
+    const reviewBlock = this._appendAccountBlock(reviewerAcc, 'MERCHANT_REVIEW', {
+      reviewId,
+      merchantHandle: merchantAcc.handle,
+      merchantAddress: merchantAcc.address,
+      rating: rNum,
+      comment: commentClean
+    });
+
+    const reviewRecord = {
+      id: reviewId,
+      reviewer: reviewerAcc.handle,
+      merchant: merchantAcc.handle,
+      reviewerHandle: reviewerAcc.handle,
+      reviewerAddress: reviewerAcc.address,
+      merchantHandle: merchantAcc.handle,
+      merchantAddress: merchantAcc.address,
+      rating: rNum,
+      comment: commentClean,
+      blockHash: reviewBlock.hash,
+      quorumStatus: reviewBlock.quorumCertificate ? reviewBlock.quorumCertificate.status : 'FINALIZED_BFT',
+      createdAt: new Date().toISOString()
+    };
+
+    if (!this.state.merchantReviews) this.state.merchantReviews = [];
+    this.state.merchantReviews.unshift(reviewRecord);
+
+    if (!this.state.merchantDirectory || Object.keys(this.state.merchantDirectory).length === 0) {
+      this._seedMerchantDirectory();
+    }
+
+    if (this.state.merchantDirectory[merchantAcc.handle]) {
+      const dirEntry = this.state.merchantDirectory[merchantAcc.handle];
+      if (!dirEntry.reviews) dirEntry.reviews = [];
+      dirEntry.reviews.unshift(reviewRecord);
+      dirEntry.reviewCount = dirEntry.reviews.length;
+      const totalRating = dirEntry.reviews.reduce((sum, r) => sum + r.rating, 0);
+      dirEntry.ratingAvg = +(totalRating / dirEntry.reviewCount).toFixed(1);
+      dirEntry.trustScore = Math.min(100, Math.round(90 + (dirEntry.ratingAvg * 2)));
+    }
+
+    this._save();
+
+    return {
+      ok: true,
+      review: reviewRecord,
+      reviewBlock,
+      merchantDirectory: this.state.merchantDirectory ? this.state.merchantDirectory[merchantAcc.handle] : null
+    };
+  }
+
+  getDirectory() {
+    if (!this.state.merchantDirectory || Object.keys(this.state.merchantDirectory).length === 0) {
+      this._seedMerchantDirectory();
+    }
+    return Object.values(this.state.merchantDirectory).sort((a, b) => b.trustScore - a.trustScore);
+  }
+
   serializeAccount(acc) {
     if (!acc) return null;
     return {
@@ -2918,6 +3258,10 @@ class VaelorLatticeNode {
     const settledBountiesCount = bountiesList.filter((b) => b.status === 'SETTLED').length;
     const totalBountyRewardsVlr = +(bountiesList.reduce((sum, b) => sum + b.rewardVlr, 0)).toFixed(2);
 
+    const directoryList = this.getDirectory();
+    const totalReviewsCount = (this.state.merchantReviews || []).length;
+    const totalVerifiedMerchantsCount = directoryList.length;
+
     const totalStakedVael = accountsList.reduce((sum, a) => sum + Math.round((a.stakedBalanceVlr || 0) * VAEL_PER_VLR), 0);
     const totalYieldPaidVael = accountsList.reduce((sum, a) => sum + Math.round((a.totalYieldHarvestedVlr || 0) * VAEL_PER_VLR), 0);
     const activeStakers = accountsList.filter((a) => (a.stakedBalanceVlr || 0) > 0);
@@ -2951,6 +3295,8 @@ class VaelorLatticeNode {
       openBountiesCount,
       settledBountiesCount,
       totalBountyRewardsVlr,
+      totalVerifiedMerchantsCount,
+      totalReviewsCount,
       totalStakedVlr: +(totalStakedVael / VAEL_PER_VLR).toFixed(4),
       totalYieldPaidVlr: +(totalYieldPaidVael / VAEL_PER_VLR).toFixed(4),
       activeStakersCount: activeStakers.length,
@@ -2988,6 +3334,8 @@ class VaelorLatticeNode {
       vouchers: vouchersList,
       receipts: receiptsList.slice(0, 50),
       bounties: bountiesList.slice(0, 50),
+      directory: directoryList,
+      merchantReviews: (this.state.merchantReviews || []).slice(0, 30),
       bridgeSwaps: bridgeSwapsList.slice(0, 30),
       bridgeRates: this.getBridgeAssetConfig(),
       pouwReceipts: (this.state.pouwReceipts || []).slice(0, 30),
@@ -3004,5 +3352,7 @@ module.exports = {
   signCanonicalPayload,
   verifyCanonicalSignature,
   computeMicroWork,
-  sha256Hex
+  sha256Hex,
+  levenshteinDistance,
+  normalizeHomoglyphs
 };
