@@ -237,5 +237,85 @@ assert(reloadedBakery, '@test_bakery account must persist on disk');
 assert(reloadedBakery.chain.some(b => b.type === 'BRIDGE_MINT'), 'BRIDGE_MINT block must persist in chain');
 assert(reloadedBakery.chain.some(b => b.type === 'BRIDGE_BURN'), 'BRIDGE_BURN block must persist in chain');
 
+// 9. 5-Validator BFT Quorum Finality & Quorum Certificate Verification
+const snapConsensus = nodeReloaded.getNetworkSnapshot();
+assert.strictEqual(snapConsensus.validators.length, 5, 'Consensus ring must feature exactly 5 validators');
+assert.strictEqual(snapConsensus.consensusSummary.quorumSize, 5);
+assert.strictEqual(snapConsensus.consensusSummary.bftThreshold, 4);
+
+// Test block attestation
+const sampleBlock = snapReloaded.recentBlocks[0];
+assert(sampleBlock.quorumCertificate, 'Every block on lattice must possess a Quorum Certificate');
+assert.strictEqual(sampleBlock.quorumCertificate.quorumSize, 5);
+assert.strictEqual(sampleBlock.quorumCertificate.approvals, 5);
+assert.strictEqual(sampleBlock.quorumCertificate.status, 'FINALIZED_BFT');
+assert.strictEqual(sampleBlock.quorumCertificate.validatorSignatures.length, 5);
+
+// Cryptographically verify all 5 Ed25519 signatures in the certificate
+const quorumVerification = nodeReloaded.consensus.verifyQuorumCertificate(sampleBlock, sampleBlock.quorumCertificate);
+assert.strictEqual(quorumVerification.valid, true, 'Quorum certificate verification must pass');
+assert.strictEqual(quorumVerification.bftFinalized, true);
+assert.strictEqual(quorumVerification.approvals, 5);
+
+// Tamper check: altering block hash must fail verification
+const tamperedBlock = { ...sampleBlock, hash: '000tampered' + sampleBlock.hash.slice(11) };
+const tamperedCheck = nodeReloaded.consensus.verifyQuorumCertificate(tamperedBlock, sampleBlock.quorumCertificate);
+assert.strictEqual(tamperedCheck.valid, false, 'Tampered block hash must fail quorum verification');
+
+// 10. Seedless Guardian Social Recovery & 2-of-3 Cryptographic Key Rotation
+const bakeryAcc = nodeReloaded.resolveAccount('@test_bakery');
+const bakeryBalBefore = bakeryAcc.balanceVael;
+const bakeryOldKey = bakeryAcc.publicKeyHex;
+
+// Register 2-of-3 guardian policy
+const setGuardRes = nodeReloaded.setGuardianPolicy({
+  handle: '@test_bakery',
+  guardians: ['@neal', '@zoth', 'passkey_backup_bakery'],
+  threshold: 2
+});
+assert.strictEqual(setGuardRes.account.guardians.length, 3);
+assert.strictEqual(setGuardRes.account.guardianThreshold, 2);
+assert.strictEqual(setGuardRes.block.type, 'SET_GUARDIANS');
+assert(setGuardRes.block.quorumCertificate, 'SET_GUARDIANS block must have quorum certificate');
+
+// Recovery attempt with insufficient approvals must fail
+assert.throws(() => {
+  nodeReloaded.recoverAccountKey({
+    handle: '@test_bakery',
+    approvals: ['@neal'] // only 1 approval
+  });
+}, /Insufficient guardian approvals/);
+
+// Recovery attempt with unauthorized guardian must fail
+assert.throws(() => {
+  nodeReloaded.recoverAccountKey({
+    handle: '@test_bakery',
+    approvals: ['@hacker_unknown']
+  });
+}, /Insufficient guardian approvals/);
+
+// Successful recovery with 2 of 3 guardian approvals (@neal + @zoth)
+const recoverRes = nodeReloaded.recoverAccountKey({
+  handle: '@test_bakery',
+  approvals: ['@neal', '@zoth'],
+  reason: 'Lost Android Passkey • Rotating to Sovereign Hardware Key'
+});
+assert.strictEqual(recoverRes.ok, true);
+assert.notStrictEqual(recoverRes.newPublicKeyHex, bakeryOldKey, 'Active public key must be rotated');
+assert.strictEqual(bakeryAcc.balanceVael, bakeryBalBefore, '100% of account balance must be preserved');
+assert.strictEqual(recoverRes.rotateBlock.type, 'KEY_ROTATE');
+assert.strictEqual(recoverRes.rotateBlock.quorumCertificate.approvals, 5);
+assert.strictEqual(recoverRes.rotateBlock.data.guardiansApproved.length, 2);
+
+// Verify rotated account can immediately sign new feeless blocks with the new key
+const testSendAfterRotation = nodeReloaded.transfer({
+  from: '@test_bakery',
+  to: '@sprig',
+  amountVlr: 5.0,
+  memo: 'First payment after seedless guardian rotation'
+});
+assert.strictEqual(testSendAfterRotation.sendBlock.signatureValid, true, 'Block signed with rotated key must be valid');
+assert(testSendAfterRotation.sendBlock.quorumCertificate, 'Send block must receive 5-validator quorum certificate');
+
 if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions & Bridge Persistence tests PASSED!');
+console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge & 5-Validator Quorum + Guardian Recovery tests PASSED!');

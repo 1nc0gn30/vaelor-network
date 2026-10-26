@@ -11,6 +11,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { ValidatorQuorumEngine } = require('./consensus');
 
 const VAEL_PER_VLR = 1_000_000;
 const MICRO_WORK_PREFIX = '000'; // 12 bits of zero-prefix anti-spam work (~5-15ms, $0 gas)
@@ -122,7 +123,25 @@ class VaelorLatticeNode {
       pouwReceipts: [],   // recent verified Proof-of-Useful-Work receipts
       recentBlocks: []    // global DAG index of latest 150 blocks across all account chains
     };
+    this.consensus = new ValidatorQuorumEngine();
     this._loadOrInitGenesis();
+    this._ensureQuorumCertificates();
+  }
+
+  _ensureQuorumCertificates() {
+    if (!this.consensus) return;
+    for (const acc of Object.values(this.state.accounts || {})) {
+      for (const block of acc.chain || []) {
+        if (!block.quorumCertificate) {
+          block.quorumCertificate = this.consensus.attestBlock(block);
+        }
+      }
+    }
+    for (const block of this.state.recentBlocks || []) {
+      if (!block.quorumCertificate) {
+        block.quorumCertificate = this.consensus.attestBlock(block);
+      }
+    }
   }
 
   _loadOrInitGenesis() {
@@ -345,6 +364,10 @@ class VaelorLatticeNode {
       timestamp
     };
 
+    if (this.consensus) {
+      block.quorumCertificate = this.consensus.attestBlock(block);
+    }
+
     account.chain.push(block);
     this.state.totalBlocks += 1;
     this.state.totalFeelessTxCount += 1;
@@ -378,7 +401,9 @@ class VaelorLatticeNode {
       rawPublicKeyHex: wallet.rawPublicKeyHex,
       privateKeyHex: wallet.privateKeyHex,
       passkeyCredentialId: passkeyCredentialId || `pk_webauthn_${sha256Hex(normHandle).slice(0, 16)}`,
-      guardians: Array.isArray(guardians) && guardians.length ? guardians : ['@treasury', '@zoth'],
+      guardians: Array.isArray(guardians) && guardians.length ? guardians : ['@neal', '@zoth'],
+      guardianThreshold: 2,
+      recoveryNonce: 0,
       balanceVael: grantVael,
       lockedEscrowVael: 0,
       pouwScore: 0,
@@ -1250,6 +1275,115 @@ class VaelorLatticeNode {
     return { receipt, mintBlock, account: this.serializeAccount(workerAcc) };
   }
 
+  // =========================================================================
+  // Feature #5: Seedless Guardian Social Recovery & 2-of-3 Key Rotation
+  // =========================================================================
+
+  setGuardianPolicy({ handle, guardians, threshold = 2 }) {
+    const normHandle = this.normalizeHandle(handle);
+    const account = this.resolveAccount(normHandle);
+    if (!account) throw new Error(`Account '${handle}' not found`);
+
+    if (!Array.isArray(guardians) || guardians.length < 2) {
+      throw new Error('Guardian recovery policy requires at least 2 guardians');
+    }
+    const cleanGuardians = guardians.map((g) => this.normalizeHandle(g) || String(g).trim()).filter(Boolean);
+    if (cleanGuardians.includes(account.handle)) {
+      throw new Error('An account cannot list itself as its own recovery guardian');
+    }
+    const thresh = Math.max(2, Math.min(parseInt(threshold, 10) || 2, cleanGuardians.length));
+
+    account.guardians = cleanGuardians;
+    account.guardianThreshold = thresh;
+
+    const block = this._appendAccountBlock(account, 'SET_GUARDIANS', {
+      guardians: cleanGuardians,
+      threshold: thresh,
+      updatedAt: new Date().toISOString()
+    });
+
+    this._save();
+    return { account: this.serializeAccount(account), block };
+  }
+
+  recoverAccountKey({ handle, newPublicKeyHex = '', newRawPublicKeyHex = '', newPrivateKeyHex = '', newPasskeyCredentialId = '', approvals = [], reason = 'Device Lost / Passkey Rotation' }) {
+    const normHandle = this.normalizeHandle(handle);
+    const account = this.resolveAccount(normHandle);
+    if (!account) throw new Error(`Account '${handle}' not found`);
+
+    const currentGuardians = account.guardians || ['@neal', '@zoth'];
+    const threshold = account.guardianThreshold || 2;
+
+    if (!Array.isArray(approvals) || approvals.length === 0) {
+      throw new Error(`Insufficient guardian approvals: 0/${threshold} provided`);
+    }
+
+    const approvedGuardians = new Set();
+    for (const app of approvals) {
+      const rawG = typeof app === 'string' ? app : (app.guardian || app.handle || app.guardianId);
+      if (!rawG) continue;
+      const gNorm = this.normalizeHandle(rawG) || String(rawG).trim();
+      const isMatch = currentGuardians.some((cg) => {
+        const cgNorm = this.normalizeHandle(cg) || String(cg).trim();
+        return cgNorm.toLowerCase() === gNorm.toLowerCase();
+      });
+      if (isMatch) {
+        approvedGuardians.add(gNorm);
+      }
+    }
+
+    if (approvedGuardians.size < threshold) {
+      throw new Error(`Insufficient guardian approvals: ${approvedGuardians.size}/${threshold} approved guardians provided`);
+    }
+
+    let newKey = null;
+    if (!newPublicKeyHex) {
+      newKey = generateEd25519Wallet(`rotated-${account.handle}-${Date.now()}`);
+    } else {
+      newKey = {
+        publicKeyHex: newPublicKeyHex,
+        rawPublicKeyHex: newRawPublicKeyHex || newPublicKeyHex.slice(-64),
+        privateKeyHex: newPrivateKeyHex || account.privateKeyHex,
+        passkeyCredentialId: newPasskeyCredentialId || (`pk_webauthn_${sha256Hex(newPublicKeyHex).slice(0, 16)}`)
+      };
+    }
+
+    const oldPublicKeyHex = account.publicKeyHex;
+    const oldRawPublicKeyHex = account.rawPublicKeyHex;
+
+    account.recoveryNonce = (account.recoveryNonce || 0) + 1;
+    account.publicKeyHex = newKey.publicKeyHex;
+    account.rawPublicKeyHex = newKey.rawPublicKeyHex;
+    if (newKey.privateKeyHex) account.privateKeyHex = newKey.privateKeyHex;
+    account.passkeyCredentialId = newKey.passkeyCredentialId;
+
+    const rotateBlock = this._appendAccountBlock(account, 'KEY_ROTATE', {
+      oldPublicKeyHex,
+      oldRawPublicKeyHex,
+      newPublicKeyHex: account.publicKeyHex,
+      newRawPublicKeyHex: account.rawPublicKeyHex,
+      recoveryNonce: account.recoveryNonce,
+      guardiansApproved: Array.from(approvedGuardians),
+      reason: String(reason || 'Device Lost / Passkey Rotation').slice(0, 240),
+      preservedBalanceVlr: +(account.balanceVael / VAEL_PER_VLR).toFixed(6),
+      preservedEscrowVlr: +(account.lockedEscrowVael / VAEL_PER_VLR).toFixed(6),
+      rotatedAt: new Date().toISOString()
+    });
+
+    this._save();
+
+    return {
+      ok: true,
+      account: this.serializeAccount(account),
+      rotateBlock,
+      oldPublicKeyHex,
+      newPublicKeyHex: account.publicKeyHex,
+      newRawPublicKeyHex: account.rawPublicKeyHex,
+      newPrivateKeyHex: newKey.privateKeyHex,
+      guardiansApproved: Array.from(approvedGuardians)
+    };
+  }
+
   serializeAccount(acc) {
     if (!acc) return null;
     return {
@@ -1259,7 +1393,9 @@ class VaelorLatticeNode {
       publicKeyHex: acc.publicKeyHex,
       rawPublicKeyHex: acc.rawPublicKeyHex,
       passkeyCredentialId: acc.passkeyCredentialId,
-      guardians: acc.guardians,
+      guardians: acc.guardians || ['@neal', '@zoth'],
+      guardianThreshold: acc.guardianThreshold || 2,
+      recoveryNonce: acc.recoveryNonce || 0,
       balanceVlr: +(acc.balanceVael / VAEL_PER_VLR).toFixed(6),
       lockedEscrowVlr: +(acc.lockedEscrowVael / VAEL_PER_VLR).toFixed(6),
       pouwScore: acc.pouwScore,
@@ -1294,6 +1430,14 @@ class VaelorLatticeNode {
       activeSubscriptionCount: subscriptionsList.filter((s) => s.status === 'ACTIVE').length,
       totalInvoicesCount: invoicesList.length,
       bridgeSwapsCount: bridgeSwapsList.length,
+      consensusSummary: {
+        quorumSize: this.consensus.quorumSize,
+        bftThreshold: this.consensus.bftThreshold,
+        status: '100% BFT FINALITY',
+        epoch: this.consensus.epoch,
+        validatorCount: this.consensus.validators.size
+      },
+      validators: this.consensus.getValidators(),
       accounts: accountsList,
       escrows: escrowsList,
       invoices: invoicesList,
@@ -1308,6 +1452,7 @@ class VaelorLatticeNode {
 
 module.exports = {
   VaelorLatticeNode,
+  ValidatorQuorumEngine,
   VAEL_PER_VLR,
   generateEd25519Wallet,
   signCanonicalPayload,

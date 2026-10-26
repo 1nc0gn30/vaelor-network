@@ -333,6 +333,83 @@ const server = http.createServer(async (req, res) => {
         snapshot: node.getNetworkSnapshot()
       });
     }
+
+    // Consensus & 5-Validator BFT Quorum API
+    if (pathname === '/api/consensus/validators' && req.method === 'GET') {
+      return sendJson(res, 200, {
+        ok: true,
+        validators: node.consensus.getValidators(),
+        consensusSummary: {
+          quorumSize: node.consensus.quorumSize,
+          bftThreshold: node.consensus.bftThreshold,
+          status: '100% BFT FINALITY',
+          epoch: node.consensus.epoch
+        }
+      });
+    }
+
+    if (pathname === '/api/consensus/verify-block' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      let targetBlock = body.block;
+      if (!targetBlock && body.blockHash) {
+        targetBlock = (node.state.recentBlocks || []).find((b) => b.hash === body.blockHash);
+        if (!targetBlock) {
+          for (const acc of Object.values(node.state.accounts || {})) {
+            const found = (acc.chain || []).find((b) => b.hash === body.blockHash);
+            if (found) {
+              targetBlock = found;
+              break;
+            }
+          }
+        }
+      }
+      if (!targetBlock) throw new Error('Block not found on lattice for verification');
+      const verification = node.consensus.verifyQuorumCertificate(targetBlock, targetBlock.quorumCertificate);
+      return sendJson(res, 200, {
+        ok: true,
+        blockHash: targetBlock.hash,
+        verification,
+        quorumCertificate: targetBlock.quorumCertificate
+      });
+    }
+
+    // Seedless Guardian Social Recovery & Key Rotation API
+    if (pathname === '/api/accounts/guardians' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.setGuardianPolicy({
+        handle: body.handle,
+        guardians: body.guardians,
+        threshold: body.threshold
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        account: result.account,
+        block: result.block,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/accounts/recover' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.recoverAccountKey({
+        handle: body.handle,
+        newPublicKeyHex: body.newPublicKeyHex,
+        newRawPublicKeyHex: body.newRawPublicKeyHex,
+        newPrivateKeyHex: body.newPrivateKeyHex,
+        newPasskeyCredentialId: body.newPasskeyCredentialId,
+        approvals: body.approvals,
+        reason: body.reason
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        account: result.account,
+        rotateBlock: result.rotateBlock,
+        newPublicKeyHex: result.newPublicKeyHex,
+        newPrivateKeyHex: result.newPrivateKeyHex,
+        guardiansApproved: result.guardiansApproved,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
   } catch (err) {
     return sendJson(res, 400, {
       ok: false,
