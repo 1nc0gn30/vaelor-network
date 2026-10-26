@@ -969,7 +969,8 @@ function executeTool(node, toolName, args = {}) {
 
       if (action === 'inbox') {
         try {
-          const messages = node.readCommInbox(handle, passphrase);
+          const res = node.readCommInbox(handle, passphrase);
+          const messages = Array.isArray(res) ? res : (res.messages || []);
           return { ok: true, action: 'inbox', handle, messages, count: messages.length };
         } catch (err) {
           return {

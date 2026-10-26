@@ -2651,8 +2651,203 @@ assert(snapAfterCredit.totalCreditRepayCount >= 1, 'Snapshot must report totalCr
   assert(cliHelpTax.includes('tax'), 'CLI help must include tax command');
   assert(cliHelpTax.includes('CPA tax & cashback audit report'), 'CLI help must describe CPA tax report');
 
+  // ==========================================
+  // FEATURE 31: ZothOS Sovereign Passphrase-Gated P2P Messenger (COMM_HANDSHAKE & COMM_MESSAGE)
+  // ==========================================
+  console.log('\n--- Running Feature 31: ZothOS Sovereign Passphrase-Gated P2P Messenger & 24/7 AI Dispatcher ---');
+
+  // 1. Direct Node Verification & Peer Discovery
+  const commPeers = nodeBenchReloaded.getCommPeers();
+  assert(Array.isArray(commPeers), 'getCommPeers must return an array');
+  assert(commPeers.length >= 4, 'Must register default ZothOS fleet peers');
+  const handles = commPeers.map(p => p.handle);
+  assert(handles.includes('@zoth'), 'Must contain @zoth peer');
+  assert(handles.includes('@zoth-rig2'), 'Must contain @zoth-rig2 peer');
+  assert(handles.includes('@neal'), 'Must contain @neal peer');
+  assert(handles.includes('@citizen'), 'Must contain @citizen peer');
+
+  // 2. Identity Registration & Cryptographic Verifier Derivation
+  const testReg = nodeBenchReloaded.registerCommIdentity('@comm_node_alpha', 'alpha-vault-key-757', {
+    nodeName: 'ZothOS Alpha Test Node',
+    lanEndpoint: 'http://192.168.1.105:8140'
+  });
+  assert.strictEqual(testReg.ok, true, 'registerCommIdentity must succeed');
+  assert.strictEqual(testReg.identity.handle, '@comm_node_alpha');
+  const storedId = nodeBenchReloaded.state.commIdentities['@comm_node_alpha'];
+  assert(storedId, 'Stored identity must exist in lattice state');
+  assert.strictEqual(typeof storedId.commSalt, 'string');
+  assert.strictEqual(typeof storedId.commVerifierHash, 'string');
+  assert.strictEqual(storedId.commVerifierHash.length, 64, 'Verifier must be a 64-char SHA-256 hash');
+
+  // Also register account on lattice so it can receive blocks and transfers
+  nodeBenchReloaded.registerAccount({ handle: '@comm_node_alpha', displayName: 'Alpha Node', initialGrantVlr: 100 });
+
+  // 3. Cryptographic Handshake Authorization
+  // Invalid passphrase must throw error
+  assert.throws(() => {
+    nodeBenchReloaded.requestCommHandshake('@neal', '@comm_node_alpha', 'wrong-passphrase', 'Test handshake');
+  }, /Invalid ZothOS Comm credentials: username or passphrase rejected/, 'Invalid passphrase must reject handshake');
+
+  // Valid passphrase establishes authorized channel with 5/5 BFT consensus
+  const handshakeRes = nodeBenchReloaded.requestCommHandshake(
+    '@neal',
+    '@comm_node_alpha',
+    'alpha-vault-key-757',
+    'Establish ZothOS P2P Autonomous Channel'
+  );
+  assert.strictEqual(handshakeRes.ok, true, 'Valid handshake must succeed');
+  assert(handshakeRes.channelId.startsWith('chn_'), 'Channel ID must start with chn_');
+  assert.strictEqual(handshakeRes.handshakeBlock.type, 'COMM_HANDSHAKE');
+  assert.strictEqual(handshakeRes.handshakeBlock.signatureValid, true);
+  assert.strictEqual(handshakeRes.handshakeBlock.quorumCertificate.status, 'FINALIZED_BFT');
+  assert.strictEqual(handshakeRes.handshakeBlock.quorumCertificate.approvals, 5);
+
+  // 4. AES-256-GCM Encrypted Message & Feeless Attached VLR Transfer
+  const nealBalBeforeComm = nodeBenchReloaded.resolveAccount('@neal').balanceVael;
+  const alphaBalBeforeComm = nodeBenchReloaded.resolveAccount('@comm_node_alpha').balanceVael;
+
+  const commMsgRes = nodeBenchReloaded.sendCommMessage({
+    from: '@neal',
+    to: '@comm_node_alpha',
+    passphrase: 'alpha-vault-key-757',
+    message: 'Deploy autonomous 24/7 AST parser service to ZothOS Alpha Node.',
+    attachedVlr: 15.0,
+    aiTaskPrompt: 'Start AST parser daemon on port 8094.'
+  });
+
+  assert.strictEqual(commMsgRes.ok, true, 'sendCommMessage must succeed');
+  assert(commMsgRes.messageId.startsWith('msg_'), 'Message ID must start with msg_');
+  assert.strictEqual(commMsgRes.algorithm, 'AES-256-GCM');
+  assert.strictEqual(typeof commMsgRes.ciphertextHex, 'string');
+  assert.strictEqual(typeof commMsgRes.ivHex, 'string');
+  assert.strictEqual(typeof commMsgRes.authTagHex, 'string');
+  assert.strictEqual(commMsgRes.attachedVlr, 15.0);
+  assert.strictEqual(commMsgRes.quorumCertificate.approvals, 5);
+
+  // Check balance transfer
+  const nealBalAfterComm = nodeBenchReloaded.resolveAccount('@neal').balanceVael;
+  const alphaBalAfterComm = nodeBenchReloaded.resolveAccount('@comm_node_alpha').balanceVael;
+  assert.strictEqual(nealBalAfterComm, nealBalBeforeComm - 15_000_000, 'Sender balance must decrease by attached VLR');
+  assert.strictEqual(alphaBalAfterComm, alphaBalBeforeComm + 15_000_000, 'Recipient balance must increase by attached VLR');
+
+  // 5. Decrypted Inbox Verification
+  // Invalid passphrase rejected
+  assert.throws(() => {
+    nodeBenchReloaded.readCommInbox('@comm_node_alpha', 'bad-pass');
+  }, /Invalid ZothOS Comm credentials: username or passphrase rejected/);
+
+  // Valid passphrase returns decrypted plaintext and AI prompt
+  const alphaInbox = nodeBenchReloaded.readCommInbox('@comm_node_alpha', 'alpha-vault-key-757');
+  assert.strictEqual(alphaInbox.ok, true);
+  assert(Array.isArray(alphaInbox.messages));
+  assert(alphaInbox.messages.length >= 1);
+  const receivedMsg = alphaInbox.messages[0];
+  assert.strictEqual(receivedMsg.from, '@neal');
+  assert.strictEqual(receivedMsg.to, '@comm_node_alpha');
+  assert.strictEqual(receivedMsg.message, 'Deploy autonomous 24/7 AST parser service to ZothOS Alpha Node.');
+  assert.strictEqual(receivedMsg.aiTaskPrompt, 'Start AST parser daemon on port 8094.');
+  assert.strictEqual(receivedMsg.attachedVlr, 15.0);
+
+  // 6. Pre-seeded Messages (@neal <-> @zoth-rig2)
+  const rig2Inbox = nodeBenchReloaded.readCommInbox('@zoth-rig2', 'zoth-sovereign-757');
+  assert.strictEqual(rig2Inbox.ok, true);
+  assert(rig2Inbox.messages.length >= 2, 'Pre-seeded messages between @neal and @zoth-rig2 must exist');
+  assert(rig2Inbox.messages.some(m => m.aiTaskPrompt.includes('autonomous AST linting')));
+
+  // 7. MCP Tool #15 Verification (vaelor_zoth_comm)
+  // 7a. Query peers
+  const mcpCommPeers = executeTool(nodeBenchReloaded, 'vaelor_zoth_comm', { action: 'peers' });
+  assert.strictEqual(mcpCommPeers.ok, true);
+  assert(mcpCommPeers.peers.length >= 4);
+
+  // 7b. Rejected on invalid passphrase
+  const mcpBadPass = executeTool(nodeBenchReloaded, 'vaelor_zoth_comm', {
+    to: '@zoth-rig2',
+    passphrase: 'wrong-passphrase',
+    message: 'Testing rejected comm'
+  });
+  assert.strictEqual(mcpBadPass.ok, false);
+  assert.strictEqual(mcpBadPass.handshakeValid, false);
+  assert.strictEqual(mcpBadPass.status, 'REJECTED_UNAUTHORIZED_HANDSHAKE');
+
+  // 7c. Valid message dispatch
+  const mcpGoodSend = executeTool(nodeBenchReloaded, 'vaelor_zoth_comm', {
+    from: '@neal',
+    to: '@zoth-rig2',
+    passphrase: 'zoth-sovereign-757',
+    message: 'Dispatching Wave 24 Autonomous Agent Verification',
+    amountVlr: 5.0,
+    aiPrompt: 'Run 31 test suites across triple-viewports'
+  });
+  assert.strictEqual(mcpGoodSend.ok, true);
+  assert.strictEqual(mcpGoodSend.handshakeValid, true);
+  assert.strictEqual(mcpGoodSend.status, 'DELIVERED_AND_DECRYPTED');
+  assert.strictEqual(mcpGoodSend.encryption.algorithm, 'AES-256-GCM');
+  assert.strictEqual(mcpGoodSend.quorumCertificate.approvals, 5);
+  assert(mcpGoodSend.aiFleetDispatch);
+  assert.strictEqual(mcpGoodSend.aiFleetDispatch.prompt, 'Run 31 test suites across triple-viewports');
+
+  // 7d. Read inbox via MCP Tool #15
+  const mcpInbox = executeTool(nodeBenchReloaded, 'vaelor_zoth_comm', {
+    action: 'inbox',
+    handle: '@zoth-rig2',
+    passphrase: 'zoth-sovereign-757'
+  });
+  assert.strictEqual(mcpInbox.ok, true);
+  assert(mcpInbox.messages.length >= 3);
+
+  // 8. Drop-In SDK Verification (VaelorPay Comm Methods)
+  const sdkCommPeers = await VaelorPay.getCommPeers();
+  assert.strictEqual(sdkCommPeers.ok, true);
+  assert(sdkCommPeers.peers.length >= 4);
+
+  const sdkCommSend = await VaelorPay.sendCommMessage({
+    from: '@neal',
+    to: '@zoth-rig2',
+    passphrase: 'zoth-sovereign-757',
+    message: 'Wave 24 SDK Comm Verification',
+    attachedVlr: 2.0,
+    aiTaskPrompt: 'Audit 31 test suites'
+  });
+  assert.strictEqual(sdkCommSend.ok, true);
+  assert.strictEqual(sdkCommSend.algorithm, 'AES-256-GCM');
+
+  const sdkCommInbox = await VaelorPay.readCommInbox('@zoth-rig2', 'zoth-sovereign-757');
+  assert.strictEqual(sdkCommInbox.ok, true);
+  assert(sdkCommInbox.messages.length >= 4);
+
+  // 9. CLI Subcommands: vaelor-cli comm
+  // 9a. vaelor-cli comm peers
+  const cliCommPeersRaw = execSync(`node "${cliBin}" --offline --json comm peers`, execOpts).toString();
+  const cliCommPeers = JSON.parse(cliCommPeersRaw);
+  assert.strictEqual(cliCommPeers.ok, true);
+  assert(cliCommPeers.peers.length >= 4);
+
+  // 9b. vaelor-cli comm inbox
+  const cliCommInboxRaw = execSync(`node "${cliBin}" --offline --json comm inbox @zoth-rig2 zoth-sovereign-757`, execOpts).toString();
+  const cliCommInbox = JSON.parse(cliCommInboxRaw);
+  console.log('DEBUG cliCommInbox messages count:', cliCommInbox.messages ? cliCommInbox.messages.length : 'no messages', cliCommInbox);
+  assert.strictEqual(cliCommInbox.ok, true);
+  assert(cliCommInbox.messages.length >= 2);
+
+  // 9c. vaelor-cli comm send
+  const cliCommSendRaw = execSync(`node "${cliBin}" --offline --json comm send @neal @zoth-rig2 zoth-sovereign-757 "CLI comm test message" 1.0 "Verify CLI prompt"`, execOpts).toString();
+  const cliCommSend = JSON.parse(cliCommSendRaw);
+  assert.strictEqual(cliCommSend.ok, true);
+  assert.strictEqual(cliCommSend.algorithm, 'AES-256-GCM');
+
+  const cliCommInboxAfterRaw = execSync(`node "${cliBin}" --offline --json comm inbox @zoth-rig2 zoth-sovereign-757`, execOpts).toString();
+  const cliCommInboxAfter = JSON.parse(cliCommInboxAfterRaw);
+  assert.strictEqual(cliCommInboxAfter.ok, true);
+  assert(cliCommInboxAfter.messages.length >= 3);
+
+  // 9d. CLI help check for comm
+  const cliHelpComm = execSync(`node "${cliBin}" help`, execOpts).toString();
+  assert(cliHelpComm.includes('comm'), 'CLI help must include comm command');
+  assert(cliHelpComm.includes('ZothOS passphrase-gated P2P encrypted messenger'), 'CLI help must describe comm');
+
   if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-  console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 14-Tool MCP Server, vaelor-cli, Creator Feeless Tip Jars, Loyalty Multiplier Tiers, Multi-Currency Merchant FX, Zero-Penalty Protected Escrows, 28-Feature SDK DAG Stress Benchmark & Sovereign CPA Tax Exporter tests PASSED (30/30)!');
+  console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 15-Tool MCP Server, vaelor-cli, Creator Feeless Tip Jars, Loyalty Multiplier Tiers, Multi-Currency Merchant FX, Zero-Penalty Protected Escrows, 28-Feature SDK DAG Stress Benchmark, Sovereign CPA Tax Exporter & ZothOS Passphrase-Gated P2P Messenger tests PASSED (31/31)!');
 })().catch((err) => {
   console.error('Test Suite Failed:', err);
   if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);

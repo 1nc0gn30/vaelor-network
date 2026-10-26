@@ -6491,6 +6491,8 @@ class VaelorLatticeNode {
         handle: identity.handle,
         nodeName: identity.nodeName,
         lanEndpoint: identity.lanEndpoint,
+        commSalt: identity.commSalt,
+        commVerifierHash: identity.commVerifierHash,
         updatedAt: identity.updatedAt
       }
     };
@@ -6568,16 +6570,10 @@ class VaelorLatticeNode {
     const toIdentity = (this.state.commIdentities || {})[toHandle];
     if (!toIdentity) throw new Error(`Recipient peer '${toHandle}' has no registered ZothOS Comm identity`);
 
-    // Verify authorized channel or matching passphrase
-    const hasChannel = Object.values(this.state.commChannels || {}).some(
-      (c) => c.status === 'AUTHORIZED' && ((c.from === fromAcc.handle && c.to === toAcc.handle) || (c.from === toAcc.handle && c.to === fromAcc.handle))
-    );
-
-    if (!hasChannel) {
-      const verifier = crypto.pbkdf2Sync(String(passphrase || ''), Buffer.from(toIdentity.commSalt, 'hex'), 10000, 32, 'sha256').toString('hex');
-      if (verifier !== toIdentity.commVerifierHash) {
-        throw new Error('Invalid ZothOS Comm credentials: username or passphrase rejected');
-      }
+    // Verify passphrase against recipient's registered verifier
+    const verifier = crypto.pbkdf2Sync(String(passphrase || ''), Buffer.from(toIdentity.commSalt, 'hex'), 10000, 32, 'sha256').toString('hex');
+    if (verifier !== toIdentity.commVerifierHash) {
+      throw new Error('Invalid ZothOS Comm credentials: username or passphrase rejected');
     }
 
     // Optional atomic feeless transfer attached to the encrypted message
@@ -6657,11 +6653,16 @@ class VaelorLatticeNode {
     return {
       ok: true,
       msgId,
+      messageId: msgId,
+      algorithm: 'AES-256-GCM',
       from: fromAcc.handle,
       to: toAcc.handle,
       attachedVlr: amtVlr,
       hasAiTask: msgRecord.hasAiTask,
       ciphertextHex: ciphertext,
+      ivHex: iv.toString('hex'),
+      authTagHex: authTag,
+      quorumCertificate: sendBlock.quorumCertificate,
       sendBlock,
       receiveBlock,
       block: sendBlock
