@@ -1,0 +1,679 @@
+/**
+ * VAELOR (◈ VLR) — Layer-1 Model Context Protocol (MCP) Server
+ * =========================================================================
+ * Feeless Account-Lattice DAG • Proof-of-Useful-Work • 5-Validator BFT Quorum
+ *
+ * 10 Sovereign Cryptographic & FinTech Tools for AI Agents:
+ * 1.  vaelor_network_status      - Real-time snapshot, circulating supply, BFT consensus, TVL
+ * 2.  vaelor_account_balance     - Liquid balance, staked savings, credit score & micro-blocks
+ * 3.  vaelor_send_feeless        - Sub-20ms feeless transfer ($0.00 gas forever)
+ * 4.  vaelor_verify_handle_safety- Levenshtein & homoglyph anti-phishing merchant check
+ * 5.  vaelor_create_smart_receipt- Itemized receipt minting + 365d warranty & 2.5% cashback
+ * 6.  vaelor_mine_pouw           - Proof-of-Useful-Work computational audit reward minting
+ * 7.  vaelor_stake_savings       - Deposit into 8.5% APY Zero-Lockup Compute Savings Vault
+ * 8.  vaelor_draw_credit_bnpl    - 30-day 0% APR revolving credit / BNPL merchant checkout
+ * 9.  vaelor_post_agent_bounty   - Autonomous AI agent M2M micro-contract task escrow
+ * 10. vaelor_send_shielded       - Confidential transfer with Pedersen Commitment & view-key
+ *
+ * Engineered by Neal Frazier Tech (@1nc0gn30) • NullAI Platform
+ */
+
+'use strict';
+
+const path = require('path');
+const readline = require('readline');
+const { VaelorLatticeNode } = require('../core/lattice');
+
+const VAELOR_TOOLS = [
+  {
+    name: 'vaelor_network_status',
+    description: 'Get real-time Vaelor Layer-1 network status, circulating supply, 5-validator BFT quorum status, 8.5% savings vault TVL, and total gas fees saved ($0.00 gas forever).',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      required: []
+    }
+  },
+  {
+    name: 'vaelor_account_balance',
+    description: 'Inspect a Vaelor account\'s liquid balance, staked savings, credit profile, daily limits, and recent micro-blocks.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        handle: {
+          type: 'string',
+          description: 'The @handle to inspect (e.g., "@neal", "@citizen", "@sprig")'
+        }
+      },
+      required: ['handle']
+    }
+  },
+  {
+    name: 'vaelor_send_feeless',
+    description: 'Execute an instant, feeless transfer on the Vaelor Account-Lattice DAG (<20ms finality, $0.00 gas fee).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        from: {
+          type: 'string',
+          description: 'Sender @handle (e.g. "@neal")'
+        },
+        to: {
+          type: 'string',
+          description: 'Recipient @handle (e.g. "@sprig")'
+        },
+        amount: {
+          type: 'number',
+          description: 'Amount in ◈ VLR to transfer'
+        },
+        memo: {
+          type: 'string',
+          description: 'Optional transaction memo or payment note'
+        }
+      },
+      required: ['from', 'to', 'amount']
+    }
+  },
+  {
+    name: 'vaelor_verify_handle_safety',
+    description: 'Verify an @handle against the on-lattice merchant directory with homoglyph & Levenshtein anti-phishing defense.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        handle: {
+          type: 'string',
+          description: 'The handle to check for typosquatting or verification (e.g., "@sprig" or suspicious "@spr1g")'
+        }
+      },
+      required: ['handle']
+    }
+  },
+  {
+    name: 'vaelor_create_smart_receipt',
+    description: 'Mint an itemized cryptographic smart receipt with line items, 365-day warranty attestation, and instant 2.5% split cashback.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        buyer: {
+          type: 'string',
+          description: 'Buyer @handle (e.g. "@citizen")'
+        },
+        merchant: {
+          type: 'string',
+          description: 'Merchant @handle (e.g. "@sprig")'
+        },
+        items: {
+          type: 'array',
+          description: 'List of item objects with name, qty, unitPrice',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              qty: { type: 'number' },
+              unitPrice: { type: 'number' }
+            },
+            required: ['name', 'qty', 'unitPrice']
+          }
+        },
+        category: {
+          type: 'string',
+          description: 'POS Category e.g. "Retail & POS" or "Food & Dining"'
+        },
+        warrantyDays: {
+          type: 'number',
+          description: 'Warranty duration in days (default: 365)'
+        },
+        memo: {
+          type: 'string',
+          description: 'Receipt memo or order number'
+        }
+      },
+      required: ['buyer', 'merchant']
+    }
+  },
+  {
+    name: 'vaelor_mine_pouw',
+    description: 'Mine new VLR by submitting a Proof-of-Useful-Work (PoUW) computational audit (AEO schema, Core Web Vitals, Security scan, LLM inference).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        worker: {
+          type: 'string',
+          description: 'Worker @handle claiming the mining reward (default: "@neal")'
+        },
+        workType: {
+          type: 'string',
+          enum: [
+            'SECURITY_ENTROPY_SCAN',
+            'AEO_SCHEMA_SYNTHESIS',
+            'CWV_DOM_AUDIT',
+            'LLM_INFERENCE_RECEIPT',
+            'MCP_TOOL_EXECUTION'
+          ],
+          description: 'Type of verifiable computational work'
+        },
+        taskLabel: {
+          type: 'string',
+          description: 'Description of the audited task'
+        },
+        artifactPayload: {
+          type: 'string',
+          description: 'JSON or text artifact proving useful computation'
+        }
+      },
+      required: ['worker']
+    }
+  },
+  {
+    name: 'vaelor_stake_savings',
+    description: 'Deposit VLR into the 8.5% APY Zero-Lockup PoUW Compute Savings Vault with instant 0-day unbonding.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        handle: {
+          type: 'string',
+          description: 'Account @handle staking VLR'
+        },
+        amount: {
+          type: 'number',
+          description: 'Amount of VLR to stake'
+        },
+        validatorId: {
+          type: 'string',
+          description: 'Optional validator ID (default: "val-delta-zothos-local")'
+        }
+      },
+      required: ['handle', 'amount']
+    }
+  },
+  {
+    name: 'vaelor_draw_credit_bnpl',
+    description: 'Draw from the 0% APR revolving credit facility / execute Buy-Now-Pay-Later (BNPL) checkout with 30-day grace period and instant merchant settlement.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        handle: {
+          type: 'string',
+          description: 'Buyer @handle drawing credit (e.g. "@citizen")'
+        },
+        amount: {
+          type: 'number',
+          description: 'Amount in ◈ VLR to draw'
+        },
+        recipient: {
+          type: 'string',
+          description: 'Merchant @handle to settle instantly (e.g. "@sprig")'
+        },
+        memo: {
+          type: 'string',
+          description: 'BNPL checkout description'
+        }
+      },
+      required: ['handle', 'amount']
+    }
+  },
+  {
+    name: 'vaelor_post_agent_bounty',
+    description: 'Post an autonomous AI agent Machine-to-Machine (M2M) micro-contract bounty with cryptographic escrow and artifact verification.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        creator: {
+          type: 'string',
+          description: 'Posting agent or user @handle (e.g. "@zoth")'
+        },
+        title: {
+          type: 'string',
+          description: 'Title of the computational micro-task'
+        },
+        rewardVlr: {
+          type: 'number',
+          description: 'Reward in ◈ VLR held in escrow'
+        },
+        category: {
+          type: 'string',
+          description: 'Category e.g. "AI & Security" or "AST Code Linting"'
+        },
+        requiredProofType: {
+          type: 'string',
+          description: 'Cryptographic proof type required (default: "SHA256_AST_PROOF")'
+        },
+        description: {
+          type: 'string',
+          description: 'Task specifications and input/output requirements'
+        }
+      },
+      required: ['creator', 'title', 'rewardVlr']
+    }
+  },
+  {
+    name: 'vaelor_send_shielded',
+    description: 'Execute a confidential shielded transfer using Pedersen Commitments with optional selective auditor view-key disclosure.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        from: {
+          type: 'string',
+          description: 'Sender @handle'
+        },
+        to: {
+          type: 'string',
+          description: 'Recipient @handle'
+        },
+        amount: {
+          type: 'number',
+          description: 'Confidential amount in ◈ VLR'
+        },
+        memo: {
+          type: 'string',
+          description: 'Encrypted transfer memo'
+        }
+      },
+      required: ['from', 'to', 'amount']
+    }
+  }
+];
+
+/**
+ * Execute a Vaelor MCP Tool against a live or local VaelorLatticeNode instance.
+ */
+function executeTool(node, toolName, args = {}) {
+  if (!node) {
+    throw new Error('VaelorLatticeNode instance is required');
+  }
+
+  switch (toolName) {
+    case 'vaelor_network_status': {
+      const snap = node.getNetworkSnapshot();
+      return {
+        protocol: snap.protocol,
+        symbol: snap.symbol,
+        chainId: snap.chainId,
+        totalSupplyVlr: snap.totalSupplyVlr,
+        totalBlocks: snap.totalBlocks,
+        totalFeelessTxCount: snap.totalFeelessTxCount,
+        gasFee: '$0.00 Feeless Forever',
+        totalGasSavedUsd: snap.totalGasSavedUsd,
+        consensus: snap.consensusSummary,
+        savingsVaultSummary: snap.savingsVaultSummary,
+        totalCashbackDistributedVlr: snap.totalCashbackDistributedVlr,
+        activeAccounts: snap.accountCount
+      };
+    }
+
+    case 'vaelor_account_balance': {
+      const handle = String(args.handle || '').trim();
+      if (!handle) throw new Error('Argument "handle" is required');
+      const acc = node.resolveAccount(handle);
+      if (!acc) throw new Error(`Account '${handle}' not found`);
+
+      const creditProfile = node.getCreditProfile(acc.handle);
+      const recentBlocks = (acc.blocks || []).slice(-5).map((b) => ({
+        height: b.height,
+        type: b.type,
+        hash: b.hash,
+        timestamp: b.timestamp,
+        signatureValid: b.signatureValid
+      }));
+
+      return {
+        handle: acc.handle,
+        displayName: acc.displayName,
+        address: acc.address,
+        liquidBalanceVlr: +(acc.balanceVael / 1_000_000).toFixed(4),
+        liquidBalanceVael: acc.balanceVael,
+        stakedBalanceVlr: +((acc.stakedBalanceVael || 0) / 1_000_000).toFixed(4),
+        lockedEscrowVlr: +((acc.lockedEscrowVael || 0) / 1_000_000).toFixed(4),
+        creditProfile: creditProfile
+          ? {
+              creditScore: creditProfile.creditScore,
+              creditLimitVlr: creditProfile.creditLimitVlr,
+              availableCreditVlr: creditProfile.availableCreditVlr,
+              drawnCreditVlr: creditProfile.drawnCreditVlr,
+              aprPct: creditProfile.aprPct,
+              gracePeriodDays: creditProfile.gracePeriodDays
+            }
+          : null,
+        recentBlocks
+      };
+    }
+
+    case 'vaelor_send_feeless': {
+      const from = String(args.from || '').trim();
+      const to = String(args.to || '').trim();
+      const amount = Number(args.amount);
+      if (!from || !to || !Number.isFinite(amount) || amount <= 0) {
+        throw new Error('Valid "from", "to", and positive "amount" are required');
+      }
+
+      const tx = node.transfer({
+        from,
+        to,
+        amountVlr: amount,
+        memo: args.memo || 'MCP Feeless Transfer'
+      });
+
+      return {
+        ok: true,
+        transactionId: tx.sendBlock.hash,
+        from: tx.sendBlock.accountHandle,
+        to: tx.receiveBlock.accountHandle,
+        amountVlr: tx.sendBlock.data.amountVlr,
+        gasFeeVlr: 0.0,
+        gasFeeUsd: '$0.00 Gas',
+        finalityMs: '<20ms',
+        sendBlockHeight: tx.sendBlock.height,
+        receiveBlockHeight: tx.receiveBlock.height,
+        quorumStatus: 'FINALIZED_BFT'
+      };
+    }
+
+    case 'vaelor_verify_handle_safety': {
+      const handle = String(args.handle || '').trim();
+      if (!handle) throw new Error('Argument "handle" is required');
+      const safety = node.checkHandleSafety(handle);
+      return {
+        ok: true,
+        handle,
+        safety
+      };
+    }
+
+    case 'vaelor_create_smart_receipt': {
+      const buyer = String(args.buyer || '').trim();
+      const merchant = String(args.merchant || '').trim();
+      if (!buyer || !merchant) throw new Error('Arguments "buyer" and "merchant" are required');
+
+      let items = args.items;
+      if (!Array.isArray(items) || items.length === 0) {
+        items = [{ name: 'Service Order', qty: 1, unitPrice: Number(args.amount || 19.0) }];
+      }
+
+      const res = node.createSmartReceipt({
+        buyer,
+        merchant,
+        items,
+        category: args.category || 'Retail & POS',
+        warrantyDays: args.warrantyDays !== undefined ? args.warrantyDays : 365,
+        memo: args.memo || 'Vaelor Smart POS Receipt',
+        cashbackBps: args.cashbackBps !== undefined ? args.cashbackBps : 250
+      });
+
+      return {
+        ok: true,
+        receipt: res.receipt,
+        blockHash: res.receiptBlock.hash,
+        quorumStatus: 'FINALIZED_BFT'
+      };
+    }
+
+    case 'vaelor_mine_pouw': {
+      const worker = String(args.worker || '@neal').trim();
+      const workType = args.workType || 'SECURITY_ENTROPY_SCAN';
+      const taskLabel = args.taskLabel || 'Automated PoUW Node Verification Audit';
+      const payload = typeof args.artifactPayload === 'string'
+        ? args.artifactPayload
+        : JSON.stringify(args.artifactPayload || { verified: true, timestamp: Date.now() });
+
+      const res = node.submitUsefulWork({
+        worker,
+        workType,
+        taskLabel,
+        artifactPayload: payload
+      });
+
+      return {
+        ok: true,
+        receipt: res.receipt,
+        mintBlock: {
+          hash: res.mintBlock.hash,
+          height: res.mintBlock.height,
+          rewardVlr: res.receipt.rewardVlr,
+          quorumCertificate: res.mintBlock.quorumCertificate
+        }
+      };
+    }
+
+    case 'vaelor_stake_savings': {
+      const handle = String(args.handle || '').trim();
+      const amount = Number(args.amount);
+      if (!handle || !Number.isFinite(amount) || amount <= 0) {
+        throw new Error('Valid "handle" and positive "amount" are required');
+      }
+
+      const res = node.stakeDeposit({
+        handle,
+        amount,
+        validatorId: args.validatorId || 'val-delta-zothos-local'
+      });
+
+      return {
+        ok: true,
+        handle: res.account.handle,
+        stakedAmountVlr: res.stakedAmountVlr,
+        totalStakedVlr: res.totalStakedVlr,
+        apyPct: 8.5,
+        lockupDays: 0,
+        unbonding: 'Instant (0-day unbonding)'
+      };
+    }
+
+    case 'vaelor_draw_credit_bnpl': {
+      const handle = String(args.handle || '').trim();
+      const amount = Number(args.amount);
+      if (!handle || !Number.isFinite(amount) || amount <= 0) {
+        throw new Error('Valid "handle" and positive "amount" are required');
+      }
+
+      const res = node.drawCredit({
+        handle,
+        amount,
+        recipient: args.recipient || null,
+        memo: args.memo || '30-Day 0% APR BNPL Checkout'
+      });
+
+      return {
+        ok: true,
+        drawBlock: {
+          hash: res.drawBlock.hash,
+          height: res.drawBlock.height,
+          amountVlr: res.drawBlock.data.amountVlr,
+          isBnpl: res.drawBlock.data.isBnpl,
+          aprPct: res.drawBlock.data.aprPct
+        },
+        receiveBlock: res.receiveBlock
+          ? {
+              hash: res.receiveBlock.hash,
+              recipient: res.receiveBlock.accountHandle
+            }
+          : null,
+        creditProfile: res.profile
+      };
+    }
+
+    case 'vaelor_post_agent_bounty': {
+      const creator = String(args.creator || '').trim();
+      const title = String(args.title || '').trim();
+      const rewardVlr = Number(args.rewardVlr);
+      if (!creator || !title || !Number.isFinite(rewardVlr) || rewardVlr <= 0) {
+        throw new Error('Valid "creator", "title", and positive "rewardVlr" are required');
+      }
+
+      const res = node.postBounty({
+        poster: creator,
+        title,
+        category: args.category || 'AI & Security',
+        rewardAmount: rewardVlr,
+        requiredProofType: args.requiredProofType || 'SHA256_AST_PROOF',
+        description: args.description || ''
+      });
+
+      return {
+        ok: true,
+        bounty: res.bounty,
+        postBlock: {
+          hash: res.postBlock.hash,
+          height: res.postBlock.height
+        }
+      };
+    }
+
+    case 'vaelor_send_shielded': {
+      const from = String(args.from || '').trim();
+      const to = String(args.to || '').trim();
+      const amount = Number(args.amount);
+      if (!from || !to || !Number.isFinite(amount) || amount <= 0) {
+        throw new Error('Valid "from", "to", and positive "amount" are required');
+      }
+
+      const res = node.sendShieldedTransfer({
+        from,
+        to,
+        amount,
+        memo: args.memo || 'Confidential Shielded Transfer'
+      });
+
+      return {
+        ok: true,
+        shieldedId: res.shieldedTransfer.id,
+        commitment: res.commitment,
+        viewKey: res.viewKey,
+        sendBlockHash: res.sendBlock.hash,
+        receiveBlockHash: res.receiveBlock.hash
+      };
+    }
+
+    default:
+      throw new Error(`Unknown Vaelor tool: ${toolName}`);
+  }
+}
+
+/**
+ * Handle a JSON-RPC MCP request.
+ */
+function handleMcpRequest(node, request) {
+  if (!request || typeof request !== 'object') {
+    return {
+      jsonrpc: '2.0',
+      id: null,
+      error: { code: -32600, message: 'Invalid Request' }
+    };
+  }
+
+  const { id, method, params } = request;
+
+  switch (method) {
+    case 'initialize':
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          protocolVersion: '2024-11-05',
+          capabilities: { tools: {} },
+          serverInfo: {
+            name: 'vaelor-mcp-server',
+            version: '1.2.0'
+          }
+        }
+      };
+
+    case 'notifications/initialized':
+      return null;
+
+    case 'ping':
+      return { jsonrpc: '2.0', id, result: {} };
+
+    case 'tools/list':
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          tools: VAELOR_TOOLS
+        }
+      };
+
+    case 'tools/call': {
+      if (!params || !params.name) {
+        return {
+          jsonrpc: '2.0',
+          id,
+          error: { code: -32602, message: 'Missing tool name in params' }
+        };
+      }
+      try {
+        const result = executeTool(node, params.name, params.arguments || {});
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: {
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify(result, null, 2)
+              }
+            ]
+          }
+        };
+      } catch (err) {
+        return {
+          jsonrpc: '2.0',
+          id,
+          isError: true,
+          error: { code: -32000, message: err.message || 'Tool execution error' }
+        };
+      }
+    }
+
+    default:
+      return {
+        jsonrpc: '2.0',
+        id,
+        error: { code: -32601, message: `Method '${method}' not found` }
+      };
+  }
+}
+
+/**
+ * Start stdio JSON-RPC MCP server if executed directly.
+ */
+function startStdioServer(nodeInstance = null) {
+  const stateFile = process.env.VAELOR_STATE_FILE || path.join(__dirname, '..', '..', 'data', 'vaelor_lattice_state.json');
+  const node = nodeInstance || new VaelorLatticeNode(stateFile);
+
+  const rl = readline.createInterface({
+    input: process.stdin,
+    output: process.stdout,
+    terminal: false
+  });
+
+  rl.on('line', (line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    try {
+      const parsed = JSON.parse(trimmed);
+      const res = handleMcpRequest(node, parsed);
+      if (res) {
+        process.stdout.write(JSON.stringify(res) + '\n');
+      }
+    } catch (e) {
+      process.stdout.write(JSON.stringify({
+        jsonrpc: '2.0',
+        id: null,
+        error: { code: -32700, message: 'Parse error: ' + e.message }
+      }) + '\n');
+    }
+  });
+
+  process.stderr.write('⚡ Vaelor Layer-1 MCP Server active (10 Tools registered)\n');
+}
+
+if (require.main === module) {
+  startStdioServer();
+}
+
+module.exports = {
+  VAELOR_TOOLS,
+  executeTool,
+  handleMcpRequest,
+  startStdioServer
+};

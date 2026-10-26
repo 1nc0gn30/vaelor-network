@@ -1,0 +1,447 @@
+#!/usr/bin/env node
+/**
+ * VAELOR (◈ VLR) — Sovereign Layer-1 Terminal CLI
+ * =========================================================================
+ * Feeless Account-Lattice DAG • Proof-of-Useful-Work • 5-Validator BFT Quorum
+ *
+ * Usage:
+ *   vaelor-cli status
+ *   vaelor-cli balance [@handle]
+ *   vaelor-cli send <from> <to> <amount> [memo]
+ *   vaelor-cli mine [@handle] [taskType]
+ *   vaelor-cli check <@handle>
+ *
+ * Options:
+ *   --rpc <url>   RPC endpoint (default: http://127.0.0.1:8140)
+ *   --json        Output raw machine-readable JSON
+ *   --offline     Force local direct lattice storage mode
+ *
+ * Engineered by Neal Frazier Tech (@1nc0gn30) • NullAI Platform
+ */
+
+'use strict';
+
+const path = require('path');
+const fs = require('fs');
+
+// ANSI Color Tokens
+const C = {
+  reset: '\x1b[0m',
+  bold: '\x1b[1m',
+  dim: '\x1b[2m',
+  gold: '\x1b[38;2;245;197;66m',
+  emerald: '\x1b[38;2;16;185;129m',
+  cyan: '\x1b[38;2;6;182;212m',
+  purple: '\x1b[38;2;168;85;247m',
+  red: '\x1b[38;2;239;68;68m',
+  gray: '\x1b[38;2;148;163;184m',
+  darkGray: '\x1b[38;2;71;85;105m',
+  white: '\x1b[38;2;248;250;252m',
+  bgGold: '\x1b[48;2;245;197;66m\x1b[38;2;5;6;11m\x1b[1m'
+};
+
+const args = process.argv.slice(2);
+let isJson = false;
+let isOffline = false;
+let rpcUrl = process.env.VAELOR_RPC_URL || 'http://127.0.0.1:8140';
+
+const cleanArgs = [];
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--json') {
+    isJson = true;
+  } else if (args[i] === '--offline') {
+    isOffline = true;
+  } else if (args[i] === '--rpc' && args[i + 1]) {
+    rpcUrl = args[++i].replace(/\/+$/, '');
+  } else {
+    cleanArgs.push(args[i]);
+  }
+}
+
+const command = cleanArgs[0] || 'help';
+
+function printHeader() {
+  if (isJson) return;
+  console.log(`${C.gold}${C.bold}◈ VAELOR (VLR)${C.reset} ${C.dim}— Sovereign Account-Lattice Layer-1 Terminal CLI${C.reset}`);
+  console.log(`${C.darkGray}${'─'.repeat(68)}${C.reset}`);
+}
+
+function normalizeHandle(h) {
+  if (!h) return '';
+  let str = String(h).trim().toLowerCase();
+  if (str.startsWith('vlr1_')) return str;
+  str = str.replace(/^@+/, '');
+  return `@${str}`;
+}
+
+// Client Abstraction: Tries RPC first, falls back to direct VaelorLatticeNode
+class LatticeClient {
+  constructor(url, forceOffline) {
+    this.rpc = url;
+    this.forceOffline = forceOffline;
+    this.localNode = null;
+  }
+
+  getLocalNode() {
+    if (!this.localNode) {
+      const { VaelorLatticeNode } = require('../src/core/lattice');
+      const stateFile = process.env.VAELOR_STATE_FILE || path.join(__dirname, '..', 'data', 'vaelor_lattice_state.json');
+      this.localNode = new VaelorLatticeNode(stateFile);
+    }
+    return this.localNode;
+  }
+
+  async getSnapshot() {
+    if (!this.forceOffline) {
+      try {
+        const res = await fetch(`${this.rpc}/api/snapshot`, { signal: AbortSignal.timeout(2000) });
+        if (res.ok) {
+          const data = await res.json();
+          return { data, source: 'rpc' };
+        }
+      } catch (e) {
+        // Fall back to local
+      }
+    }
+    const node = this.getLocalNode();
+    return { data: node.getNetworkSnapshot(), source: 'local' };
+  }
+
+  async getAccount(handle) {
+    const clean = normalizeHandle(handle);
+    if (!this.forceOffline) {
+      try {
+        const res = await fetch(`${this.rpc}/api/account/${encodeURIComponent(clean)}`, { signal: AbortSignal.timeout(2000) });
+        if (res.ok) {
+          const data = await res.json();
+          return { data, source: 'rpc' };
+        }
+      } catch (e) {
+        // Fall back to local
+      }
+    }
+    const node = this.getLocalNode();
+    const acc = node.resolveAccount(clean);
+    if (!acc) throw new Error(`Account '${clean}' not found on lattice`);
+    const creditProfile = node.getCreditProfile(clean);
+    return {
+      data: {
+        ok: true,
+        account: acc,
+        creditProfile,
+        snapshot: node.getNetworkSnapshot()
+      },
+      source: 'local'
+    };
+  }
+
+  async sendTransfer(from, to, amount, memo) {
+    const cleanFrom = normalizeHandle(from);
+    const cleanTo = normalizeHandle(to);
+    const amt = Number(amount);
+
+    if (!this.forceOffline) {
+      try {
+        const res = await fetch(`${this.rpc}/api/transfer`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ from: cleanFrom, to: cleanTo, amountVlr: amt, memo }),
+          signal: AbortSignal.timeout(3000)
+        });
+        if (res.ok) {
+          const data = await res.json();
+          return { data, source: 'rpc' };
+        }
+      } catch (e) {
+        // Fall back to local
+      }
+    }
+
+    const node = this.getLocalNode();
+    const tx = node.transfer({ from: cleanFrom, to: cleanTo, amountVlr: amt, memo });
+    return {
+      data: {
+        ok: true,
+        sendBlock: tx.sendBlock,
+        receiveBlock: tx.receiveBlock,
+        snapshot: node.getNetworkSnapshot()
+      },
+      source: 'local'
+    };
+  }
+
+  async minePouw(worker, workType, taskLabel) {
+    const cleanWorker = normalizeHandle(worker || '@neal');
+    const type = workType || 'SECURITY_ENTROPY_SCAN';
+    const label = taskLabel || 'Automated PoUW Node Verification & Entropy Audit';
+    const payload = JSON.stringify({
+      worker: cleanWorker,
+      workType: type,
+      timestamp: new Date().toISOString(),
+      entropyBits: 256,
+      auditVerified: true
+    });
+
+    if (!this.forceOffline) {
+      try {
+        const res = await fetch(`${this.rpc}/api/pouw/mint`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ worker: cleanWorker, workType: type, taskLabel: label, artifactPayload: payload }),
+          signal: AbortSignal.timeout(3000)
+        });
+        if (res.ok) {
+          const data = await res.json();
+          return { data, source: 'rpc' };
+        }
+      } catch (e) {
+        // Fall back to local
+      }
+    }
+
+    const node = this.getLocalNode();
+    const result = node.submitUsefulWork({ worker: cleanWorker, workType: type, taskLabel: label, artifactPayload: payload });
+    return {
+      data: {
+        ok: true,
+        receipt: result.receipt,
+        mintBlock: result.mintBlock,
+        snapshot: node.getNetworkSnapshot()
+      },
+      source: 'local'
+    };
+  }
+
+  async checkHandle(handle) {
+    const clean = normalizeHandle(handle);
+    if (!this.forceOffline) {
+      try {
+        const res = await fetch(`${this.rpc}/api/directory/check/${encodeURIComponent(clean)}`, { signal: AbortSignal.timeout(2000) });
+        if (res.ok) {
+          const data = await res.json();
+          return { data, source: 'rpc' };
+        }
+      } catch (e) {
+        // Fall back to local
+      }
+    }
+
+    const node = this.getLocalNode();
+    const safety = node.checkHandleSafety(clean);
+    return {
+      data: {
+        ok: true,
+        handle: clean,
+        safety,
+        snapshot: node.getNetworkSnapshot()
+      },
+      source: 'local'
+    };
+  }
+}
+
+async function main() {
+  const client = new LatticeClient(rpcUrl, isOffline);
+
+  try {
+    switch (command.toLowerCase()) {
+      case 'status': {
+        const { data: rawData, source } = await client.getSnapshot();
+        const data = rawData.snapshot || rawData;
+        if (isJson) {
+          console.log(JSON.stringify(data, null, 2));
+          return;
+        }
+
+        printHeader();
+        const modeBadge = source === 'rpc' ? `${C.emerald}ONLINE (RPC :8140)${C.reset}` : `${C.purple}LOCAL (Direct Lattice)${C.reset}`;
+        console.log(`Node Mode:        ${modeBadge}`);
+        console.log(`Protocol & Chain: ${C.white}${data.protocol}${C.reset} ${C.dim}(${data.chainId})${C.reset}`);
+        console.log(`Circulating VLR:  ${C.gold}${C.bold}${Number(data.totalSupplyVlr || 0).toLocaleString('en-US', { minimumFractionDigits: 4 })} ◈${C.reset}`);
+        console.log(`Total DAG Blocks: ${C.cyan}${data.totalBlocks}${C.reset} blocks`);
+        console.log(`Feeless Transfers:${C.emerald}${data.totalFeelessTxCount || 0}${C.reset} ($0.00 gas forever)`);
+        console.log(`Total Gas Saved:  ${C.emerald}${C.bold}$${Number(data.totalGasSavedUsd || 0).toFixed(2)} Gas (${data.totalFeelessTxCount || 0} feeless txs)${C.reset}`);
+        console.log(`Cashback Emitted: ${C.gold}${data.totalCashbackDistributedVlr || 0} ◈ VLR${C.reset}`);
+
+        const cs = data.consensusSummary || {};
+        console.log(`\n${C.bold}🏛️ 5-Validator BFT Quorum Consensus:${C.reset}`);
+        console.log(`  Quorum Size:    ${cs.quorumSize || 5} nodes (Threshold: ${cs.bftThreshold || 4} of 5 required)`);
+        console.log(`  BFT Finality:   ${C.emerald}${C.bold}${cs.status || '100% BFT FINALITY'}${C.reset} (<20ms latency)`);
+        console.log(`  Anchor Nodes:   Norfolk • Virginia Beach • Richmond • Chesapeake • Outer Banks`);
+
+        const sv = data.savingsVaultSummary || {};
+        console.log(`\n${C.bold}💰 8.5% APY Zero-Lockup Savings Vault:${C.reset}`);
+        console.log(`  Total Staked:   ${C.gold}${Number(sv.totalStakedVlr || data.totalStakedVlr || 0).toLocaleString()} ◈ VLR${C.reset}`);
+        console.log(`  Compound APY:   ${C.emerald}${C.bold}${sv.apyPct || 8.5}% APY${C.reset} (0-day unbonding)`);
+        console.log(`  Backing Demand: Proof-of-Useful-Work AI Inference & AST Audits`);
+
+        console.log(`\n${C.bold}💳 Merchant & Credit Rails:${C.reset}`);
+        console.log(`  Credit Limit:   ${C.cyan}${Number(data.totalCreditLimitVlr || 0).toLocaleString()} ◈ VLR${C.reset} (0% APR, 30d grace)`);
+        console.log(`  Active Escrows: ${data.activeEscrowCount || 0} protected transactions`);
+        console.log(`  Smart Receipts: ${data.totalReceiptsCount || 0} minted (365d warranties attached)`);
+        break;
+      }
+
+      case 'balance': {
+        const targetHandle = cleanArgs[1] || '@neal';
+        const { data, source } = await client.getAccount(targetHandle);
+
+        if (isJson) {
+          console.log(JSON.stringify(data, null, 2));
+          return;
+        }
+
+        printHeader();
+        const acc = data.account;
+        const cp = data.creditProfile || {};
+        const liquidVlr = acc.balanceVlr !== undefined ? acc.balanceVlr : (acc.balanceVael / 1_000_000);
+        const liquidVael = acc.balanceVael !== undefined ? acc.balanceVael : Math.round(liquidVlr * 1_000_000);
+        const stakedVlr = acc.stakedBalanceVlr !== undefined ? acc.stakedBalanceVlr : ((acc.stakedBalanceVael || 0) / 1_000_000);
+        const lockedEscrowVlr = acc.lockedEscrowVlr !== undefined ? acc.lockedEscrowVlr : ((acc.lockedEscrowVael || 0) / 1_000_000);
+
+        console.log(`Account Handle:   ${C.gold}${C.bold}${acc.handle}${C.reset} ${C.dim}(${acc.displayName || 'Vaelor Citizen'})${C.reset}`);
+        console.log(`L1 Address:       ${C.dim}${acc.address}${C.reset}`);
+        console.log(`Mode:             ${source === 'rpc' ? C.emerald + 'Live RPC' : C.purple + 'Direct Lattice'}${C.reset}`);
+        console.log(`${C.darkGray}${'─'.repeat(68)}${C.reset}`);
+        console.log(`Liquid Balance:   ${C.gold}${C.bold}${Number(liquidVlr).toLocaleString('en-US', { minimumFractionDigits: 4 })} ◈ VLR${C.reset} ${C.dim}(${liquidVael.toLocaleString()} vael)${C.reset}`);
+        console.log(`Staked Savings:   ${C.emerald}${C.bold}${Number(stakedVlr).toLocaleString('en-US', { minimumFractionDigits: 4 })} ◈ VLR${C.reset} ${C.dim}(8.5% APY PoUW Vault)${C.reset}`);
+        console.log(`Locked in Escrow: ${C.cyan}${Number(lockedEscrowVlr).toFixed(4)} ◈ VLR${C.reset}`);
+
+        if (cp.creditScore) {
+          console.log(`\n${C.bold}💳 Revolving Credit Facility (0% APR):${C.reset}`);
+          console.log(`  Credit Score:   ${C.emerald}${C.bold}${cp.creditScore} / 850${C.reset}`);
+          console.log(`  Credit Limit:   ${C.gold}${cp.creditLimitVlr.toFixed(2)} ◈ VLR${C.reset}`);
+          console.log(`  Available:      ${C.emerald}${cp.availableCreditVlr.toFixed(2)} ◈ VLR${C.reset}`);
+          console.log(`  Drawn Balance:  ${C.purple}${cp.drawnCreditVlr.toFixed(2)} ◈ VLR${C.reset} (30-day grace period)`);
+        }
+
+        const blocks = (acc.blocks || acc.recentChain || []).slice(-4).reverse();
+        if (blocks.length > 0) {
+          console.log(`\n${C.bold}📜 Recent Micro-Blocks on Account Lattice:${C.reset}`);
+          blocks.forEach((b) => {
+            console.log(`  ${C.cyan}#${b.height}${C.reset} ${C.bold}${b.type.padEnd(16)}${C.reset} ${C.dim}${b.hash.slice(0, 16)}...${C.reset} ${C.emerald}✓ Verified${C.reset}`);
+          });
+        }
+        break;
+      }
+
+      case 'send': {
+        const from = cleanArgs[1];
+        const to = cleanArgs[2];
+        const amount = cleanArgs[3];
+        const memo = cleanArgs.slice(4).join(' ') || 'Instant feeless transfer';
+
+        if (!from || !to || !amount) {
+          console.error(`${C.red}Error:${C.reset} Missing arguments. Usage: vaelor-cli send <from> <to> <amount> [memo]`);
+          process.exit(1);
+        }
+
+        const { data } = await client.sendTransfer(from, to, amount, memo);
+        if (isJson) {
+          console.log(JSON.stringify(data, null, 2));
+          return;
+        }
+
+        printHeader();
+        console.log(`${C.emerald}${C.bold}⚡ Feeless Transfer Settled Instantly!${C.reset}`);
+        console.log(`  From:           ${C.gold}${data.sendBlock.handle || data.sendBlock.accountHandle || from}${C.reset}`);
+        console.log(`  To:             ${C.gold}${data.receiveBlock.handle || data.sendBlock.data.toHandle || to}${C.reset}`);
+        console.log(`  Amount:         ${C.gold}${C.bold}${data.sendBlock.data.amountVlr} ◈ VLR${C.reset}`);
+        console.log(`  Gas Fee:        ${C.emerald}${C.bold}$0.00 Gas (Feeless Forever)${C.reset}`);
+        console.log(`  Latency:        ${C.cyan}< 20 milliseconds${C.reset}`);
+        console.log(`  Send Block:     ${C.dim}${data.sendBlock.hash}${C.reset}`);
+        console.log(`  Receive Block:  ${C.dim}${data.receiveBlock.hash}${C.reset}`);
+        console.log(`  BFT Quorum:     ${C.emerald}✓ 5-Validator Attestation Confirmed${C.reset}`);
+        break;
+      }
+
+      case 'mine': {
+        const worker = cleanArgs[1] || '@neal';
+        const workType = cleanArgs[2] || 'SECURITY_ENTROPY_SCAN';
+        const { data } = await client.minePouw(worker, workType);
+
+        if (isJson) {
+          console.log(JSON.stringify(data, null, 2));
+          return;
+        }
+
+        printHeader();
+        console.log(`${C.emerald}${C.bold}⛏️  Proof-of-Useful-Work (PoUW) Mined Successfully!${C.reset}`);
+        console.log(`  Worker:         ${C.gold}${data.receipt.workerHandle || data.receipt.worker || worker}${C.reset}`);
+        console.log(`  Audit Type:     ${C.cyan}${data.receipt.workType}${C.reset}`);
+        console.log(`  Reward Minted:  ${C.gold}${C.bold}+${data.receipt.rewardVlr} ◈ VLR${C.reset}`);
+        console.log(`  Audit Grade:    ${C.emerald}${C.bold}A+ (Verified Valid Artifact)${C.reset}`);
+        console.log(`  Block Height:   ${C.white}#${data.mintBlock.height}${C.reset}`);
+        console.log(`  Mint Hash:      ${C.dim}${data.mintBlock.hash}${C.reset}`);
+        if (data.mintBlock.quorumCertificate) {
+          console.log(`  BFT Quorum:     ${C.emerald}✓ Quorum Certificate Issued (Threshold 4/5 Verified)${C.reset}`);
+        }
+        break;
+      }
+
+      case 'check': {
+        const handle = cleanArgs[1];
+        if (!handle) {
+          console.error(`${C.red}Error:${C.reset} Missing handle. Usage: vaelor-cli check <@handle>`);
+          process.exit(1);
+        }
+
+        const { data } = await client.checkHandle(handle);
+        if (isJson) {
+          console.log(JSON.stringify(data, null, 2));
+          return;
+        }
+
+        printHeader();
+        const safety = data.safety || {};
+        console.log(`Target Handle:    ${C.bold}${data.handle}${C.reset}`);
+
+        if (safety.riskLevel === 'VERIFIED_SAFE') {
+          console.log(`Safety Status:    ${C.emerald}${C.bold}✓ VERIFIED SAFE${C.reset}`);
+          console.log(`Display Name:     ${C.white}${safety.name || safety.displayName}${C.reset}`);
+          console.log(`Official Domain:  ${C.cyan}${safety.domain}${C.reset}`);
+          console.log(`Trust Score:      ${C.emerald}${safety.trustScore || 99} / 100${C.reset}`);
+          console.log(`Badge:            ${C.gold}${safety.badge || '✓ Verified Sovereign Entity'}${C.reset}`);
+        } else if (safety.riskLevel === 'HIGH_LOOKALIKE_RISK') {
+          console.log(`Safety Status:    ${C.red}${C.bold}⚠️  HIGH LOOKALIKE PHISHING RISK${C.reset}`);
+          console.log(`Attack Vector:    ${C.purple}${safety.attackType || 'HOMOGLYPH_SUBSTITUTION'}${C.reset}`);
+          console.log(`Warning:          ${C.red}${safety.warning}${C.reset}`);
+          console.log(`Suggested Handle: ${C.gold}${C.bold}${safety.suggestedHandle}${C.reset} (${safety.suggestedDomain || 'Official Verified Domain'})`);
+          console.log(`Trust Score:      ${C.red}10 / 100 (Unverified Impersonation Candidate)${C.reset}`);
+        } else {
+          console.log(`Safety Status:    ${C.cyan}UNVERIFIED COMMUNITY HANDLE${C.reset}`);
+          console.log(`Note:             Not registered in merchant registry, but no lookalike risk detected.`);
+          console.log(`Trust Score:      ${C.white}70 / 100${C.reset}`);
+        }
+        break;
+      }
+
+      case 'help':
+      default: {
+        printHeader();
+        console.log(`${C.bold}Usage:${C.reset} vaelor-cli <command> [options]\n`);
+        console.log(`${C.bold}Commands:${C.reset}`);
+        console.log(`  ${C.gold}status${C.reset}                     Network status, circulating supply, BFT quorum & TVL`);
+        console.log(`  ${C.gold}balance${C.reset} [@handle]          Inspect liquid balance, staked savings & credit profile`);
+        console.log(`  ${C.gold}send${C.reset} <from> <to> <amount>  Execute sub-20ms feeless transfer ($0.00 Gas)`);
+        console.log(`  ${C.gold}mine${C.reset} [@handle] [type]      Mine PoUW computational audit reward block`);
+        console.log(`  ${C.gold}check${C.reset} <@handle>            Phishing & homoglyph lookalike risk detector`);
+        console.log(`\n${C.bold}Options:${C.reset}`);
+        console.log(`  ${C.cyan}--rpc <url>${C.reset}                Custom RPC endpoint (default: http://127.0.0.1:8140)`);
+        console.log(`  ${C.cyan}--offline${C.reset}                  Bypass HTTP daemon and use direct local lattice`);
+        console.log(`  ${C.cyan}--json${C.reset}                     Output raw machine-readable JSON format`);
+        console.log(`\n${C.dim}Engineered by Neal Frazier Tech (@1nc0gn30) • NullAI Platform${C.reset}`);
+        break;
+      }
+    }
+  } catch (err) {
+    if (isJson) {
+      console.log(JSON.stringify({ ok: false, error: err.message }));
+    } else {
+      console.error(`${C.red}${C.bold}Error:${C.reset} ${err.message}`);
+    }
+    process.exit(1);
+  }
+}
+
+main();

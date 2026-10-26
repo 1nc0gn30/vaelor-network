@@ -5,7 +5,7 @@
   ### The Feeless, Consumer-Grade Account-Lattice Layer-1 Cryptocurrency
   **Sub-20ms Finality • $0.00 Gas Forever • Native Protected-Pay Escrow • Human @Handles • Proof-of-Useful-Work**
 
-  [![Cryptographic Test Suite](https://img.shields.io/badge/Verification-23%2F23%20Suites%20Passing%20(100%25)-10b981?style=for-the-badge&logo=checkmarx&logoColor=white)](file:///home/zoth/NullAITech/vaelor-network/test/verify_lattice.js)
+  [![Cryptographic Test Suite](https://img.shields.io/badge/Verification-24%2F24%20Suites%20Passing%20(100%25)-10b981?style=for-the-badge&logo=checkmarx&logoColor=white)](file:///home/zoth/NullAITech/vaelor-network/test/verify_lattice.js)
   [![Consensus](https://img.shields.io/badge/Consensus-5--Validator%20BFT%20Quorum-f59e0b?style=for-the-badge&logo=diagram-next&logoColor=white)](file:///home/zoth/NullAITech/vaelor-network/src/core/lattice.js)
   [![Zero Gas](https://img.shields.io/badge/Gas%20Fees-%240.00%20Feeless%20Forever-06b6d4?style=for-the-badge&logo=ethereum&logoColor=white)](file:///home/zoth/NullAITech/vaelor-network/public/index.html)
   [![Cryptography](https://img.shields.io/badge/Crypto-Ed25519%20%E2%80%A2%20Pedersen%20%E2%80%A2%20SHA--256-8b5cf6?style=for-the-badge&logo=shield&logoColor=white)](file:///home/zoth/NullAITech/vaelor-network/src/core/lattice.js)
@@ -293,6 +293,64 @@ The Vaelor daemon exposes a high-performance, JSON-over-HTTP REST RPC interface:
 | `POST` | `/api/credit/draw` | Draw 0% APR revolving credit / BNPL checkout | `{ handle, amount, recipient, memo }` |
 | `POST` | `/api/credit/repay` | Repay revolving credit line & boost credit score | `{ handle, amount }` |
 | `POST` | `/api/bridge/swap` | Non-custodial atomic swap (VLR $\leftrightarrow$ USD/SOL/BTC) | `{ sourceAsset, targetAsset, sourceAmount, recipientAddress }` |
+| `GET` | `/api/mcp/tools` | List all 10 Vaelor Layer-1 MCP tools & schemas | None |
+| `POST` | `/api/mcp/call` | Call Vaelor MCP tool (supports REST & JSON-RPC 2.0) | `{ tool, arguments }` or JSON-RPC format |
+
+---
+
+## 💻 `vaelor-cli` — Sovereign Terminal Command-Line Utility
+
+`vaelor-cli` provides an instant terminal interface to your Vaelor node and Account-Lattice DAG. It queries the live RPC daemon at `http://127.0.0.1:8140` and seamlessly falls back to direct local lattice storage if offline:
+
+```bash
+# Check circulating supply, 5-validator BFT quorum & TVL
+vaelor-cli status
+
+# Inspect liquid balance, staked savings, and credit profile
+vaelor-cli balance @neal
+
+# Send an instant feeless transfer ($0.00 gas forever)
+vaelor-cli send @neal @sprig 10.0 "Catering Deposit"
+
+# Mine a Proof-of-Useful-Work (PoUW) computational audit block
+vaelor-cli mine @neal SECURITY_ENTROPY_SCAN
+
+# Run the anti-phishing homoglyph & typosquatting detection engine
+vaelor-cli check @spr1g
+
+# Output raw JSON for script automation
+vaelor-cli --json balance @sprig
+```
+
+---
+
+## 🤖 10-Tool Vaelor Layer-1 MCP Server (`src/mcp/vaelor_mcp.js`)
+
+Vaelor exposes 10 native Layer-1 Model Context Protocol (MCP) tools for Claude Desktop, Cursor, Hermes Agent, and Grok Bot:
+
+1. `vaelor_network_status`: Real-time network metrics, circulating supply, BFT quorum finality, TVL, and total gas saved.
+2. `vaelor_account_balance`: Liquid balance, staked savings, 0% APR revolving credit profile, and recent micro-blocks.
+3. `vaelor_send_feeless`: Instant feeless transfer ($0.00 gas forever, <20ms finality).
+4. `vaelor_verify_handle_safety`: On-lattice anti-phishing verification with homoglyph normalization & Levenshtein distance ($d \le 1$).
+5. `vaelor_create_smart_receipt`: Itemized POS smart receipt minting with 365-day warranty attestation and 2.5% cashback.
+6. `vaelor_mine_pouw`: Proof-of-Useful-Work computational audit reward minting (AEO, CWV, Security entropy).
+7. `vaelor_stake_savings`: Deposit into 8.5% APY Zero-Lockup Compute Savings Vault (instant 0-day unbonding).
+8. `vaelor_draw_credit_bnpl`: 30-day 0% APR revolving credit draw / BNPL merchant point-of-sale checkout.
+9. `vaelor_post_agent_bounty`: Autonomous AI agent Machine-to-Machine (M2M) micro-contract task escrow.
+10. `vaelor_send_shielded`: Confidential transfer with Pedersen Commitments and selective auditor view-key disclosure.
+
+### Connecting to Claude Desktop / Cursor (`claude_desktop_config.json`)
+
+```json
+{
+  "mcpServers": {
+    "vaelor-l1": {
+      "command": "node",
+      "args": ["/home/zoth/NullAITech/vaelor-network/src/mcp/vaelor_mcp.js"]
+    }
+  }
+}
+```
 
 ---
 
@@ -300,7 +358,7 @@ The Vaelor daemon exposes a high-performance, JSON-over-HTTP REST RPC interface:
 
 ### 1. Run the Cryptographic & DAG Verification Suite
 
-The comprehensive automated test suite validates all 23 features, including Ed25519 signatures, Pedersen commitments, 5-Validator BFT Quorum certificates, credit line underwriting, and SDK operations:
+The comprehensive automated test suite validates all 24 features, including Ed25519 signatures, Pedersen commitments, 5-Validator BFT Quorum certificates, credit line underwriting, drop-in SDK, 10 MCP tools, and `vaelor-cli`:
 
 ```bash
 cd /home/zoth/NullAITech/vaelor-network
@@ -320,7 +378,8 @@ Testing Feature 20: Social Group Tabs & Automatic Bill Splitting...
 Testing Feature 21: Sovereign Inheritance & Dead-Man's Switch Continuity Vaults...
 Testing Feature 22: Reputation & Stake-Backed 0% APR Credit Lines & BNPL...
 Testing Feature 23: Drop-In 1-Line Merchant POS SDK (VaelorPay)...
-✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line & Drop-In Merchant POS SDK tests PASSED!
+Testing Feature 24: 10-Tool Vaelor L1 MCP Server & Sovereign Terminal CLI...
+✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 10-Tool MCP Server & vaelor-cli tests PASSED (24/24)!
 ```
 
 ### 2. Launch the Vaelor Sovereign Node & Explorer

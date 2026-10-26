@@ -1672,8 +1672,202 @@ assert(snapAfterCredit.totalCreditRepayCount >= 1, 'Snapshot must report totalCr
   assert.strictEqual(streamRes.stream.status, 'ACTIVE');
   assert.strictEqual(streamRes.stream.totalAmountVlr, 15.0);
 
+  // ==========================================
+  // FEATURE 24: 10-Tool Vaelor Layer-1 MCP Server & Sovereign Terminal CLI (vaelor-cli)
+  // ==========================================
+  console.log('Testing Feature 24: 10-Tool Vaelor L1 MCP Server & Sovereign Terminal CLI...');
+  const { VAELOR_TOOLS, executeTool, handleMcpRequest } = require('../src/mcp/vaelor_mcp');
+  const { execSync } = require('child_process');
+
+  // 1. MCP Tools Schema & Registration Verification
+  assert(Array.isArray(VAELOR_TOOLS), 'VAELOR_TOOLS must be an array');
+  assert.strictEqual(VAELOR_TOOLS.length, 10, 'Must expose exactly 10 Vaelor Layer-1 MCP tools');
+
+  const toolNames = VAELOR_TOOLS.map((t) => t.name);
+  const expectedTools = [
+    'vaelor_network_status',
+    'vaelor_account_balance',
+    'vaelor_send_feeless',
+    'vaelor_verify_handle_safety',
+    'vaelor_create_smart_receipt',
+    'vaelor_mine_pouw',
+    'vaelor_stake_savings',
+    'vaelor_draw_credit_bnpl',
+    'vaelor_post_agent_bounty',
+    'vaelor_send_shielded'
+  ];
+  for (const name of expectedTools) {
+    assert(toolNames.includes(name), `MCP tool '${name}' must be registered`);
+  }
+
+  // 2. Execute all 10 MCP Tools directly on lattice node
+  // Tool 1: vaelor_network_status
+  const statusRes = executeTool(nodeReloaded, 'vaelor_network_status', {});
+  assert.strictEqual(statusRes.protocol, 'Vaelor Account-Lattice L1');
+  assert(statusRes.totalSupplyVlr > 0, 'Total supply must be positive');
+  assert.strictEqual(statusRes.gasFee, '$0.00 Feeless Forever');
+  assert.strictEqual(statusRes.consensus.bftThreshold, 4);
+
+  // Tool 2: vaelor_account_balance
+  const balRes = executeTool(nodeReloaded, 'vaelor_account_balance', { handle: '@neal' });
+  assert.strictEqual(balRes.handle, '@neal');
+  assert(balRes.liquidBalanceVlr !== undefined, 'Liquid balance must be defined');
+  assert(balRes.stakedBalanceVlr >= 0, 'Staked balance must be non-negative');
+  assert(Array.isArray(balRes.recentBlocks), 'recentBlocks must be an array');
+
+  // Tool 3: vaelor_send_feeless
+  const sendRes = executeTool(nodeReloaded, 'vaelor_send_feeless', {
+    from: '@citizen',
+    to: '@sprig',
+    amount: 1.75,
+    memo: 'MCP Micro-Transfer test'
+  });
+  assert.strictEqual(sendRes.ok, true);
+  assert.strictEqual(sendRes.gasFeeUsd, '$0.00 Gas');
+  assert.strictEqual(sendRes.finalityMs, '<20ms');
+  assert.strictEqual(sendRes.quorumStatus, 'FINALIZED_BFT');
+
+  // Tool 4: vaelor_verify_handle_safety
+  const safeCheck = executeTool(nodeReloaded, 'vaelor_verify_handle_safety', { handle: '@sprig' });
+  assert.strictEqual(safeCheck.ok, true);
+  assert.strictEqual(safeCheck.safety.safe, true);
+  assert.strictEqual(safeCheck.safety.isVerified, true);
+  assert.strictEqual(safeCheck.safety.riskLevel, 'VERIFIED_SAFE');
+
+  const phishingCheckMcp = executeTool(nodeReloaded, 'vaelor_verify_handle_safety', { handle: '@spr1g' });
+  assert.strictEqual(phishingCheckMcp.ok, true);
+  assert.strictEqual(phishingCheckMcp.safety.safe, false);
+  assert.strictEqual(phishingCheckMcp.safety.riskLevel, 'HIGH_LOOKALIKE_RISK');
+  assert.strictEqual(phishingCheckMcp.safety.suggestedHandle, '@sprig');
+
+  // Tool 5: vaelor_create_smart_receipt
+  const receiptMcp = executeTool(nodeReloaded, 'vaelor_create_smart_receipt', {
+    buyer: '@citizen',
+    merchant: '@sprig',
+    amount: 24.5,
+    items: [{ name: 'Artisan Pastry & Cold Brew', qty: 1, unitPrice: 24.5 }],
+    warrantyDays: 180
+  });
+  assert.strictEqual(receiptMcp.ok, true);
+  assert(receiptMcp.receipt.id.startsWith('rcp_'));
+  assert.strictEqual(receiptMcp.receipt.warrantyDays, 180);
+
+  // Tool 6: vaelor_mine_pouw
+  const mineMcp = executeTool(nodeReloaded, 'vaelor_mine_pouw', {
+    worker: '@neal',
+    workType: 'SECURITY_ENTROPY_SCAN',
+    taskLabel: 'Automated MCP PoUW Mining Test'
+  });
+  assert.strictEqual(mineMcp.ok, true);
+  assert(mineMcp.mintBlock.rewardVlr > 0, 'Mining reward must be positive');
+  assert(mineMcp.mintBlock.quorumCertificate, 'Mined block must have BFT quorum certificate');
+
+  // Tool 7: vaelor_stake_savings
+  const stakeMcp = executeTool(nodeReloaded, 'vaelor_stake_savings', {
+    handle: '@citizen',
+    amount: 10.0
+  });
+  assert.strictEqual(stakeMcp.ok, true);
+  assert.strictEqual(stakeMcp.apyPct, 8.5);
+  assert.strictEqual(stakeMcp.stakedAmountVlr, 10.0);
+
+  // Tool 8: vaelor_draw_credit_bnpl
+  const bnplMcp = executeTool(nodeReloaded, 'vaelor_draw_credit_bnpl', {
+    handle: '@citizen',
+    amount: 12.0,
+    recipient: '@sprig',
+    memo: 'MCP BNPL Checkout'
+  });
+  assert.strictEqual(bnplMcp.ok, true);
+  assert.strictEqual(bnplMcp.drawBlock.isBnpl, true);
+  assert.strictEqual(bnplMcp.drawBlock.aprPct, 0.0);
+
+  // Tool 9: vaelor_post_agent_bounty
+  const bountyMcp = executeTool(nodeReloaded, 'vaelor_post_agent_bounty', {
+    creator: '@zoth',
+    title: 'Autonomous AST Security Sweep via MCP',
+    rewardVlr: 25.0
+  });
+  assert.strictEqual(bountyMcp.ok, true);
+  assert(bountyMcp.bounty.id.startsWith('bty_'));
+
+  // Tool 10: vaelor_send_shielded
+  const shieldMcp = executeTool(nodeReloaded, 'vaelor_send_shielded', {
+    from: '@sprig',
+    to: '@zoth',
+    amount: 15.0,
+    memo: 'Confidential R&D Payment via MCP'
+  });
+  assert.strictEqual(shieldMcp.ok, true);
+  assert(shieldMcp.shieldedId.startsWith('shld_'));
+  assert(shieldMcp.commitment, 'Shielded transfer must output Pedersen Commitment');
+  assert(shieldMcp.viewKey, 'Shielded transfer must output selective auditor view-key');
+
+  // 3. Test MCP JSON-RPC 2.0 Protocol Handler
+  // 3a. initialize
+  const initRes = handleMcpRequest(nodeReloaded, {
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'initialize',
+    params: {}
+  });
+  assert.strictEqual(initRes.id, 1);
+  assert.strictEqual(initRes.result.serverInfo.name, 'vaelor-mcp-server');
+
+  // 3b. tools/list
+  const listRes = handleMcpRequest(nodeReloaded, {
+    jsonrpc: '2.0',
+    id: 2,
+    method: 'tools/list',
+    params: {}
+  });
+  assert.strictEqual(listRes.id, 2);
+  assert.strictEqual(listRes.result.tools.length, 10);
+
+  // 3c. tools/call
+  const callRes = handleMcpRequest(nodeReloaded, {
+    jsonrpc: '2.0',
+    id: 3,
+    method: 'tools/call',
+    params: {
+      name: 'vaelor_network_status',
+      arguments: {}
+    }
+  });
+  assert.strictEqual(callRes.id, 3);
+  assert(Array.isArray(callRes.result.content));
+  const parsedContent = JSON.parse(callRes.result.content[0].text);
+  assert.strictEqual(parsedContent.protocol, 'Vaelor Account-Lattice L1');
+
+  // 4. Test vaelor-cli Sovereign Terminal Commands via Child Process
+  const projectDir = path.join(__dirname, '..');
+  const cliBin = path.join(projectDir, 'bin', 'vaelor-cli');
+  assert(fs.existsSync(cliBin), 'bin/vaelor-cli must exist');
+
+  // 4a. vaelor-cli --json status
+  const cliStatusRaw = execSync(`node "${cliBin}" --offline --json status`, { cwd: projectDir }).toString();
+  const cliStatus = JSON.parse(cliStatusRaw);
+  assert.strictEqual(cliStatus.protocol, 'Vaelor Account-Lattice L1');
+  assert(cliStatus.totalBlocks > 0);
+
+  // 4b. vaelor-cli --json balance @neal
+  const cliBalRaw = execSync(`node "${cliBin}" --offline --json balance @neal`, { cwd: projectDir }).toString();
+  const cliBal = JSON.parse(cliBalRaw);
+  assert.strictEqual(cliBal.account.handle, '@neal');
+
+  // 4c. vaelor-cli --json check @spr1g
+  const cliCheckRaw = execSync(`node "${cliBin}" --offline --json check @spr1g`, { cwd: projectDir }).toString();
+  const cliCheck = JSON.parse(cliCheckRaw);
+  assert.strictEqual(cliCheck.safety.riskLevel, 'HIGH_LOOKALIKE_RISK');
+  assert.strictEqual(cliCheck.safety.suggestedHandle, '@sprig');
+
+  // 4d. vaelor-cli help
+  const cliHelp = execSync(`node "${cliBin}" help`, { cwd: projectDir }).toString();
+  assert(cliHelp.includes('◈ VAELOR (VLR)'), 'CLI help must include Vaelor header');
+  assert(cliHelp.includes('status'), 'CLI help must list status command');
+
   if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-  console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line & Drop-In Merchant POS SDK tests PASSED!');
+  console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers, PoUW Savings Vault (8.5% APY), Itemized Smart Receipts, AI Agent M2M Bounties, Verified Merchant Directory, Delegated Sub-Accounts, Privacy Shielded Transfers, Social Group Tabs, Sovereign Inheritance, 0% APR Revolving Credit Line, Drop-In Merchant POS SDK, 10-Tool MCP Server & vaelor-cli tests PASSED (24/24)!');
 })().catch((err) => {
   console.error('Test Suite Failed:', err);
   if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);

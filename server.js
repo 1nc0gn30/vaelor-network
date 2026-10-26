@@ -8,6 +8,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { VaelorLatticeNode } = require('./src/core/lattice');
+const { VAELOR_TOOLS, executeTool, handleMcpRequest } = require('./src/mcp/vaelor_mcp');
 
 const PORT = Number(process.env.PORT || 8140);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -68,7 +69,7 @@ const server = http.createServer(async (req, res) => {
   const pathname = parsedUrl.pathname;
 
   try {
-    if ((pathname === '/api/health' || pathname === '/api/status') && req.method === 'GET') {
+    if ((pathname === '/api/health' || pathname === '/api/status' || pathname === '/api/snapshot') && req.method === 'GET') {
       const snap = node.getNetworkSnapshot();
       return sendJson(res, 200, {
         ok: true,
@@ -106,17 +107,34 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    if (pathname === '/api/tx/send' && req.method === 'POST') {
+    if ((pathname === '/api/tx/send' || pathname === '/api/transfer') && req.method === 'POST') {
       const body = await readJsonBody(req);
       const result = node.transfer({
         from: body.from,
         to: body.to,
-        amountVlr: body.amountVlr,
+        amountVlr: body.amountVlr !== undefined ? body.amountVlr : body.amount,
         memo: body.memo
       });
       return sendJson(res, 200, {
         ok: true,
         result,
+        sendBlock: result.sendBlock,
+        receiveBlock: result.receiveBlock,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    const accountMatch = pathname.match(/^\/api\/accounts?\/([^/]+)$/);
+    if (accountMatch && req.method === 'GET') {
+      const targetHandle = decodeURIComponent(accountMatch[1]);
+      const acc = node.resolveAccount(targetHandle);
+      if (!acc) {
+        return sendJson(res, 404, { ok: false, error: `Account '${targetHandle}' not found` });
+      }
+      return sendJson(res, 200, {
+        ok: true,
+        account: node.serializeAccount(acc),
+        creditProfile: node.getCreditProfile(acc.handle),
         snapshot: node.getNetworkSnapshot()
       });
     }
@@ -1071,6 +1089,44 @@ const server = http.createServer(async (req, res) => {
         repayBlock: result.repayBlock,
         repaidAmountVlr: result.repaidAmountVlr,
         profile: result.profile,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    // ==========================================
+    // Layer-1 Model Context Protocol (MCP) Endpoints
+    // ==========================================
+    if (pathname === '/api/mcp/tools' && req.method === 'GET') {
+      return sendJson(res, 200, {
+        ok: true,
+        count: VAELOR_TOOLS.length,
+        tools: VAELOR_TOOLS,
+        serverInfo: {
+          name: 'vaelor-mcp-server',
+          version: '1.2.0',
+          protocolVersion: '2024-11-05'
+        }
+      });
+    }
+
+    if (pathname === '/api/mcp/call' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      if (body.jsonrpc === '2.0' || body.method) {
+        const mcpResponse = handleMcpRequest(node, body);
+        return sendJson(res, 200, mcpResponse);
+      }
+
+      const toolName = body.tool || body.name;
+      const toolArgs = body.arguments || body.args || {};
+      if (!toolName) {
+        return sendJson(res, 400, { ok: false, error: 'Missing "tool" or "name" parameter' });
+      }
+
+      const toolResult = executeTool(node, toolName, toolArgs);
+      return sendJson(res, 200, {
+        ok: true,
+        tool: toolName,
+        result: toolResult,
         snapshot: node.getNetworkSnapshot()
       });
     }
