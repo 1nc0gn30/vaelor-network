@@ -559,6 +559,68 @@ const server = http.createServer(async (req, res) => {
         snapshot: node.getNetworkSnapshot()
       });
     }
+
+    // Zero-Lockup PoUW Compute Savings Vaults (8.5% Real-Yield APY)
+    if (pathname === '/api/staking' && req.method === 'GET') {
+      const parsedUrl = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
+      const handle = parsedUrl.searchParams.get('handle');
+      const overview = node.getStakingOverview(handle);
+      return sendJson(res, 200, {
+        ok: true,
+        overview,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/staking/deposit' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.stakeDeposit({
+        handle: body.handle,
+        amount: body.amount !== undefined ? body.amount : body.amountVlr,
+        validatorId: body.validatorId
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        account: result.account,
+        depositBlock: result.depositBlock,
+        stakedAmountVlr: result.stakedAmountVlr,
+        totalStakedVlr: result.totalStakedVlr,
+        preHarvestVlr: result.preHarvestVlr,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/staking/harvest' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.harvestYield({
+        handle: body.handle
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        account: result.account,
+        harvestBlock: result.harvestBlock,
+        harvestedYieldVlr: result.harvestedYieldVlr,
+        totalYieldHarvestedVlr: result.totalYieldHarvestedVlr,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
+
+    if (pathname === '/api/staking/withdraw' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const result = node.stakeWithdraw({
+        handle: body.handle,
+        amount: body.amount !== undefined ? body.amount : body.amountVlr
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        account: result.account,
+        withdrawBlock: result.withdrawBlock,
+        withdrawnVlr: result.withdrawnVlr,
+        remainingStakedVlr: result.remainingStakedVlr,
+        harvestedYieldVlr: result.harvestedYieldVlr,
+        snapshot: node.getNetworkSnapshot()
+      });
+    }
   } catch (err) {
     return sendJson(res, 400, {
       ok: false,

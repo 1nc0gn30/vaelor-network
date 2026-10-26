@@ -497,5 +497,111 @@ const finalSnap = nodeReloaded.getNetworkSnapshot();
 assert(finalSnap.totalVouchersCount >= 2, 'Snapshot must list vouchers');
 assert(Array.isArray(finalSnap.vouchers), 'Snapshot must return vouchers array');
 
+// 14. Test Zero-Lockup PoUW Compute Savings Vaults (8.5% Real-Yield APY)
+console.log('Testing Zero-Lockup PoUW Compute Savings Vaults (8.5% APY)...');
+
+// Verify boot seeding of @neal (25,000 VLR) and @zoth (15,000 VLR)
+const vaultSnap = nodeReloaded.getNetworkSnapshot();
+assert.strictEqual(vaultSnap.savingsVaultSummary.apyPct, 8.5, 'Savings Vault must offer 8.5% Real-Yield APY');
+assert(vaultSnap.totalStakedVlr >= 40000.0, 'Must reflect seeded savings stakes');
+assert(vaultSnap.activeStakersCount >= 2, 'Must have at least 2 active stakers');
+
+const nealStakedAcc = nodeReloaded.resolveAccount('@neal');
+const zothStakedAcc = nodeReloaded.resolveAccount('@zoth');
+assert.strictEqual(nealStakedAcc.stakedBalanceVael, 25000 * 1_000_000, '@neal must have 25,000 VLR in savings vault');
+assert.strictEqual(zothStakedAcc.stakedBalanceVael, 15000 * 1_000_000, '@zoth must have 15,000 VLR in savings vault');
+
+// Register new citizen saver
+const alice = nodeReloaded.registerAccount({
+  handle: '@saver_alice',
+  displayName: 'Alice (Independent Researcher)',
+  initialGrantVlr: 2000.0
+});
+const aliceBalInitial = alice.balanceVael;
+assert.strictEqual(alice.stakedBalanceVael, 0);
+
+// Alice deposits 1,200 VLR into Zero-Lockup Savings Vault
+const depositRes = nodeReloaded.stakeDeposit({
+  handle: '@saver_alice',
+  amount: 1200.0,
+  validatorId: 'val-delta-zothos-local'
+});
+
+assert.strictEqual(depositRes.stakedAmountVlr, 1200.0);
+assert.strictEqual(depositRes.totalStakedVlr, 1200.0);
+assert.strictEqual(depositRes.depositBlock.type, 'STAKE_DEPOSIT');
+assert.strictEqual(depositRes.depositBlock.signatureValid, true);
+assert(depositRes.depositBlock.quorumCertificate, 'STAKE_DEPOSIT must receive 5-validator BFT quorum certificate');
+
+// Check Alice's balance deduction and stake allocation
+const aliceAfterDep = nodeReloaded.resolveAccount('@saver_alice');
+assert.strictEqual(aliceAfterDep.balanceVael, aliceBalInitial - 1200 * 1_000_000, 'Liquid balance must deduct 1,200 VLR');
+assert.strictEqual(aliceAfterDep.stakedBalanceVael, 1200 * 1_000_000, 'Staked balance must reflect 1,200 VLR');
+assert.strictEqual(aliceAfterDep.stakedValidatorId, 'val-delta-zothos-local');
+
+// Check real-time yield calculation
+const pendingYieldVael = nodeReloaded.calculateAccruedYieldVael(aliceAfterDep);
+assert(pendingYieldVael > 0, 'Yield must accrue deterministically');
+
+// Alice harvests accrued yield
+const aliceLiquidBeforeHarvest = aliceAfterDep.balanceVael;
+const harvestRes = nodeReloaded.harvestYield({ handle: '@saver_alice' });
+
+assert.strictEqual(harvestRes.harvestBlock.type, 'STAKE_HARVEST');
+assert.strictEqual(harvestRes.harvestBlock.signatureValid, true);
+assert(harvestRes.harvestBlock.quorumCertificate, 'STAKE_HARVEST must receive 5-validator BFT quorum certificate');
+assert(harvestRes.harvestedYieldVlr > 0, 'Harvested yield must be greater than 0');
+
+const aliceAfterHarvest = nodeReloaded.resolveAccount('@saver_alice');
+assert.strictEqual(aliceAfterHarvest.balanceVael, aliceLiquidBeforeHarvest + harvestRes.harvestedYieldVael, 'Liquid balance must be credited harvested yield');
+assert.strictEqual(aliceAfterHarvest.stakedBalanceVael, 1200 * 1_000_000, 'Principal stake must remain intact during harvest');
+
+// Partial instant unstake (500 VLR) with zero lockup penalty and $0 gas
+const aliceLiquidBeforeUnstake = aliceAfterHarvest.balanceVael;
+const withdrawRes1 = nodeReloaded.stakeWithdraw({
+  handle: '@saver_alice',
+  amount: 500.0
+});
+
+assert.strictEqual(withdrawRes1.withdrawnVlr, 500.0);
+assert.strictEqual(withdrawRes1.remainingStakedVlr, 700.0);
+assert.strictEqual(withdrawRes1.withdrawBlock.type, 'STAKE_WITHDRAW');
+assert.strictEqual(withdrawRes1.withdrawBlock.signatureValid, true);
+assert.strictEqual(withdrawRes1.withdrawBlock.data.gasFeeVlr, 0, 'Gas fee must be $0.00');
+assert.strictEqual(withdrawRes1.withdrawBlock.data.penaltyVlr, 0, 'Lockup penalty must be 0');
+
+const aliceAfterUnstake1 = nodeReloaded.resolveAccount('@saver_alice');
+assert.strictEqual(aliceAfterUnstake1.stakedBalanceVael, 700 * 1_000_000, 'Remaining stake must be 700 VLR');
+assert(aliceAfterUnstake1.balanceVael >= aliceLiquidBeforeUnstake + 500 * 1_000_000, 'Liquid balance must be refunded 500 VLR');
+
+// Full instant unstake (amount: 'ALL')
+const withdrawRes2 = nodeReloaded.stakeWithdraw({
+  handle: '@saver_alice',
+  amount: 'ALL'
+});
+
+assert.strictEqual(withdrawRes2.withdrawnVlr, 700.0);
+assert.strictEqual(withdrawRes2.remainingStakedVlr, 0.0);
+const aliceFinal = nodeReloaded.resolveAccount('@saver_alice');
+assert.strictEqual(aliceFinal.stakedBalanceVael, 0, 'Staked balance must be 0 after full unstake');
+assert(aliceFinal.balanceVael >= 2000 * 1_000_000, 'Alice must conserve original principal + earned yield');
+
+// Attempt withdrawal on 0 stake must fail
+assert.throws(() => {
+  nodeReloaded.stakeWithdraw({ handle: '@saver_alice', amount: 100 });
+}, /No active stake/, 'Unstaking with zero staked balance must fail');
+
+// Attempt harvest on 0 stake must fail
+assert.throws(() => {
+  nodeReloaded.harvestYield({ handle: '@saver_alice' });
+}, /No active stake/, 'Harvesting with zero staked balance must fail');
+
+// Staking overview helper check
+const overview = nodeReloaded.getStakingOverview('@neal');
+assert.strictEqual(overview.ok, true);
+assert.strictEqual(overview.apyPct, 8.5);
+assert.strictEqual(overview.userStake.handle, '@neal');
+assert.strictEqual(overview.userStake.stakedBalanceVlr, 25000.0);
+
 if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback & Offline Tap Vouchers tests PASSED!');
+console.log('✅ All Vaelor (VLR) Account-Lattice DAG, Ed25519, Invoices, Subscriptions, Bridge, 5-Validator Quorum, Guardian Recovery, Money Streaming, Split Cashback, Offline Tap Vouchers & PoUW Savings Vault (8.5% APY) tests PASSED!');

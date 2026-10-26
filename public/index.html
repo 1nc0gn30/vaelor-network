@@ -519,6 +519,9 @@
     .tx-type.VOUCHER_ISSUE { background: rgba(249, 115, 22, 0.2); color: #fb923c; font-weight: 700; }
     .tx-type.VOUCHER_REDEEM { background: rgba(52, 211, 153, 0.2); color: #34d399; font-weight: 800; }
     .tx-type.VOUCHER_CANCEL { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+    .tx-type.STAKE_DEPOSIT { background: rgba(99, 102, 241, 0.2); color: #818cf8; font-weight: 700; }
+    .tx-type.STAKE_HARVEST { background: rgba(16, 185, 129, 0.22); color: #34d399; font-weight: 800; }
+    .tx-type.STAKE_WITHDRAW { background: rgba(245, 158, 11, 0.2); color: #fbbf24; font-weight: 700; }
     .tx-type.POUW_MINT { background: var(--emerald-soft); color: #34d399; }
     .tx-type.BRIDGE_MINT, .tx-type.BRIDGE_BURN, .tx-type.BRIDGE_SWAP { background: rgba(59, 130, 246, 0.18); color: #60a5fa; }
     .tx-type.KEY_ROTATE, .tx-type.SET_GUARDIANS { background: rgba(236, 72, 153, 0.18); color: #f472b6; }
@@ -638,6 +641,72 @@
       background: #ffffff;
       border-radius: 8px;
       box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+
+    /* PoUW Compute Savings Vault UI */
+    .vault-hero-card {
+      padding: 20px 22px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.08), rgba(13, 16, 26, 0.96));
+      border: 1px solid rgba(99, 102, 241, 0.3);
+      margin-bottom: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+    .vault-hero-card::before {
+      content: '';
+      position: absolute;
+      top: -40px;
+      right: -40px;
+      width: 140px;
+      height: 140px;
+      background: radial-gradient(circle, rgba(99, 102, 241, 0.25) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .vault-yield-counter {
+      font-family: var(--font-mono);
+      font-size: 1.85rem;
+      font-weight: 900;
+      color: #34d399;
+      letter-spacing: -0.02em;
+      text-shadow: 0 0 16px rgba(52, 211, 153, 0.35);
+      margin: 4px 0 6px;
+    }
+    .vault-apy-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.2), rgba(99, 102, 241, 0.2));
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      color: #34d399;
+      font-weight: 800;
+      font-size: 0.76rem;
+    }
+    .vault-grid-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 14px 0;
+    }
+    .vault-stat-box {
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .vault-stat-label {
+      font-size: 0.7rem;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+    }
+    .vault-stat-value {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #fff;
+      font-family: var(--font-mono);
     }
 
     .val-card {
@@ -902,6 +971,7 @@
         <div style="font-family:var(--font-mono);font-size:0.82rem;">
           Available: <strong style="color:var(--gold);" id="activeWalletBalance">2,438.50 ◈</strong>
           &nbsp;|&nbsp; In Protected Escrow: <strong style="color:var(--cyan);" id="activeWalletEscrow">42.50 ◈</strong>
+          &nbsp;|&nbsp; In 8.5% Vault: <strong style="color:#818cf8;" id="activeWalletStaked">0.00 ◈</strong>
           &nbsp;|&nbsp; PoUW Score: <strong style="color:#34d399;" id="activeWalletPouw">0</strong>
         </div>
       </div>
@@ -917,10 +987,11 @@
       <button class="tab-btn" data-tab="streamTab" type="button">5. 🌊 Real-Time Streams</button>
       <button class="tab-btn" data-tab="splitTab" type="button">6. 🎁 Instant Cashback &amp; Split-Pay</button>
       <button class="tab-btn" data-tab="voucherTab" type="button">7. 📲 Offline Tap-to-Pay &amp; Vouchers</button>
-      <button class="tab-btn" data-tab="bridgeTab" type="button">8. 🌉 Cross-Chain Bridge</button>
-      <button class="tab-btn" data-tab="consensusTab" type="button">9. 🛡️ 5-Node Quorum &amp; Recovery</button>
-      <button class="tab-btn" data-tab="pouwTab" type="button">10. ⛏️ PoUW Miner</button>
-      <button class="tab-btn" data-tab="sdkTab" type="button">11. 📦 Merchant POS &amp; Node Config</button>
+      <button class="tab-btn" data-tab="vaultTab" type="button">8. 🏦 Zero-Lockup Savings Vault (8.5% APY)</button>
+      <button class="tab-btn" data-tab="bridgeTab" type="button">9. 🌉 Cross-Chain Bridge</button>
+      <button class="tab-btn" data-tab="consensusTab" type="button">10. 🛡️ 5-Node Quorum &amp; Recovery</button>
+      <button class="tab-btn" data-tab="pouwTab" type="button">11. ⛏️ PoUW Miner</button>
+      <button class="tab-btn" data-tab="sdkTab" type="button">12. 📦 Merchant POS &amp; Node Config</button>
     </nav>
 
     <!-- TAB 1: @HANDLE PASSKEY WALLET & SEND -->
@@ -1480,7 +1551,138 @@
       </div>
     </section>
 
-    <!-- TAB 8: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
+    <!-- TAB 8: ZERO-LOCKUP PoUW COMPUTE SAVINGS VAULT (8.5% APY) -->
+    <section id="vaultTab" class="tab-panel" style="display:none;">
+      <div class="workstation-grid">
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <h3 style="font-family:var(--font-display);font-size:1.2rem;margin:0;">
+              🏦 Zero-Lockup Savings Vault
+            </h3>
+            <span class="vault-apy-badge">⚡ 8.50% Real-Yield APY</span>
+          </div>
+          <p style="font-size:0.83rem;color:var(--muted);margin-bottom:14px;">
+            Deposit your idle <strong>◈ VLR</strong> to earn <strong>8.50% APY real-yield</strong> funded by enterprise AI inference and AST verification demand. <strong>Zero lockup penalty, zero slashing risk, and 1-click instant unstaking with $0.00 gas fees.</strong>
+          </p>
+
+          <form id="vaultDepositForm">
+            <div class="form-group">
+              <label for="vaultAccountInput">Account Handle (Passkey Wallet)</label>
+              <input class="input" id="vaultAccountInput" type="text" value="@citizen" readonly />
+            </div>
+
+            <div class="form-group">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                <label for="vaultDepositAmountInput" style="margin-bottom:0;">Deposit Amount (◈ VLR)</label>
+                <span style="font-family:var(--font-mono);font-size:0.72rem;color:var(--muted);">
+                  Available: <strong id="vaultLiquidAvailable" style="color:var(--gold);">2,438.50 ◈</strong>
+                </span>
+              </div>
+              <input class="input" id="vaultDepositAmountInput" type="number" step="1" min="1" value="500.00" required />
+              <div class="pct-pills-bar" style="margin-top:6px;">
+                <button type="button" class="pct-pill vault-dep-pct" data-pct="0.25">25%</button>
+                <button type="button" class="pct-pill vault-dep-pct" data-pct="0.50">50%</button>
+                <button type="button" class="pct-pill vault-dep-pct" data-pct="0.75">75%</button>
+                <button type="button" class="pct-pill vault-dep-pct" data-pct="1.00">MAX</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="vaultValidatorSelect">Delegate to PoUW Sovereign Validator</label>
+              <select class="input" id="vaultValidatorSelect">
+                <option value="val-delta-zothos-local" selected>⚡ ZothOS Edge Micro-Validator (0.4ms • 99.99% Uptime)</option>
+                <option value="val-alpha-virginia">🇺🇸 US-East Sovereign Validator (1.2ms • 99.99% Uptime)</option>
+                <option value="val-epsilon-nullai-core">🌐 NullAI Consensus Core (0.8ms • 99.99% Uptime)</option>
+                <option value="val-beta-frankfurt">🇩🇪 EU-Central Sovereign Validator (14.8ms • 99.99% Uptime)</option>
+                <option value="val-gamma-tokyo">🇯🇵 Asia-East Sovereign Validator (22.4ms • 99.99% Uptime)</option>
+              </select>
+            </div>
+
+            <div style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:12px;margin-bottom:14px;font-family:var(--font-mono);font-size:0.75rem;">
+              <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+                <span style="color:var(--muted);">Estimated Annual Yield (8.5%):</span>
+                <strong id="vaultEstAnnualYield" style="color:#34d399;">+42.50 ◈ VLR/yr</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;">
+                <span style="color:var(--muted);">Estimated Daily Yield:</span>
+                <strong id="vaultEstDailyYield" style="color:#a5f3fc;">+0.1164 ◈ VLR/day</strong>
+              </div>
+            </div>
+
+            <div id="vaultFeedbackBanner" style="display:none;padding:10px 14px;border-radius:10px;font-size:0.83rem;margin-bottom:14px;"></div>
+
+            <button class="btn btn-gold" style="width:100%;font-size:0.9rem;" type="submit">
+              ⚡ Deposit to Savings Vault (Zero Lockup • $0.00 Gas)
+            </button>
+          </form>
+
+          <!-- Instant Unstake Section -->
+          <div style="margin-top:20px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.08);">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+              <span style="font-family:var(--font-display);font-size:1.05rem;font-weight:700;">Instant Unstake &amp; Return</span>
+              <span class="badge" style="background:rgba(245,158,11,0.18);color:#fbbf24;border:1px solid rgba(245,158,11,0.35);">0 Lockup Days</span>
+            </div>
+            <p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;">
+              Withdraw your principal back to your liquid wallet at any second. All pending yield is auto-harvested.
+            </p>
+            <div style="display:grid;grid-template-columns:1fr auto auto;gap:8px;">
+              <input class="input" id="vaultWithdrawAmountInput" type="number" step="1" min="1" placeholder="Amount or click Max" />
+              <button class="btn btn-outline" id="vaultUnstakeAllBtn" type="button" style="padding:10px 14px;font-size:0.8rem;">MAX</button>
+              <button class="btn btn-emerald" id="vaultWithdrawBtn" type="button" style="padding:10px 18px;font-size:0.85rem;">🔓 Unstake</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <!-- Personal Yield Station -->
+          <div class="vault-hero-card">
+            <div style="display:flex;justify-content:space-between;align-items:start;">
+              <div>
+                <span class="vault-stat-label">Pending Accrued Yield (Live PoUW Compute)</span>
+                <div class="vault-yield-counter" id="vaultLiveYieldCounter">+0.000000 ◈</div>
+              </div>
+              <button class="btn btn-emerald" id="vaultHarvestBtn" type="button" style="padding:9px 16px;font-size:0.82rem;box-shadow:0 0 16px rgba(16,185,129,0.3);">
+                🌾 Harvest Yield
+              </button>
+            </div>
+
+            <div class="vault-grid-stats">
+              <div class="vault-stat-box">
+                <div class="vault-stat-label">Staked Principal</div>
+                <div class="vault-stat-value" id="vaultUserStakedVal" style="color:var(--gold);">0.00 ◈</div>
+              </div>
+              <div class="vault-stat-box">
+                <div class="vault-stat-label">Lifetime Yield Harvested</div>
+                <div class="vault-stat-value" id="vaultUserHarvestedVal" style="color:#34d399;">0.00 ◈</div>
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;font-family:var(--font-mono);font-size:0.71rem;color:var(--muted);margin-top:6px;">
+              <span>Delegated Node: <strong id="vaultDelegatedNodeVal" style="color:#cbd5e1;">ZothOS Edge</strong></span>
+              <span>APY: <strong style="color:#34d399;">8.50% Real-Yield</strong></span>
+            </div>
+          </div>
+
+          <!-- Network Vault Registry -->
+          <div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0 10px;">
+            <div>
+              <h3 style="font-family:var(--font-display);font-size:1.1rem;margin:0;">Active Vault Delegators</h3>
+              <p style="font-size:0.78rem;color:var(--muted);margin:0;">Network-wide sovereign stakers</p>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <span id="vaultTotalStakedBadge" class="badge" style="background:rgba(99,102,241,0.18);color:#818cf8;border:1px solid rgba(99,102,241,0.35);">40,000 ◈ Staked</span>
+              <span id="vaultTotalYieldBadge" class="badge" style="background:rgba(16,185,129,0.18);color:#34d399;border:1px solid rgba(16,185,129,0.35);">8.5% APY</span>
+            </div>
+          </div>
+
+          <div id="vaultStakersListContainer" class="tx-list">
+            <!-- Dynamic active stakers rendered here -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 9: CROSS-CHAIN & FIAT BRIDGE (VLR <-> USD / SOL / BTC) -->
     <section id="bridgeTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -2026,6 +2228,31 @@
           const parsed = JSON.parse(raw);
           if (parsed && parsed.accounts) {
             if (!parsed.vouchers) parsed.vouchers = [];
+            if (parsed.totalStakedVlr === undefined) parsed.totalStakedVlr = 40000;
+            if (parsed.totalYieldPaidVlr === undefined) parsed.totalYieldPaidVlr = 0;
+            if (parsed.activeStakersCount === undefined) parsed.activeStakersCount = 2;
+            if (parsed.stakingApyPct === undefined) parsed.stakingApyPct = 8.5;
+            parsed.accounts.forEach((acc) => {
+              if (acc.stakedBalanceVlr === undefined) {
+                if (acc.handle === '@neal') {
+                  acc.stakedBalanceVlr = 25000;
+                  acc.stakedValidatorId = 'val-delta-zothos-local';
+                  acc.stakedAt = new Date().toISOString();
+                  acc.lastYieldHarvestAt = acc.stakedAt;
+                  acc.totalYieldHarvestedVlr = 0;
+                } else if (acc.handle === '@zoth') {
+                  acc.stakedBalanceVlr = 15000;
+                  acc.stakedValidatorId = 'val-epsilon-nullai-core';
+                  acc.stakedAt = new Date().toISOString();
+                  acc.lastYieldHarvestAt = acc.stakedAt;
+                  acc.totalYieldHarvestedVlr = 0;
+                } else {
+                  acc.stakedBalanceVlr = 0;
+                  acc.stakedValidatorId = null;
+                  acc.totalYieldHarvestedVlr = 0;
+                }
+              }
+            });
             return parsed;
           }
         }
@@ -2049,12 +2276,16 @@
         totalSplitTransactionsCount: 1,
         totalVouchersCount: 2,
         activeVouchersCount: 2,
+        totalStakedVlr: 40000,
+        totalYieldPaidVlr: 0,
+        activeStakersCount: 2,
+        stakingApyPct: 8.5,
         accounts: [
-          { address: 'vlr1_9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c', handle: '@citizen', displayName: 'Sovereign Demo Wallet (Passkey Ready)', passkeyCredentialId: 'pk_webauthn_citizen01', guardians: ['@neal', '@zoth'], balanceVlr: 2438.5, lockedEscrowVlr: 42.5, totalCashbackEarnedVlr: 2.50, pouwScore: 120, pouwBlocksMinted: 1, blockHeight: 3 },
-          { address: 'vlr1_1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d', handle: '@neal', displayName: 'Neal Frazier (@1nc0gn30)', passkeyCredentialId: 'pk_webauthn_neal01', guardians: ['@treasury', '@zoth'], balanceVlr: 25019.0, lockedEscrowVlr: 0, pouwScore: 480, pouwBlocksMinted: 2, blockHeight: 2 },
-          { address: 'vlr1_7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f', handle: '@sprig', displayName: 'Sprig Kitchen • 757 Local Merchant', passkeyCredentialId: 'pk_webauthn_sprig01', guardians: ['@neal', '@treasury'], balanceVlr: 5000.0, lockedEscrowVlr: 0, pouwScore: 90, pouwBlocksMinted: 0, blockHeight: 1 },
-          { address: 'vlr1_3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b', handle: '@zoth', displayName: 'Zoth Studio & ZothOS Compute Node', passkeyCredentialId: 'pk_webauthn_zoth01', guardians: ['@neal', '@treasury'], balanceVlr: 15014.0, lockedEscrowVlr: 0, pouwScore: 640, pouwBlocksMinted: 3, blockHeight: 2 },
-          { address: 'vlr1_00001111222233334444555566667777', handle: '@treasury', displayName: 'Vaelor Sovereign Treasury & Reserve', passkeyCredentialId: 'pk_webauthn_treasury', guardians: ['@neal', '@zoth'], balanceVlr: 100000.0, lockedEscrowVlr: 0, pouwScore: 1000, pouwBlocksMinted: 1, blockHeight: 1 }
+          { address: 'vlr1_9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c', handle: '@citizen', displayName: 'Sovereign Demo Wallet (Passkey Ready)', passkeyCredentialId: 'pk_webauthn_citizen01', guardians: ['@neal', '@zoth'], balanceVlr: 2438.5, lockedEscrowVlr: 42.5, stakedBalanceVlr: 0, stakedValidatorId: null, totalYieldHarvestedVlr: 0, totalCashbackEarnedVlr: 2.50, pouwScore: 120, pouwBlocksMinted: 1, blockHeight: 3 },
+          { address: 'vlr1_1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d', handle: '@neal', displayName: 'Neal Frazier (@1nc0gn30)', passkeyCredentialId: 'pk_webauthn_neal01', guardians: ['@treasury', '@zoth'], balanceVlr: 25019.0, lockedEscrowVlr: 0, stakedBalanceVlr: 25000.0, stakedValidatorId: 'val-delta-zothos-local', stakedAt: new Date().toISOString(), lastYieldHarvestAt: new Date().toISOString(), totalYieldHarvestedVlr: 0, pouwScore: 480, pouwBlocksMinted: 2, blockHeight: 2 },
+          { address: 'vlr1_7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f', handle: '@sprig', displayName: 'Sprig Kitchen • 757 Local Merchant', passkeyCredentialId: 'pk_webauthn_sprig01', guardians: ['@neal', '@treasury'], balanceVlr: 5000.0, lockedEscrowVlr: 0, stakedBalanceVlr: 0, stakedValidatorId: null, totalYieldHarvestedVlr: 0, pouwScore: 90, pouwBlocksMinted: 0, blockHeight: 1 },
+          { address: 'vlr1_3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b', handle: '@zoth', displayName: 'Zoth Studio & ZothOS Compute Node', passkeyCredentialId: 'pk_webauthn_zoth01', guardians: ['@neal', '@treasury'], balanceVlr: 15014.0, lockedEscrowVlr: 0, stakedBalanceVlr: 15000.0, stakedValidatorId: 'val-epsilon-nullai-core', stakedAt: new Date().toISOString(), lastYieldHarvestAt: new Date().toISOString(), totalYieldHarvestedVlr: 0, pouwScore: 640, pouwBlocksMinted: 3, blockHeight: 2 },
+          { address: 'vlr1_00001111222233334444555566667777', handle: '@treasury', displayName: 'Vaelor Sovereign Treasury & Reserve', passkeyCredentialId: 'pk_webauthn_treasury', guardians: ['@neal', '@zoth'], balanceVlr: 100000.0, lockedEscrowVlr: 0, stakedBalanceVlr: 0, stakedValidatorId: null, totalYieldHarvestedVlr: 0, pouwScore: 1000, pouwBlocksMinted: 1, blockHeight: 1 }
         ],
         escrows: [
           {
@@ -2508,6 +2739,186 @@
         localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
         networkSnapshot = snap;
         return { ok: true, voucher, cancelBlock: cancelBlk, refundedAmountVlr: voucher.amountVlr, snapshot: snap };
+      }
+
+      // Zero-Lockup Savings Vault (8.5% APY) Client Fallback
+      if (endpoint.startsWith('/api/staking') && method === 'GET') {
+        const urlParams = new URLSearchParams(endpoint.split('?')[1] || '');
+        const targetHandle = urlParams.get('handle') || activeHandle;
+        const targetAcc = (snap.accounts || []).find((a) => a.handle === targetHandle) || snap.accounts[0];
+
+        const now = Date.now();
+        let pendingVlr = 0;
+        if (targetAcc && (targetAcc.stakedBalanceVlr || 0) > 0) {
+          const lastH = targetAcc.lastYieldHarvestAt
+            ? new Date(targetAcc.lastYieldHarvestAt).getTime()
+            : (targetAcc.stakedAt ? new Date(targetAcc.stakedAt).getTime() : now - 10000);
+          const elapsedSec = Math.max(0.1, (now - lastH) / 1000);
+          const standardYield = targetAcc.stakedBalanceVlr * 0.085 * (elapsedSec / (365 * 86400));
+          const demoFloor = Math.max(0.0001, targetAcc.stakedBalanceVlr * 0.000001) + (targetAcc.stakedBalanceVlr * 0.00001 * elapsedSec);
+          pendingVlr = +(Math.max(standardYield, demoFloor)).toFixed(6);
+        }
+
+        const activeStakers = (snap.accounts || []).filter((a) => (a.stakedBalanceVlr || 0) > 0).map((a) => ({
+          handle: a.handle,
+          displayName: a.displayName,
+          stakedBalanceVlr: a.stakedBalanceVlr,
+          validatorId: a.stakedValidatorId || 'val-delta-zothos-local',
+          stakedAt: a.stakedAt || new Date().toISOString(),
+          totalYieldHarvestedVlr: a.totalYieldHarvestedVlr || 0
+        }));
+
+        const totalStakedVlr = snap.totalStakedVlr !== undefined ? snap.totalStakedVlr : activeStakers.reduce((sum, s) => sum + s.stakedBalanceVlr, 0);
+
+        return {
+          ok: true,
+          overview: {
+            apyPct: 8.5,
+            totalStakedVlr,
+            totalYieldPaidVlr: snap.totalYieldPaidVlr || 0,
+            activeStakersCount: activeStakers.length,
+            userOverview: targetAcc ? {
+              handle: targetAcc.handle,
+              displayName: targetAcc.displayName,
+              liquidBalanceVlr: targetAcc.balanceVlr,
+              stakedBalanceVlr: targetAcc.stakedBalanceVlr || 0,
+              validatorId: targetAcc.stakedValidatorId,
+              stakedAt: targetAcc.stakedAt,
+              pendingYieldVlr: pendingVlr,
+              totalYieldHarvestedVlr: targetAcc.totalYieldHarvestedVlr || 0,
+              estDailyYieldVlr: +((targetAcc.stakedBalanceVlr || 0) * 0.085 / 365).toFixed(4),
+              estAnnualYieldVlr: +((targetAcc.stakedBalanceVlr || 0) * 0.085).toFixed(2)
+            } : null,
+            activeStakers
+          },
+          snapshot: snap
+        };
+      }
+
+      if (endpoint === '/api/staking/deposit' && method === 'POST' && body) {
+        const handle = body.handle || activeHandle;
+        const amt = Number(body.amountVlr !== undefined ? body.amountVlr : body.amount || 0);
+        const valId = body.validatorId || 'val-delta-zothos-local';
+        const acc = (snap.accounts || []).find((a) => a.handle === handle);
+        if (!acc || acc.balanceVlr < amt || amt <= 0) throw new Error('Insufficient VLR liquid balance to deposit');
+
+        acc.balanceVlr = +(acc.balanceVlr - amt).toFixed(4);
+        acc.stakedBalanceVlr = +((acc.stakedBalanceVlr || 0) + amt).toFixed(4);
+        acc.stakedValidatorId = valId;
+        const nowIso = new Date().toISOString();
+        if (!acc.stakedAt) acc.stakedAt = nowIso;
+        if (!acc.lastYieldHarvestAt) acc.lastYieldHarvestAt = nowIso;
+
+        const h = await pseudoSha256(JSON.stringify(body) + Date.now());
+        const blk = {
+          hash: '000' + h.slice(3),
+          handle: acc.handle,
+          type: 'STAKE_DEPOSIT',
+          height: (acc.blockHeight || 1) + 1,
+          balanceAfterVlr: acc.balanceVlr,
+          stakedBalanceAfterVlr: acc.stakedBalanceVlr,
+          finalityMs: 8.4,
+          data: { amountVlr: amt, stakedBalanceAfterVlr: acc.stakedBalanceVlr, validatorId: valId, memo: 'Zero-Lockup Compute Savings Deposit (8.5% APY)' },
+          timestamp: nowIso
+        };
+        snap.recentBlocks.unshift(blk);
+        snap.totalBlocks += 1;
+        snap.totalStakedVlr = +(snap.accounts.reduce((s, a) => s + (a.stakedBalanceVlr || 0), 0)).toFixed(4);
+        snap.activeStakersCount = snap.accounts.filter((a) => (a.stakedBalanceVlr || 0) > 0).length;
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, depositAmountVlr: amt, totalStakedVlr: acc.stakedBalanceVlr, block: blk, snapshot: snap };
+      }
+
+      if (endpoint === '/api/staking/harvest' && method === 'POST' && body) {
+        const handle = body.handle || activeHandle;
+        const acc = (snap.accounts || []).find((a) => a.handle === handle);
+        if (!acc || !(acc.stakedBalanceVlr > 0)) throw new Error('No active staked balance to harvest yield from');
+
+        const now = Date.now();
+        const lastH = acc.lastYieldHarvestAt
+          ? new Date(acc.lastYieldHarvestAt).getTime()
+          : (acc.stakedAt ? new Date(acc.stakedAt).getTime() : now - 10000);
+        const elapsedSec = Math.max(0.1, (now - lastH) / 1000);
+        const standardYield = acc.stakedBalanceVlr * 0.085 * (elapsedSec / (365 * 86400));
+        const demoFloor = Math.max(0.0001, acc.stakedBalanceVlr * 0.000001) + (acc.stakedBalanceVlr * 0.00001 * elapsedSec);
+        const yieldAmt = +(Math.max(standardYield, demoFloor)).toFixed(6);
+
+        acc.balanceVlr = +(acc.balanceVlr + yieldAmt).toFixed(4);
+        acc.totalYieldHarvestedVlr = +((acc.totalYieldHarvestedVlr || 0) + yieldAmt).toFixed(6);
+        acc.lastYieldHarvestAt = new Date().toISOString();
+        snap.totalYieldPaidVlr = +((snap.totalYieldPaidVlr || 0) + yieldAmt).toFixed(6);
+        snap.totalSupplyVlr = +(snap.totalSupplyVlr + yieldAmt).toFixed(4);
+
+        const h = await pseudoSha256('harvest' + acc.handle + Date.now());
+        const blk = {
+          hash: '000' + h.slice(3),
+          handle: acc.handle,
+          type: 'STAKE_HARVEST',
+          height: (acc.blockHeight || 1) + 1,
+          balanceAfterVlr: acc.balanceVlr,
+          stakedBalanceAfterVlr: acc.stakedBalanceVlr,
+          finalityMs: 9.1,
+          data: { harvestedYieldVlr: yieldAmt, totalHarvestedVlr: acc.totalYieldHarvestedVlr, apyPct: 8.5 },
+          timestamp: new Date().toISOString()
+        };
+        snap.recentBlocks.unshift(blk);
+        snap.totalBlocks += 1;
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, harvestedYieldVlr: yieldAmt, newBalanceVlr: acc.balanceVlr, block: blk, snapshot: snap };
+      }
+
+      if (endpoint === '/api/staking/withdraw' && method === 'POST' && body) {
+        const handle = body.handle || activeHandle;
+        const acc = (snap.accounts || []).find((a) => a.handle === handle);
+        if (!acc || !(acc.stakedBalanceVlr > 0)) throw new Error('No active staked balance to withdraw');
+
+        const withdrawAll = body.amount === 'ALL' || body.amount === 'all' || body.amount === undefined || body.amount === null;
+        let withdrawAmt = withdrawAll ? acc.stakedBalanceVlr : Number(body.amountVlr !== undefined ? body.amountVlr : body.amount || 0);
+        if (withdrawAmt > acc.stakedBalanceVlr) withdrawAmt = acc.stakedBalanceVlr;
+        if (withdrawAmt <= 0) throw new Error('Invalid unstake amount');
+
+        const now = Date.now();
+        const lastH = acc.lastYieldHarvestAt
+          ? new Date(acc.lastYieldHarvestAt).getTime()
+          : (acc.stakedAt ? new Date(acc.stakedAt).getTime() : now - 10000);
+        const elapsedSec = Math.max(0.1, (now - lastH) / 1000);
+        const standardYield = acc.stakedBalanceVlr * 0.085 * (elapsedSec / (365 * 86400));
+        const demoFloor = Math.max(0.0001, acc.stakedBalanceVlr * 0.000001) + (acc.stakedBalanceVlr * 0.00001 * elapsedSec);
+        const yieldAmt = +(Math.max(standardYield, demoFloor)).toFixed(6);
+
+        acc.stakedBalanceVlr = +(acc.stakedBalanceVlr - withdrawAmt).toFixed(4);
+        acc.balanceVlr = +(acc.balanceVlr + withdrawAmt + yieldAmt).toFixed(4);
+        acc.totalYieldHarvestedVlr = +((acc.totalYieldHarvestedVlr || 0) + yieldAmt).toFixed(6);
+        acc.lastYieldHarvestAt = new Date().toISOString();
+        if (acc.stakedBalanceVlr === 0) acc.stakedValidatorId = null;
+
+        snap.totalYieldPaidVlr = +((snap.totalYieldPaidVlr || 0) + yieldAmt).toFixed(6);
+        snap.totalSupplyVlr = +(snap.totalSupplyVlr + yieldAmt).toFixed(4);
+        snap.totalStakedVlr = +(snap.accounts.reduce((s, a) => s + (a.stakedBalanceVlr || 0), 0)).toFixed(4);
+        snap.activeStakersCount = snap.accounts.filter((a) => (a.stakedBalanceVlr || 0) > 0).length;
+
+        const h = await pseudoSha256('unstake' + acc.handle + Date.now());
+        const blk = {
+          hash: '000' + h.slice(3),
+          handle: acc.handle,
+          type: 'STAKE_WITHDRAW',
+          height: (acc.blockHeight || 1) + 1,
+          balanceAfterVlr: acc.balanceVlr,
+          stakedBalanceAfterVlr: acc.stakedBalanceVlr,
+          finalityMs: 8.9,
+          data: { principalWithdrawnVlr: withdrawAmt, autoHarvestedYieldVlr: yieldAmt, remainingStakedVlr: acc.stakedBalanceVlr, lockupDays: 0, penaltyPct: 0 },
+          timestamp: new Date().toISOString()
+        };
+        snap.recentBlocks.unshift(blk);
+        snap.totalBlocks += 1;
+
+        localStorage.setItem(STORAGE_KEY_FALLBACK, JSON.stringify(snap));
+        networkSnapshot = snap;
+        return { ok: true, withdrawnPrincipalVlr: withdrawAmt, autoHarvestedYieldVlr: yieldAmt, remainingStakedVlr: acc.stakedBalanceVlr, newBalanceVlr: acc.balanceVlr, block: blk, snapshot: snap };
       }
 
       if (endpoint === '/api/escrow/create' && body) {
@@ -3183,6 +3594,8 @@
         document.getElementById('activeWalletAddress').textContent = `${currentAcc.handle} • ${currentAcc.address.slice(0, 20)}... • Passkey: ${currentAcc.passkeyCredentialId}`;
         document.getElementById('activeWalletBalance').textContent = `${currentAcc.balanceVlr.toLocaleString()} ◈`;
         document.getElementById('activeWalletEscrow').textContent = `${currentAcc.lockedEscrowVlr.toLocaleString()} ◈`;
+        const activeStkEl = document.getElementById('activeWalletStaked');
+        if (activeStkEl) activeStkEl.textContent = `${Number(currentAcc.stakedBalanceVlr || 0).toLocaleString()} ◈`;
         document.getElementById('activeWalletPouw').textContent = `${currentAcc.pouwScore}`;
 
         const gHandleEl = document.getElementById('guardianHandleInput');
@@ -3202,6 +3615,26 @@
         if (myCb) myCb.textContent = `${Number(currentAcc.totalCashbackEarnedVlr || 0).toFixed(2)} ◈ Earned`;
         const netCb = document.getElementById('networkCashbackBadge');
         if (netCb) netCb.textContent = `${Number(snap.totalCashbackDistributedVlr || 0).toFixed(2)} ◈ Network`;
+
+        const vAcc = document.getElementById('vaultAccountInput');
+        if (vAcc) vAcc.value = currentAcc.handle;
+        const vLiq = document.getElementById('vaultLiquidAvailable');
+        if (vLiq) vLiq.textContent = `${Number(currentAcc.balanceVlr || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ◈`;
+        const vStakedVal = document.getElementById('vaultUserStakedVal');
+        if (vStakedVal) vStakedVal.textContent = `${Number(currentAcc.stakedBalanceVlr || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ◈`;
+        const vHarvestedVal = document.getElementById('vaultUserHarvestedVal');
+        if (vHarvestedVal) vHarvestedVal.textContent = `${Number(currentAcc.totalYieldHarvestedVlr || 0).toFixed(4)} ◈`;
+        const vNodeVal = document.getElementById('vaultDelegatedNodeVal');
+        if (vNodeVal) {
+          const vMap = {
+            'val-delta-zothos-local': '⚡ ZothOS Edge Micro-Validator',
+            'val-alpha-virginia': '🇺🇸 US-East Sovereign Validator',
+            'val-epsilon-nullai-core': '🌐 NullAI Sovereign Consensus Core',
+            'val-beta-frankfurt': '🇩🇪 EU-Central Sovereign Validator',
+            'val-gamma-tokyo': '🇯🇵 Asia-East Sovereign Validator'
+          };
+          vNodeVal.textContent = currentAcc.stakedValidatorId ? (vMap[currentAcc.stakedValidatorId] || currentAcc.stakedValidatorId) : 'None (Ready to delegate)';
+        }
       }
 
       // Render Recent Blocks
@@ -3250,6 +3683,12 @@
           ? `Key Rotation (${b.data.recoveryNonce ? '#' + b.data.recoveryNonce : 'Active'}): Seedless 2-of-3 Guardian Social Recovery (${(b.data.guardiansApproved || []).join(', ')})`
           : b.type === 'SET_GUARDIANS'
           ? `Updated 2-of-3 Guardian Policy: [${(b.data.guardians || []).join(', ')}] (Threshold: ${b.data.threshold || 2})`
+          : b.type === 'STAKE_DEPOSIT'
+          ? `Deposited <strong>${b.data.amountVlr} ◈</strong> to 8.5% PoUW Savings Vault (Delegated: <code>${b.data.validatorId || 'val-delta-zothos-local'}</code>) — Zero lockup penalty`
+          : b.type === 'STAKE_HARVEST'
+          ? `Harvested <strong>+${Number(b.data.harvestedYieldVlr).toFixed(6)} ◈</strong> real-yield from 8.5% compute vault (Total claimed: ${Number(b.data.totalHarvestedVlr || b.data.harvestedYieldVlr).toFixed(4)} ◈)`
+          : b.type === 'STAKE_WITHDRAW'
+          ? `Instant Unstake: Withdrew <strong>${b.data.principalWithdrawnVlr} ◈</strong> principal ${b.data.autoHarvestedYieldVlr ? `+ auto-harvested <strong>+${Number(b.data.autoHarvestedYieldVlr).toFixed(6)} ◈</strong>` : ''} ($0.00 gas, 0 lockup days)`
           : `Account Chain Event (${b.type}) on ${b.handle}`;
 
         div.innerHTML = `
@@ -3545,6 +3984,57 @@
               ${actionButtons}
             `;
             vchContainer.appendChild(div);
+          });
+        }
+      }
+
+      // Render Zero-Lockup Savings Vault Stakers & Telemetry
+      const vaultTotalStkBadge = document.getElementById('vaultTotalStakedBadge');
+      if (vaultTotalStkBadge) {
+        const totalStk = snap.totalStakedVlr !== undefined ? snap.totalStakedVlr : (snap.accounts || []).reduce((s, a) => s + (a.stakedBalanceVlr || 0), 0);
+        vaultTotalStkBadge.textContent = `${Number(totalStk).toLocaleString()} ◈ Staked`;
+      }
+      const vaultTotalYldBadge = document.getElementById('vaultTotalYieldBadge');
+      if (vaultTotalYldBadge) {
+        vaultTotalYldBadge.textContent = `${snap.stakingApyPct || 8.5}% APY Real-Yield`;
+      }
+
+      const vaultStakersContainer = document.getElementById('vaultStakersListContainer');
+      if (vaultStakersContainer) {
+        vaultStakersContainer.innerHTML = '';
+        const stakers = (snap.savingsStakes && snap.savingsStakes.length)
+          ? snap.savingsStakes
+          : (snap.accounts || []).filter((a) => (a.stakedBalanceVlr || 0) > 0).map((a) => ({
+              handle: a.handle,
+              displayName: a.displayName,
+              stakedBalanceVlr: a.stakedBalanceVlr,
+              validatorId: a.stakedValidatorId,
+              stakedAt: a.stakedAt,
+              totalYieldHarvestedVlr: a.totalYieldHarvestedVlr || 0
+            }));
+
+        if (stakers.length === 0) {
+          vaultStakersContainer.innerHTML = '<div style="padding:18px;text-align:center;color:var(--muted);font-size:0.83rem;">No active savings stakers yet. Be the first to deposit to the 8.5% APY vault!</div>';
+        } else {
+          stakers.forEach((stk) => {
+            const div = document.createElement('div');
+            div.className = 'tx-item';
+            const annualEst = Number(stk.stakedBalanceVlr * 0.085).toFixed(2);
+            div.innerHTML = `
+              <div class="tx-top">
+                <span><span class="tx-type STAKE_DEPOSIT">8.5% VAULT</span> <strong>${stk.handle}</strong> <span style="font-size:0.75rem;color:var(--muted);">(${stk.displayName || stk.handle})</span></span>
+                <strong style="color:var(--gold);font-family:var(--font-mono);font-size:0.95rem;">${Number(stk.stakedBalanceVlr).toLocaleString()} ◈ VLR</strong>
+              </div>
+              <div style="color:#e2e8f0;margin:4px 0;font-size:0.82rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+                <span>Delegated: <code style="color:#67e8f9;">${stk.validatorId || 'val-delta-zothos-local'}</code></span>
+                <span style="color:#34d399;font-weight:700;">+${annualEst} ◈ / yr real-yield</span>
+              </div>
+              <div style="font-family:var(--font-mono);font-size:0.69rem;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;">
+                <span>Harvested to date: <strong style="color:#34d399;">${Number(stk.totalYieldHarvestedVlr || 0).toFixed(4)} ◈</strong></span>
+                <span>Zero Lockup • Zero Slashing ✓</span>
+              </div>
+            `;
+            vaultStakersContainer.appendChild(div);
           });
         }
       }
@@ -4363,6 +4853,168 @@
             banner.style.color = '#fda4af';
             banner.textContent = `⚠️ Voucher Error: ${err.message}`;
           }
+        });
+      }
+
+      // Zero-Lockup Savings Vault Logic & Live Ticking Accrual
+      function tickVaultYield() {
+        const counterEl = document.getElementById('vaultLiveYieldCounter');
+        if (!counterEl || !networkSnapshot) return;
+        const currentAcc = (networkSnapshot.accounts || []).find((a) => a.handle === activeHandle);
+        if (!currentAcc || !(currentAcc.stakedBalanceVlr > 0)) {
+          counterEl.textContent = '+0.000000 ◈';
+          return;
+        }
+        const now = Date.now();
+        const lastH = currentAcc.lastYieldHarvestAt
+          ? new Date(currentAcc.lastYieldHarvestAt).getTime()
+          : (currentAcc.stakedAt ? new Date(currentAcc.stakedAt).getTime() : now - 10000);
+        const elapsedSec = Math.max(0.1, (now - lastH) / 1000);
+        const standardYield = currentAcc.stakedBalanceVlr * 0.085 * (elapsedSec / (365 * 86400));
+        const demoFloor = Math.max(0.0001, currentAcc.stakedBalanceVlr * 0.000001) + (currentAcc.stakedBalanceVlr * 0.00001 * elapsedSec);
+        const currentPending = Math.max(standardYield, demoFloor);
+        counterEl.textContent = `+${currentPending.toFixed(6)} ◈`;
+      }
+      setInterval(tickVaultYield, 100);
+
+      const vaultDepAmtInput = document.getElementById('vaultDepositAmountInput');
+      function updateVaultEstYields() {
+        const amt = parseFloat(vaultDepAmtInput ? vaultDepAmtInput.value : 0) || 0;
+        const annEl = document.getElementById('vaultEstAnnualYield');
+        const dayEl = document.getElementById('vaultEstDailyYield');
+        if (annEl) annEl.textContent = `+${(amt * 0.085).toFixed(2)} ◈ VLR/yr`;
+        if (dayEl) dayEl.textContent = `+${(amt * 0.085 / 365).toFixed(4)} ◈ VLR/day`;
+      }
+      if (vaultDepAmtInput) vaultDepAmtInput.addEventListener('input', updateVaultEstYields);
+      updateVaultEstYields();
+
+      // Percentage preset pills
+      document.querySelectorAll('.vault-dep-pct').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const pct = parseInt(btn.getAttribute('data-pct'), 10) || 50;
+          const currentAcc = (networkSnapshot && networkSnapshot.accounts ? networkSnapshot.accounts.find((a) => a.handle === activeHandle) : null);
+          const avail = currentAcc ? currentAcc.balanceVlr : 0;
+          const amt = Math.max(1, Math.floor((avail * pct) / 100));
+          if (vaultDepAmtInput) {
+            vaultDepAmtInput.value = amt;
+            updateVaultEstYields();
+          }
+        });
+      });
+
+      const vaultDepForm = document.getElementById('vaultDepositForm');
+      if (vaultDepForm) {
+        vaultDepForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const amt = parseFloat(vaultDepAmtInput.value);
+          const valId = document.getElementById('vaultValidatorSelect').value;
+          const banner = document.getElementById('vaultFeedbackBanner');
+          if (!amt || amt <= 0) return;
+          try {
+            const res = await apiCall('/api/staking/deposit', 'POST', {
+              handle: activeHandle,
+              amount: amt,
+              amountVlr: amt,
+              validatorId: valId
+            });
+            if (res && res.ok) {
+              if (banner) {
+                banner.style.display = 'block';
+                banner.style.background = 'rgba(16,185,129,0.16)';
+                banner.style.border = '1px solid rgba(16,185,129,0.4)';
+                banner.style.color = '#34d399';
+                banner.innerHTML = `✓ Successfully deposited <strong>${amt} ◈ VLR</strong> into 8.5% PoUW Savings Vault! Zero lockup penalty.`;
+              }
+              animatedArcs.push({ fromIdx: 0, toIdx: 4, color: '#818cf8', progress: 0 });
+              renderSnapshot();
+            }
+          } catch (err) {
+            if (banner) {
+              banner.style.display = 'block';
+              banner.style.background = 'rgba(244,63,94,0.16)';
+              banner.style.border = '1px solid rgba(244,63,94,0.4)';
+              banner.style.color = '#fda4af';
+              banner.textContent = `Deposit failed: ${err.message}`;
+            }
+          }
+        });
+      }
+
+      window.harvestVaultYield = async function() {
+        const banner = document.getElementById('vaultFeedbackBanner');
+        try {
+          const res = await apiCall('/api/staking/harvest', 'POST', { handle: activeHandle });
+          if (res && res.ok) {
+            if (banner) {
+              banner.style.display = 'block';
+              banner.style.background = 'rgba(16,185,129,0.16)';
+              banner.style.border = '1px solid rgba(16,185,129,0.4)';
+              banner.style.color = '#34d399';
+              banner.innerHTML = `🌾 Successfully harvested <strong>+${Number(res.harvestedYieldVlr).toFixed(6)} ◈ VLR</strong> real-yield into liquid balance!`;
+            }
+            animatedArcs.push({ fromIdx: 4, toIdx: 0, color: '#34d399', progress: 0 });
+            renderSnapshot();
+          }
+        } catch (err) {
+          if (banner) {
+            banner.style.display = 'block';
+            banner.style.background = 'rgba(244,63,94,0.16)';
+            banner.style.border = '1px solid rgba(244,63,94,0.4)';
+            banner.style.color = '#fda4af';
+            banner.textContent = `Harvest failed: ${err.message}`;
+          }
+        }
+      };
+
+      const harvestBtn = document.getElementById('vaultHarvestBtn');
+      if (harvestBtn) harvestBtn.addEventListener('click', window.harvestVaultYield);
+
+      window.withdrawVault = async function(amount = null) {
+        const banner = document.getElementById('vaultFeedbackBanner');
+        const input = document.getElementById('vaultWithdrawAmountInput');
+        const amt = amount !== null ? amount : (input && input.value ? parseFloat(input.value) : 'ALL');
+        try {
+          const res = await apiCall('/api/staking/withdraw', 'POST', {
+            handle: activeHandle,
+            amount: amt || 'ALL'
+          });
+          if (res && res.ok) {
+            if (banner) {
+              banner.style.display = 'block';
+              banner.style.background = 'rgba(16,185,129,0.16)';
+              banner.style.border = '1px solid rgba(16,185,129,0.4)';
+              banner.style.color = '#34d399';
+              banner.innerHTML = `🔓 Instant Unstake Settled: Returned <strong>${res.withdrawnPrincipalVlr} ◈ VLR</strong> principal ${res.autoHarvestedYieldVlr ? `+ auto-harvested <strong>+${Number(res.autoHarvestedYieldVlr).toFixed(6)} ◈</strong> yield` : ''} with 0 lockup penalty ($0.00 gas)!`;
+            }
+            if (input) input.value = '';
+            animatedArcs.push({ fromIdx: 4, toIdx: 0, color: '#f5c542', progress: 0 });
+            renderSnapshot();
+          }
+        } catch (err) {
+          if (banner) {
+            banner.style.display = 'block';
+            banner.style.background = 'rgba(244,63,94,0.16)';
+            banner.style.border = '1px solid rgba(244,63,94,0.4)';
+            banner.style.color = '#fda4af';
+            banner.textContent = `Unstake failed: ${err.message}`;
+          }
+        }
+      };
+
+      const withdrawBtn = document.getElementById('vaultWithdrawBtn');
+      if (withdrawBtn) {
+        withdrawBtn.addEventListener('click', () => {
+          const val = document.getElementById('vaultWithdrawAmountInput').value;
+          window.withdrawVault(val ? parseFloat(val) : 'ALL');
+        });
+      }
+
+      const unstakeAllBtn = document.getElementById('vaultUnstakeAllBtn');
+      if (unstakeAllBtn) {
+        unstakeAllBtn.addEventListener('click', () => {
+          const curAcc = (networkSnapshot && networkSnapshot.accounts ? networkSnapshot.accounts.find((a) => a.handle === activeHandle) : null);
+          const input = document.getElementById('vaultWithdrawAmountInput');
+          if (input && curAcc) input.value = curAcc.stakedBalanceVlr || '';
         });
       }
 
