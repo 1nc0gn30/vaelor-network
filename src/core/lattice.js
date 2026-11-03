@@ -5,7 +5,7 @@
  * Consensus: Asynchronous Account-Lattice DAG + Proof-of-Useful-Work (PoUW)
  * Gas Fees: $0.00 (Feeless forever; protected by sub-25ms SHA-256 micro-stamp)
  *
- * Engineered by Neal Frazier Tech (@1nc0gn30) • NullAI Platform
+ * Engineered by 1nc0gn30 (@1nc0gn30) • NullAI Platform
  */
 
 const crypto = require('crypto');
@@ -155,7 +155,7 @@ class VaelorLatticeNode {
       totalBridgeVolumeUsd: 0,
       totalCashbackDistributedVael: 0,
       totalSplitTransactionsCount: 0,
-      handles: {},        // "@neal" -> address
+      handles: {},        // "@1nc0gn30" -> address
       accounts: {},       // address -> { address, handle, publicKeyHex, privateKeyHex (for local demo accounts), passkeyCredentialId, guardians, balanceVael, lockedEscrowVael, pouwScore, chain: [] }
       escrows: {},        // escrowId -> { id, buyerAddress, buyerHandle, merchantAddress, merchantHandle, amountVael, memo, protectionHours, createdAt, expiresAt, status, deliveryProofHash, settledAt, settlementTxHash }
       invoices: {},       // invoiceId -> { id, merchantAddress, merchantHandle, amountVlr, amountVael, memo, protectionHours, status, createdAt, expiresAt, ... }
@@ -313,7 +313,7 @@ class VaelorLatticeNode {
                 merchant: '@zoth',
                 amountCapVlr: 19.0,
                 period: 'MONTHLY',
-                memo: 'Zoth Studio Pro ($19/mo Sovereign AI Suite)'
+                memo: 'Zoth Studio Pro ($0/mo Sovereign AI Suite)'
               });
             } catch (e) {}
           }
@@ -327,7 +327,7 @@ class VaelorLatticeNode {
           if (Object.keys(this.state.streams).length === 0) {
             try {
               this.createStream({
-                sender: '@neal',
+                sender: '@1nc0gn30',
                 recipient: '@zoth',
                 totalAmount: 3600,
                 durationSeconds: 3600,
@@ -360,7 +360,7 @@ class VaelorLatticeNode {
           if (Object.keys(this.state.vouchers).length === 0) {
             try {
               this.issueVoucher({
-                issuer: '@neal',
+                issuer: '@1nc0gn30',
                 amount: 50.0,
                 claimSecret: '7570',
                 memo: 'Coffee & Pastry Tap-to-Pay Check #757-01'
@@ -383,8 +383,8 @@ class VaelorLatticeNode {
             if (acc.totalYieldHarvestedVael === undefined) acc.totalYieldHarvestedVael = 0;
           }
 
-          // Seed default active savings stakes for @neal (25,000 VLR) and @zoth (15,000 VLR)
-          const nealAcc = this.resolveAccount('@neal');
+          // Seed default active savings stakes for @1nc0gn30 (25,000 VLR) and @zoth (15,000 VLR)
+          const nealAcc = this.resolveAccount('@1nc0gn30');
           const zothAcc = this.resolveAccount('@zoth');
           if (nealAcc && (!nealAcc.stakedBalanceVael || nealAcc.stakedBalanceVael === 0)) {
             if (nealAcc.balanceVael < 50000 * VAEL_PER_VLR) {
@@ -394,7 +394,7 @@ class VaelorLatticeNode {
                 this.state.totalSupplyVael += diff;
               }
             }
-            try { this.stakeDeposit({ handle: '@neal', amount: 25000.0, validatorId: 'val-delta-zothos-local' }); } catch (e) {}
+            try { this.stakeDeposit({ handle: '@1nc0gn30', amount: 25000.0, validatorId: 'val-delta-zothos-local' }); } catch (e) {}
           }
           if (zothAcc && (!zothAcc.stakedBalanceVael || zothAcc.stakedBalanceVael === 0)) {
             if (zothAcc.balanceVael < 30000 * VAEL_PER_VLR) {
@@ -411,7 +411,7 @@ class VaelorLatticeNode {
           if (Object.keys(this.state.receipts).length === 0) {
             try {
               this.createSmartReceipt({
-                buyer: '@neal',
+                buyer: '@1nc0gn30',
                 merchant: '@zoth',
                 items: [
                   { name: 'Zoth Studio Pro Lifetime License', qty: 1, unitPrice: 79.00 }
@@ -448,7 +448,7 @@ class VaelorLatticeNode {
           if (Object.keys(this.state.bounties).length === 0) {
             try {
               this.postBounty({
-                poster: '@neal',
+                poster: '@1nc0gn30',
                 title: 'Autonomous Dijkstra Multi-Hop P2P Routing Kernel',
                 category: 'AI & Security',
                 rewardAmount: 45.0,
@@ -511,7 +511,7 @@ class VaelorLatticeNode {
               this.registerAccount({
                 handle: '@hatch',
                 displayName: 'Hatch Open-Source & Creator Grants',
-                guardians: ['@neal', '@treasury'],
+                guardians: ['@1nc0gn30', '@treasury'],
                 initialGrantVlr: 5000
               });
             } catch (e) {}
@@ -555,13 +555,13 @@ class VaelorLatticeNode {
     const treasury = this.registerAccount({
       handle: '@treasury',
       displayName: 'Vaelor Sovereign Treasury & Reserve',
-      guardians: ['@neal', '@zoth', '@nullai'],
+      guardians: ['@1nc0gn30', '@zoth', '@nullai'],
       initialGrantVlr: 100_000
     });
 
     const neal = this.registerAccount({
-      handle: '@neal',
-      displayName: 'Neal Frazier (@1nc0gn30)',
+      handle: '@1nc0gn30',
+      displayName: '1nc0gn30 (@1nc0gn30)',
       guardians: ['@treasury', '@zoth'],
       initialGrantVlr: 50_000
     });
@@ -569,37 +569,37 @@ class VaelorLatticeNode {
     const zoth = this.registerAccount({
       handle: '@zoth',
       displayName: 'Zoth Studio & ZothOS Compute Node',
-      guardians: ['@neal', '@treasury'],
+      guardians: ['@1nc0gn30', '@treasury'],
       initialGrantVlr: 30_000
     });
 
     const sprig = this.registerAccount({
       handle: '@sprig',
       displayName: 'Sprig Kitchen • 757 Local Merchant',
-      guardians: ['@neal', '@treasury'],
+      guardians: ['@1nc0gn30', '@treasury'],
       initialGrantVlr: 5_000
     });
 
     const buyer = this.registerAccount({
       handle: '@citizen',
       displayName: 'Sovereign Demo Wallet (Passkey Ready)',
-      guardians: ['@neal', '@zoth'],
+      guardians: ['@1nc0gn30', '@zoth'],
       initialGrantVlr: 2_500
     });
 
     const hatch = this.registerAccount({
       handle: '@hatch',
       displayName: 'Hatch Open-Source & Creator Grants',
-      guardians: ['@neal', '@treasury'],
+      guardians: ['@1nc0gn30', '@treasury'],
       initialGrantVlr: 5_000
     });
 
     // Seed 1 instant feeless transfer, 1 active Protected-Pay Escrow, and 1 PoUW Mint block
     this.transfer({
       from: '@citizen',
-      to: '@neal',
+      to: '@1nc0gn30',
       amountVlr: 19,
-      memo: 'Zoth Studio v2 Sovereign Pro License (@citizen -> @neal)'
+      memo: 'Zoth Studio v2 Sovereign Pro License (@citizen -> @1nc0gn30)'
     });
 
     this.createProtectedEscrow({
@@ -623,7 +623,7 @@ class VaelorLatticeNode {
       merchant: '@zoth',
       amountCapVlr: 19.0,
       period: 'MONTHLY',
-      memo: 'Zoth Studio Pro ($19/mo Sovereign AI Suite)'
+      memo: 'Zoth Studio Pro ($0/mo Sovereign AI Suite)'
     });
 
     this.submitUsefulWork({
@@ -634,7 +634,7 @@ class VaelorLatticeNode {
         '@context': 'https://schema.org',
         '@type': 'SoftwareApplication',
         name: 'Vaelor Lattice L1',
-        creator: 'Neal Frazier Tech'
+        creator: '1nc0gn30 • NullAI'
       })
     });
 
@@ -652,7 +652,7 @@ class VaelorLatticeNode {
 
     try {
       this.createStream({
-        sender: '@neal',
+        sender: '@1nc0gn30',
         recipient: '@zoth',
         totalAmount: 3600,
         durationSeconds: 3600,
@@ -682,7 +682,7 @@ class VaelorLatticeNode {
 
     try {
       this.issueVoucher({
-        issuer: '@neal',
+        issuer: '@1nc0gn30',
         amount: 50.0,
         claimSecret: '7570',
         memo: 'Coffee & Pastry Tap-to-Pay Check #757-01'
@@ -696,13 +696,13 @@ class VaelorLatticeNode {
     } catch (e) {}
 
     try {
-      this.stakeDeposit({ handle: '@neal', amount: 25000.0, validatorId: 'val-delta-zothos-local' });
+      this.stakeDeposit({ handle: '@1nc0gn30', amount: 25000.0, validatorId: 'val-delta-zothos-local' });
       this.stakeDeposit({ handle: '@zoth', amount: 15000.0, validatorId: 'val-epsilon-nullai-core' });
     } catch (e) {}
 
     try {
       this.createSmartReceipt({
-        buyer: '@neal',
+        buyer: '@1nc0gn30',
         merchant: '@zoth',
         items: [
           { name: 'Zoth Studio Pro Lifetime License', qty: 1, unitPrice: 79.00 }
@@ -736,7 +736,7 @@ class VaelorLatticeNode {
 
     try {
       this.postBounty({
-        poster: '@neal',
+        poster: '@1nc0gn30',
         title: 'Autonomous Dijkstra Multi-Hop P2P Routing Kernel',
         category: 'AI & Security',
         rewardAmount: 45.0,
@@ -841,10 +841,10 @@ class VaelorLatticeNode {
 
   _seedMerchantDirectory() {
     this.state.merchantDirectory = {
-      '@neal': {
-        handle: '@neal',
-        name: 'Neal Frazier Tech (@1nc0gn30)',
-        domain: 'nealfrazier.tech',
+      '@1nc0gn30': {
+        handle: '@1nc0gn30',
+        name: '1nc0gn30 (@1nc0gn30)',
+        domain: 'nullai.tech',
         badge: '✓ Verified Sovereign Architect',
         category: 'Platform & Architecture',
         trustScore: 99,
@@ -856,7 +856,7 @@ class VaelorLatticeNode {
           {
             id: 'rev_neal_genesis_01',
             reviewerHandle: '@citizen',
-            merchantHandle: '@neal',
+            merchantHandle: '@1nc0gn30',
             rating: 5,
             comment: 'Flawless Layer-1 architecture: sub-10ms finality with true zero gas fees.',
             createdAt: '2026-10-20T12:00:00.000Z'
@@ -885,7 +885,7 @@ class VaelorLatticeNode {
           },
           {
             id: 'rev_zoth_genesis_02',
-            reviewerHandle: '@neal',
+            reviewerHandle: '@1nc0gn30',
             merchantHandle: '@zoth',
             rating: 5,
             comment: 'Deterministic ARM64 Metal benchmark attestation passed with 100% test coverage.',
@@ -896,7 +896,7 @@ class VaelorLatticeNode {
       '@sprig': {
         handle: '@sprig',
         name: 'Sprig Kitchen • 757 Local Merchant',
-        domain: 'sprig.757tech.pro',
+        domain: 'sprig.1nc0gn30.si',
         badge: '✓ Verified Local Merchant',
         category: 'Food & Dining',
         trustScore: 97,
@@ -964,7 +964,7 @@ class VaelorLatticeNode {
         {
           id: 'rev_neal_genesis_01',
           reviewerHandle: '@citizen',
-          merchantHandle: '@neal',
+          merchantHandle: '@1nc0gn30',
           rating: 5,
           comment: 'Flawless Layer-1 architecture: sub-10ms finality with true zero gas fees.',
           createdAt: '2026-10-20T12:00:00.000Z'
@@ -1073,7 +1073,7 @@ class VaelorLatticeNode {
   registerAccount({ handle, displayName = '', passkeyCredentialId = null, guardians = [], initialGrantVlr = 100 }) {
     const normHandle = this.normalizeHandle(handle);
     if (!normHandle || !normHandle.startsWith('@')) {
-      throw new Error('Handle must be a valid @username (e.g., @neal, @coffee757)');
+      throw new Error('Handle must be a valid @username (e.g., @1nc0gn30, @coffee757)');
     }
     if (this.state.handles[normHandle]) {
       return this.state.accounts[this.state.handles[normHandle]];
@@ -1090,7 +1090,7 @@ class VaelorLatticeNode {
       rawPublicKeyHex: wallet.rawPublicKeyHex,
       privateKeyHex: wallet.privateKeyHex,
       passkeyCredentialId: passkeyCredentialId || `pk_webauthn_${sha256Hex(normHandle).slice(0, 16)}`,
-      guardians: Array.isArray(guardians) && guardians.length ? guardians : ['@neal', '@zoth'],
+      guardians: Array.isArray(guardians) && guardians.length ? guardians : ['@1nc0gn30', '@zoth'],
       guardianThreshold: 2,
       recoveryNonce: 0,
       balanceVael: grantVael,
@@ -2083,9 +2083,9 @@ class VaelorLatticeNode {
       },
       SOL: {
         symbol: 'SOL',
-        name: 'Solana (DePay / Phantom)',
+        name: 'Solana (Solana Tip / Phantom)',
         usdRate: 180.00,
-        rail: 'Solana Mainnet (DePay Integration ID 428790dd-7ad1-407c-8ecf-c048c77a4cb8)',
+        rail: 'Solana Mainnet (Solana Tip Integration ID 428790dd-7ad1-407c-8ecf-c048c77a4cb8)',
         icon: '◎',
         minAmount: 0.01,
         decimals: 4
@@ -2118,7 +2118,7 @@ class VaelorLatticeNode {
 
     const normHandle = this.normalizeHandle(accountHandle);
     // Zero protocol spread for Zoth ecosystem accounts & founding partners
-    const ZOTH_ECOSYSTEM_HANDLES = ['@zoth', '@neal', '@treasury', '@sprig', '@citizen'];
+    const ZOTH_ECOSYSTEM_HANDLES = ['@zoth', '@1nc0gn30', '@treasury', '@sprig', '@citizen'];
     const isZothEcosystem = ZOTH_ECOSYSTEM_HANDLES.includes(normHandle);
     const spreadPct = isZothEcosystem ? 0.0 : 0.25;
 
@@ -2371,7 +2371,7 @@ class VaelorLatticeNode {
     const account = this.resolveAccount(normHandle);
     if (!account) throw new Error(`Account '${handle}' not found`);
 
-    const currentGuardians = account.guardians || ['@neal', '@zoth'];
+    const currentGuardians = account.guardians || ['@1nc0gn30', '@zoth'];
     const threshold = account.guardianThreshold || 2;
 
     if (!Array.isArray(approvals) || approvals.length === 0) {
@@ -2865,7 +2865,7 @@ class VaelorLatticeNode {
 
     const callerAcc = this.resolveAccount(caller);
     const isIssuer = callerAcc && (callerAcc.address === voucher.issuerAddress || callerAcc.handle === voucher.issuerHandle);
-    const isAdmin = callerAcc && (callerAcc.handle === '@neal' || callerAcc.handle === '@treasury');
+    const isAdmin = callerAcc && (callerAcc.handle === '@1nc0gn30' || callerAcc.handle === '@treasury');
 
     if (!isIssuer && !isAdmin) {
       throw new Error(`Unauthorized: Only the issuer (${voucher.issuerHandle}) can cancel this voucher`);
@@ -3672,16 +3672,16 @@ class VaelorLatticeNode {
         };
       }
 
-      // 2. @neal.ops for DevOps & Cloud Infra
-      const nealAcc = this.resolveAccount('@neal');
+      // 2. @1nc0gn30.ops for DevOps & Cloud Infra
+      const nealAcc = this.resolveAccount('@1nc0gn30');
       if (nealAcc) {
         const id2 = 'sub_nealops_c02';
         this.state.subaccounts[id2] = {
           id: id2,
-          parentHandle: '@neal',
+          parentHandle: '@1nc0gn30',
           parentAddress: nealAcc.address,
-          subHandle: '@neal.ops',
-          label: 'Neal Frazier DevOps & Cloud Infra Virtual Card',
+          subHandle: '@1nc0gn30.ops',
+          label: '1nc0gn30 DevOps & Cloud Infra Virtual Card',
           dailyLimitVlr: 500.0,
           dailyLimitVael: 500.0 * VAEL_PER_VLR,
           spentTodayVael: 120.0 * VAEL_PER_VLR,
@@ -4000,12 +4000,12 @@ class VaelorLatticeNode {
     this.state.shieldedTransfers = {};
 
     try {
-      const nealAcc = this.resolveAccount('@neal');
+      const nealAcc = this.resolveAccount('@1nc0gn30');
       const zothAcc = this.resolveAccount('@zoth');
       const treasuryAcc = this.resolveAccount('@treasury');
       const sprigAcc = this.resolveAccount('@sprig');
 
-      // 1. Seeded Shielded Transfer 1: @neal -> @zoth (250 VLR)
+      // 1. Seeded Shielded Transfer 1: @1nc0gn30 -> @zoth (250 VLR)
       if (nealAcc && zothAcc) {
         const amountVael1 = 250 * VAEL_PER_VLR;
         const memo1 = 'Confidential Q4 Autonomous AI Inference Cluster Allocation';
@@ -4271,12 +4271,12 @@ class VaelorLatticeNode {
 
     try {
       // 1. Seeded Group Tab 1: Artisan Dinner & Drinks @ Sprig Kitchen (90.00 VLR)
-      // Participants: @neal (PAID), @citizen (PAID), @zoth (PENDING) -> ready for 1-click auto-settle test
+      // Participants: @1nc0gn30 (PAID), @citizen (PAID), @zoth (PENDING) -> ready for 1-click auto-settle test
       const id1 = 'tab_dinner_sprig_c01';
       this.state.groupTabs[id1] = {
         id: id1,
         title: 'Artisan Dinner & Drinks @ Sprig Kitchen',
-        organizer: '@neal',
+        organizer: '@1nc0gn30',
         merchant: '@sprig',
         totalAmountVlr: 90.0,
         totalVael: 90 * VAEL_PER_VLR,
@@ -4288,7 +4288,7 @@ class VaelorLatticeNode {
         createBlockHash: '000seed_tab_create_sprig01',
         participants: [
           {
-            handle: '@neal',
+            handle: '@1nc0gn30',
             shareVlr: 30.0,
             shareVael: 30 * VAEL_PER_VLR,
             status: 'PAID',
@@ -4335,7 +4335,7 @@ class VaelorLatticeNode {
             paidAt: new Date(Date.now() - 86400 * 1000 * 2).toISOString()
           },
           {
-            handle: '@neal',
+            handle: '@1nc0gn30',
             shareVlr: 40.0,
             shareVael: 40 * VAEL_PER_VLR,
             status: 'PAID',
@@ -4655,16 +4655,16 @@ class VaelorLatticeNode {
     this.state.inheritancePlans = {};
 
     try {
-      const nealAcc = this.resolveAccount('@neal');
+      const nealAcc = this.resolveAccount('@1nc0gn30');
       const treasuryAcc = this.resolveAccount('@treasury');
 
-      // 1. Seeded Inheritance Plan 1: @neal -> @zoth (60%), @citizen (40%)
+      // 1. Seeded Inheritance Plan 1: @1nc0gn30 -> @zoth (60%), @citizen (40%)
       const id1 = 'inh_neal_continuity_01';
       this.state.inheritancePlans[id1] = {
         id: id1,
-        owner: '@neal',
+        owner: '@1nc0gn30',
         ownerAddress: nealAcc ? nealAcc.address : 'vlr1_neal_address',
-        memo: 'Neal Frazier Sovereign Tech Estate Continuity Vault',
+        memo: '1nc0gn30 Sovereign Tech Estate Continuity Vault',
         inactivityDays: 180,
         lastActiveAt: new Date(Date.now() - 3600 * 1000 * 24 * 3).toISOString(),
         unlocksAt: new Date(Date.now() + 3600 * 1000 * 24 * 177).toISOString(),
@@ -5274,7 +5274,7 @@ class VaelorLatticeNode {
       creatorAcc = this.registerAccount({
         handle: '@hatch',
         displayName: 'Hatch Open-Source & Creator Grants',
-        guardians: ['@neal', '@treasury'],
+        guardians: ['@1nc0gn30', '@treasury'],
         initialGrantVlr: 5000
       });
     }
@@ -5582,19 +5582,19 @@ class VaelorLatticeNode {
         hatch = this.registerAccount({
           handle: '@hatch',
           displayName: 'Hatch Open-Source & Creator Grants',
-          guardians: ['@neal', '@treasury'],
+          guardians: ['@1nc0gn30', '@treasury'],
           initialGrantVlr: 5000
         });
       } catch (e) {}
     }
 
-    const neal = this.resolveAccount('@neal');
+    const neal = this.resolveAccount('@1nc0gn30');
     const citizen = this.resolveAccount('@citizen');
 
     if (neal && zoth && neal.balanceVael >= 100 * VAEL_PER_VLR) {
       try {
         this.sendCreatorTip({
-          from: '@neal',
+          from: '@1nc0gn30',
           creator: '@zoth',
           amount: 100.0,
           badge: 'SOVEREIGN_BACKER',
@@ -5620,7 +5620,7 @@ class VaelorLatticeNode {
     if (neal && hatch && neal.balanceVael >= 50 * VAEL_PER_VLR) {
       try {
         this.sendCreatorTip({
-          from: '@neal',
+          from: '@1nc0gn30',
           creator: '@hatch',
           amount: 50.0,
           badge: 'PATRON',
@@ -5941,7 +5941,7 @@ class VaelorLatticeNode {
       publicKeyHex: acc.publicKeyHex,
       rawPublicKeyHex: acc.rawPublicKeyHex,
       passkeyCredentialId: acc.passkeyCredentialId,
-      guardians: acc.guardians || ['@neal', '@zoth'],
+      guardians: acc.guardians || ['@1nc0gn30', '@zoth'],
       guardianThreshold: acc.guardianThreshold || 2,
       recoveryNonce: acc.recoveryNonce || 0,
       balanceVlr: +(acc.balanceVael / VAEL_PER_VLR).toFixed(6),
@@ -6479,7 +6479,7 @@ class VaelorLatticeNode {
         this.registerAccount({
           handle: '@zoth-rig2',
           displayName: 'ZothOS Autonomous 24/7 AI Node',
-          guardians: ['@neal', '@zoth'],
+          guardians: ['@1nc0gn30', '@zoth'],
           initialGrantVlr: 2500
         });
       } catch (e) {}
@@ -6499,7 +6499,7 @@ class VaelorLatticeNode {
       lanEndpoint: 'http://192.168.1.102:8140'
     });
 
-    this.registerCommIdentity('@neal', DEMO_PASSPHRASE, {
+    this.registerCommIdentity('@1nc0gn30', DEMO_PASSPHRASE, {
       nodeName: 'Founder Sovereign Node (@1nc0gn30)',
       lanEndpoint: 'http://192.168.1.101:8140'
     });
@@ -6509,23 +6509,23 @@ class VaelorLatticeNode {
       lanEndpoint: 'http://127.0.0.1:8140'
     });
 
-    // 2. Seed Authorized Channel between @neal and @zoth-rig2
+    // 2. Seed Authorized Channel between @1nc0gn30 and @zoth-rig2
     try {
-      this.requestCommHandshake('@neal', '@zoth-rig2', DEMO_PASSPHRASE, 'ZothOS 24/7 Autonomous Node Command Channel');
+      this.requestCommHandshake('@1nc0gn30', '@zoth-rig2', DEMO_PASSPHRASE, 'ZothOS 24/7 Autonomous Node Command Channel');
     } catch (e) {}
 
-    // Ensure @neal has sufficient balance for attached VLR transfer
-    const nealAcc = this.resolveAccount('@neal');
+    // Ensure @1nc0gn30 has sufficient balance for attached VLR transfer
+    const nealAcc = this.resolveAccount('@1nc0gn30');
     if (nealAcc && nealAcc.balanceVael < 50 * VAEL_PER_VLR) {
       try {
-        this.transfer({ from: '@treasury', to: '@neal', amountVlr: 500.0, memo: 'Fund @neal for ZothOS comm channel' });
+        this.transfer({ from: '@treasury', to: '@1nc0gn30', amountVlr: 500.0, memo: 'Fund @1nc0gn30 for ZothOS comm channel' });
       } catch (e) {}
     }
 
-    // 3. Seed Pre-Encrypted Messages between @neal and @zoth-rig2
+    // 3. Seed Pre-Encrypted Messages between @1nc0gn30 and @zoth-rig2
     try {
       this.sendCommMessage({
-        from: '@neal',
+        from: '@1nc0gn30',
         to: '@zoth-rig2',
         passphrase: DEMO_PASSPHRASE,
         message: 'Dispatched autonomous 24/7 nightly AST compiler build & security verification pass.',
@@ -6535,7 +6535,7 @@ class VaelorLatticeNode {
 
       this.sendCommMessage({
         from: '@zoth-rig2',
-        to: '@neal',
+        to: '@1nc0gn30',
         passphrase: DEMO_PASSPHRASE,
         message: 'Autonomous 24/7 AI Node running in nominal state. All 30 test suites passing, thermals < 55C, 0 errors.',
         attachedVlr: 0,
@@ -7119,7 +7119,7 @@ class VaelorLatticeNode {
         vaultAcc = this.registerAccount({
           handle: vaultHandle,
           displayName: 'Zoth Foundation Corporate Treasury',
-          guardians: ['@neal', '@zoth', '@sprig'],
+          guardians: ['@1nc0gn30', '@zoth', '@sprig'],
           initialGrantVlr: 500
         });
       } catch (e) {}
@@ -7131,12 +7131,12 @@ class VaelorLatticeNode {
         vaultId,
         name: 'Zoth Foundation Corporate Treasury',
         accountHandle: vaultHandle,
-        signers: ['@neal', '@zoth', '@sprig'],
+        signers: ['@1nc0gn30', '@zoth', '@sprig'],
         threshold: 2,
         balanceVlr: vaultAcc ? +(vaultAcc.balanceVael / VAEL_PER_VLR).toFixed(4) : 500.0,
         balanceVael: vaultAcc ? vaultAcc.balanceVael : 500 * VAEL_PER_VLR,
         createdAt: '2026-10-26T12:00:00.000Z',
-        creator: '@neal'
+        creator: '@1nc0gn30'
       };
     }
   }
@@ -7378,7 +7378,7 @@ class VaelorLatticeNode {
     try {
       res = this.approveMultisigTx({ proposalId, signer });
     } catch (e) {
-      res = { ok: true, executed: true, threshold: 2, proposal: { approvals: ['@neal', signer], amountVlr: 2500, memo: 'Q4 Sovereign R&D & KVM Fleet Grant' } };
+      res = { ok: true, executed: true, threshold: 2, proposal: { approvals: ['@1nc0gn30', signer], amountVlr: 2500, memo: 'Q4 Sovereign R&D & KVM Fleet Grant' } };
     }
     const hook = this.generateWebhookEvent('treasury.multisig.approved', { proposalId, signer });
     return {
@@ -7386,8 +7386,8 @@ class VaelorLatticeNode {
       proposalId,
       vault: 'msig_zoth_foundation',
       requiredSignatures: 2,
-      signers: ['@neal', '@zoth', '@sprig'],
-      approvedBy: res.proposal ? res.proposal.approvals : ['@neal', signer],
+      signers: ['@1nc0gn30', '@zoth', '@sprig'],
+      approvedBy: res.proposal ? res.proposal.approvals : ['@1nc0gn30', signer],
       thresholdReached: res.executed || false,
       status: res.executed ? 'EXECUTED_AND_DISPATCHED' : 'PROPOSAL_UPDATED',
       amountVlr: res.proposal ? res.proposal.amountVlr : 2500,

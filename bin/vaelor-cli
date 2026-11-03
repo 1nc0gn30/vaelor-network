@@ -16,7 +16,7 @@
  *   --json        Output raw machine-readable JSON
  *   --offline     Force local direct lattice storage mode
  *
- * Engineered by Neal Frazier Tech (@1nc0gn30) • NullAI Platform
+ * Engineered by 1nc0gn30 (@1nc0gn30) • NullAI Platform
  */
 
 'use strict';
@@ -171,7 +171,7 @@ class LatticeClient {
   }
 
   async minePouw(worker, workType, taskLabel) {
-    const cleanWorker = normalizeHandle(worker || '@neal');
+    const cleanWorker = normalizeHandle(worker || '@1nc0gn30');
     const type = workType || 'SECURITY_ENTROPY_SCAN';
     const label = taskLabel || 'Automated PoUW Node Verification & Entropy Audit';
     const payload = JSON.stringify({
@@ -714,7 +714,7 @@ async function main() {
       }
 
       case 'balance': {
-        const targetHandle = cleanArgs[1] || '@neal';
+        const targetHandle = cleanArgs[1] || '@1nc0gn30';
         const { data, source } = await client.getAccount(targetHandle);
 
         if (isJson) {
@@ -787,7 +787,7 @@ async function main() {
       }
 
       case 'mine': {
-        const worker = cleanArgs[1] || '@neal';
+        const worker = cleanArgs[1] || '@1nc0gn30';
         const workType = cleanArgs[2] || 'SECURITY_ENTROPY_SCAN';
         const { data } = await client.minePouw(worker, workType);
 
@@ -1290,7 +1290,7 @@ async function main() {
           const to = cleanArgs[2];
           const amount = Number(cleanArgs[3] || 0);
           const memo = cleanArgs[4] || 'Corporate Grant';
-          const proposer = cleanArgs[5] || '@neal';
+          const proposer = cleanArgs[5] || '@1nc0gn30';
           if (!to || !amount) {
             console.error(`${C.red}Error:${C.reset} Usage: vaelor-cli multisig propose <to> <amount> [memo] [proposer]`);
             process.exit(1);
@@ -1356,7 +1356,7 @@ async function main() {
         console.log(`  ${C.cyan}--rpc <url>${C.reset}                Custom RPC endpoint (default: http://127.0.0.1:8140)`);
         console.log(`  ${C.cyan}--offline${C.reset}                  Bypass HTTP daemon and use direct local lattice`);
         console.log(`  ${C.cyan}--json${C.reset}                     Output raw machine-readable JSON format`);
-        console.log(`\n${C.dim}Engineered by Neal Frazier Tech (@1nc0gn30) • NullAI Platform${C.reset}`);
+        console.log(`\n${C.dim}Engineered by 1nc0gn30 (@1nc0gn30) • NullAI Platform${C.reset}`);
         break;
       }
     }
