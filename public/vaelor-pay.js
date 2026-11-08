@@ -384,6 +384,24 @@
     async verifyHandle(handle, rpcEndpoint = null) {
       const clean = this.normalizeHandle(handle);
       if (!clean) throw new Error('Handle cannot be empty');
+
+      if (this.localNode && typeof this.localNode.checkHandleSafety === 'function') {
+        const safety = this.localNode.checkHandleSafety(clean);
+        return {
+          ok: true,
+          handle: clean,
+          safe: safety.safe,
+          isVerified: safety.isVerified,
+          riskLevel: safety.riskLevel,
+          warning: safety.warning || null,
+          suggestedHandle: safety.suggestedHandle || null,
+          displayName: safety.name || null,
+          domain: safety.domain || null,
+          trustScore: safety.trustScore || 50,
+          safety: safety
+        };
+      }
+
       const endpoint = (rpcEndpoint || this.rpcEndpoint || 'http://127.0.0.1:8140').replace(/\/+$/, '');
 
       try {
