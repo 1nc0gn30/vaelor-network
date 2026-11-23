@@ -928,15 +928,15 @@
       border: 1px solid rgba(255, 255, 255, 0.07);
     }
 
-    /* Frosted Glass Output Paywall */
-    .paywall-wrapper {
+    /* Open-Access SDK & Genesis Code Output */
+    .sdk-code-wrapper {
       position: relative;
       border-radius: 14px;
       overflow: hidden;
       border: 1px solid var(--border);
       background: rgba(6, 7, 8, 0.95);
     }
-    .paywall-code {
+    .sdk-code-output {
       padding: 16px;
       font-family: var(--font-mono);
       font-size: 0.76rem;
@@ -945,27 +945,6 @@
       word-break: break-all;
       max-height: 290px;
       overflow-y: auto;
-      transition: filter 0.25s ease;
-    }
-    .paywall-code.blurred {
-      filter: none;
-      user-select: none;
-      pointer-events: none;
-    }
-    .paywall-overlay {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 20px;
-      background: rgba(6, 7, 8, 0.62);
-      backdrop-filter: blur(3px);
-    }
-    .paywall-overlay.hidden {
-      display: none;
     }
 
     /* Modals */
@@ -3932,11 +3911,11 @@
 
             <div class="pool-card">
               <div style="display:flex;justify-content:space-between;align-items:center;">
-                <span style="font-family:var(--font-mono);font-size:0.7rem;color:#b8c4cc;font-weight:700;">☀️ SOLANA DePay</span>
+                <span style="font-family:var(--font-mono);font-size:0.7rem;color:#b8c4cc;font-weight:700;">☀️ SOLANA DIRECT</span>
                 <span style="font-family:var(--font-mono);font-size:0.68rem;color:#eceef0;">Mainnet SPL</span>
               </div>
               <div style="font-family:var(--font-mono);font-size:1.05rem;font-weight:700;margin-top:4px;color:#fff;">25,000.00 SOL</div>
-              <div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">Peg: $180.00 USD • DePay Integration</div>
+              <div style="font-size:0.68rem;color:var(--muted);margin-top:2px;">Peg: $180.00 USD • Solana Mainnet Tip &amp; Bridge</div>
             </div>
 
             <div class="pool-card">
@@ -4135,7 +4114,7 @@
       </div>
     </section>
 
-    <!-- TAB 20: MERCHANT POS WIDGET & GENESIS VALIDATOR CONFIG (WITH PRO PAYWALL BLUR) -->
+    <!-- TAB 20: MERCHANT POS WIDGET & GENESIS VALIDATOR CONFIG (100% OPEN ACCESS) -->
     <section id="sdkTab" class="tab-panel" style="display:none;">
       <div class="workstation-grid">
         <div class="card">
@@ -4152,9 +4131,8 @@
             Embed feeless <strong>Pay with Vaelor (@handle + Protected-Pay Escrow)</strong> on any website, Shopify/Etsy storefront, or Zoth Bolt app, or spin up a federated Vaelor Validator peer node.
           </p>
 
-          <div class="paywall-wrapper">
-            <pre class="paywall-code" id="sdkCodeOutput"></pre>
-            <div class="paywall-overlay hidden" id="paywallOverlayCard" style="display:none;"></div>
+          <div class="sdk-code-wrapper">
+            <pre class="sdk-code-output" id="sdkCodeOutput"></pre>
           </div>
         </div>
 
@@ -4654,7 +4632,7 @@
     </div>
   </div>
 
-  <!-- Pro Paywall & License Activation Modal -->
+  <!-- Buy Us a Coffee Support Modal -->
   <div class="modal-backdrop" id="licenseModal">
     <div class="modal-card">
       <h3 style="font-family:var(--font-display);font-size:1.3rem;color:var(--gold);margin-bottom:8px;">
@@ -4907,17 +4885,10 @@
 
     function updateLicenseUI() {
       const badge = document.getElementById('licenseStatusBadge');
-      const codeEl = document.getElementById('sdkCodeOutput');
-      const overlay = document.getElementById('paywallOverlayCard');
       if (badge) {
         badge.textContent = '✦ 100% OPEN ACCESS';
         badge.style.background = 'rgba(236, 238, 240, 0.2)';
         badge.style.color = '#eceef0';
-      }
-      if (codeEl) codeEl.classList.remove('blurred');
-      if (overlay) {
-        overlay.classList.add('hidden');
-        overlay.style.display = 'none';
       }
     }
 
@@ -8406,7 +8377,7 @@
         const rates = {
           VLR: { symbol: 'VLR', name: 'Vaelor L1 Sovereign Currency', usdRate: 1.00, rail: 'Vaelor Account-Lattice (Feeless L1 DAG)', icon: '◈', minAmount: 1.0, decimals: 2 },
           USD: { symbol: 'USD', name: 'US Dollar (Fiat / Stripe / Card)', usdRate: 1.00, rail: 'Stripe Direct Checkout (Apple Pay / Google Pay / Cards)', icon: '$', minAmount: 1.0, decimals: 2 },
-          SOL: { symbol: 'SOL', name: 'Solana (DePay / Phantom)', usdRate: 180.00, rail: 'Solana Mainnet (DePay Integration)', icon: '◎', minAmount: 0.01, decimals: 4 },
+          SOL: { symbol: 'SOL', name: 'Solana (Direct / Phantom)', usdRate: 180.00, rail: 'Solana Mainnet (Direct SPL)', icon: '◎', minAmount: 0.01, decimals: 4 },
           BTC: { symbol: 'BTC', name: 'Bitcoin (Lightning / Taproot)', usdRate: 95000.00, rail: 'Bitcoin Taproot / Lightning', icon: '₿', minAmount: 0.0001, decimals: 6 }
         };
         return { ok: true, rates };
@@ -8422,7 +8393,7 @@
         const rails = {
           VLR: 'Vaelor Account-Lattice (Feeless L1 DAG)',
           USD: 'Stripe Direct Checkout (Apple Pay / Google Pay / Cards)',
-          SOL: 'Solana Mainnet (DePay Integration)',
+          SOL: 'Solana Mainnet (Direct SPL)',
           BTC: 'Bitcoin Taproot / Lightning'
         };
         const ZOTH_ECOSYSTEM_HANDLES = ['@zoth', '@1nc0gn30', '@treasury', '@sprig', '@citizen'];
