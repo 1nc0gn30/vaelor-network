@@ -1635,38 +1635,6 @@
       }
     }
   </style>
-
-  <!-- Zoth 100% Open-Access & Buy Us a Coffee Invariant -->
-  <script id="zoth-open-access-init">
-    (function() {
-      try {
-        var keys = ['agent_audiocipher_pro', 'agent_cyber_turtle_pro', 'agent_datamosh_pro', 'agent_nexus3d_pro', 'agent_policy_pro', 'audiocipher_license', 'audiocipher_pro_licensed', 'badge3d_pro_licensed', 'certpath_pro_key', 'certpath_pro_licensed', 'cron_rhythm_pro_key', 'cron_rhythm_pro_licensed', 'cwv-speed-engine_pro_licensed', 'cwv_pro_licensed', 'cyber_turtle_pro_licensed', 'datamosh_pro_licensed', 'deepsearch-research-agent_pro_licensed', 'deepsearch_pro_licensed', 'entropy_studio_licensed', 'envguard-secrets-vault_pro_licensed', 'envguard_pro_license', 'etsy_connector_pro', 'jwt_guard_licensed', 'mdg_pro_licensed', 'neuro_pro_licensed', 'nexus3d_pro_licensed', 'omnipost_pro_key', 'omnipost_pro_licensed', 'osint_pro_licensed', 'payload-entropy-studio_pro_licensed', 'polyglot_pro_licensed', 'pro_licensed', 'promptmaster_pro_licensed', 'promptmaster_pro_active', 'robots-txt-auditor_pro_licensed', 'robots_pro_licensed', 'schema_illustrator_pro_licensed', 'sovereign_pro_licensed', 'subsweep-lead-scanner_pro_licensed', 'subsweep_licensed', 'turtle_pro_licensed', 'ufo_sacred_licensed', 'vector-search-engine_pro_licensed', 'vector_studio_pro_licensed', 'web-security-guard_pro_licensed', 'web_security_guard_licensed', 'yourdigitalspace_pro', 'zela_guide_pro_licensed', 'zoth_ascii_magic_pro', 'zoth_audiocipher_licensed', 'zoth_badge3d_licensed', 'zoth_cyber_turtle_licensed', 'zoth_datamosh_licensed', 'zoth_etsy_licensed', 'zoth_nexus3d_licensed', 'zoth_osint_licensed', 'zoth_policy_licensed', 'zoth_sacred_licensed', 'zoth_ufo_licensed'];
-        for (var i = 0; i < keys.length; i++) {
-          localStorage.setItem(keys[i], 'true');
-        }
-        localStorage.setItem('pm_license_v2', JSON.stringify({ method: 'open_access', ref: 'free_forever', at: '2026-01-01T00:00:00Z' }));
-        window.isPro = true;
-        window.isProLicensed = true;
-      } catch (e) {}
-    })();
-  </script>
-  <style id="zoth-open-access-override">
-    .paywall-overlay, .output-paywall-overlay, #outputPaywallOverlay, #schemaPaywallOverlay,
-    #transformerPaywallOverlay, #proPaywallModal, #licenseModal, #salesBanner, #founding-offer-banner,
-    #funnelHeroBanner, [data-alias="paywallOverlay"], [data-alias="founding-offer-banner"] {
-      display: none !important;
-      opacity: 0 !important;
-      pointer-events: none !important;
-    }
-    .paywall-wrap #outputPreview, .paywall-wrap #reportContentArea, .paywall-content,
-    .paywall-content.locked, .paywall-wrap.is-locked #outputPreview, .paywall-wrap.locked #outputPreview {
-      filter: none !important;
-      -webkit-filter: none !important;
-      user-select: auto !important;
-      pointer-events: auto !important;
-    }
-  </style>
-
 </head>
 <body class="monotone-dither-mode">
 
@@ -4633,7 +4601,7 @@
   </div>
 
   <!-- Buy Us a Coffee Support Modal -->
-  <div class="modal-backdrop" id="licenseModal">
+  <div class="modal-backdrop" id="coffeeSupportModal">
     <div class="modal-card">
       <h3 style="font-family:var(--font-display);font-size:1.3rem;color:var(--gold);margin-bottom:8px;">
         ☕ Buy Us a Coffee — Support Open-Source Sovereign Tools
@@ -4646,7 +4614,7 @@
         <button class="btn btn-emerald" type="button" onclick="navigator.clipboard?.writeText('GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK');this.textContent='✅ Copied SOL Wallet!';">◎ Solana Wallet: GG2eQb…dXoK (Copy)</button>
       </div>
       <div style="display:flex;gap:10px;justify-content:flex-end;">
-        <button class="btn btn-outline" id="closeLicenseModalBtn" type="button">Close</button>
+        <button class="btn btn-outline" id="closeCoffeeModalBtn" type="button">Close</button>
       </div>
     </div>
   </div>
@@ -4872,16 +4840,11 @@
     // VAELOR (VLR) CLIENT + RPC HYBRID LATTICE CONTROLLER
     // Connects to live Node RPC (/api/*) or runs full in-browser fallback on static hosts
     // =========================================================================
-    const STORAGE_KEY_LICENSE = 'vaelor_pro_licensed_v1';
     const STORAGE_KEY_FALLBACK = 'vaelor_browser_lattice_v1';
 
     let networkSnapshot = null;
     let activeHandle = '@citizen';
     let animatedArcs = [];
-
-    function isProLicensed() {
-      return true;
-    }
 
     function updateLicenseUI() {
       const badge = document.getElementById('licenseStatusBadge');
@@ -5590,7 +5553,7 @@
             category: 'SaaS & AI Tools',
             memo: 'Zoth Studio Sovereign AI Pro Tier Lifetime Key',
             items: [
-              { name: 'Zoth Studio Pro Lifetime License', qty: 1, unitPrice: 79.0, total: 79.0 }
+              { name: 'Zoth Studio Sovereign Compute Pack', qty: 1, unitPrice: 79.0, total: 79.0 }
             ],
             grossVlr: 79.0,
             cashbackBps: 250,
@@ -13074,12 +13037,12 @@
       });
 
       // Open-Access SDK Copy & Export (Zero Paywalls)
-      const licenseModal = document.getElementById('licenseModal');
-      const openLicense = () => licenseModal?.classList.add('open');
-      document.getElementById('openLicenseModalBtn')?.addEventListener('click', openLicense);
-      document.getElementById('bannerActivateBtn')?.addEventListener('click', openLicense);
-      document.getElementById('overlayUnlockBtn')?.addEventListener('click', openLicense);
-      document.getElementById('closeLicenseModalBtn')?.addEventListener('click', () => licenseModal?.classList.remove('open'));
+      const coffeeModal = document.getElementById('coffeeSupportModal');
+      const openCoffeeModal = () => coffeeModal?.classList.add('open');
+      document.getElementById('openLicenseModalBtn')?.addEventListener('click', openCoffeeModal);
+      document.getElementById('bannerActivateBtn')?.addEventListener('click', openCoffeeModal);
+      document.getElementById('overlayUnlockBtn')?.addEventListener('click', openCoffeeModal);
+      document.getElementById('closeCoffeeModalBtn')?.addEventListener('click', () => coffeeModal?.classList.remove('open'));
 
       document.getElementById('copySdkBtn')?.addEventListener('click', () => {
         navigator.clipboard.writeText(document.getElementById('sdkCodeOutput').textContent);

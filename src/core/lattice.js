@@ -414,11 +414,11 @@ class VaelorLatticeNode {
                 buyer: '@1nc0gn30',
                 merchant: '@zoth',
                 items: [
-                  { name: 'Zoth Studio Pro Lifetime License', qty: 1, unitPrice: 79.00 }
+                  { name: 'Zoth Studio Sovereign Compute Pack', qty: 1, unitPrice: 79.00 }
                 ],
                 category: 'SaaS & AI Tools',
                 warrantyDays: 365,
-                memo: 'Zoth Studio Sovereign AI Pro Tier Lifetime Key'
+                memo: 'Zoth Studio Sovereign AI Compute Pack'
               });
               this.createSmartReceipt({
                 buyer: '@citizen',
@@ -705,11 +705,11 @@ class VaelorLatticeNode {
         buyer: '@1nc0gn30',
         merchant: '@zoth',
         items: [
-          { name: 'Zoth Studio Pro Lifetime License', qty: 1, unitPrice: 79.00 }
+          { name: 'Zoth Studio Sovereign Compute Pack', qty: 1, unitPrice: 79.00 }
         ],
         category: 'SaaS & AI Tools',
         warrantyDays: 365,
-        memo: 'Zoth Studio Sovereign AI Pro Tier Lifetime Key'
+        memo: 'Zoth Studio Sovereign AI Compute Pack'
       });
       this.createSmartReceipt({
         buyer: '@citizen',
@@ -880,7 +880,7 @@ class VaelorLatticeNode {
             reviewerHandle: '@citizen',
             merchantHandle: '@zoth',
             rating: 5,
-            comment: 'Instant lifetime license key activation and real-time PoUW compute inference.',
+            comment: 'Instant node verification and real-time PoUW compute inference.',
             createdAt: '2026-10-22T14:30:00.000Z'
           },
           {
@@ -950,7 +950,7 @@ class VaelorLatticeNode {
           reviewerHandle: '@citizen',
           merchantHandle: '@zoth',
           rating: 5,
-          comment: 'Instant lifetime license key activation and real-time PoUW compute inference.',
+          comment: 'Instant node verification and real-time PoUW compute inference.',
           createdAt: '2026-10-22T14:30:00.000Z'
         },
         {

@@ -611,8 +611,8 @@ console.log('Testing Cryptographic Itemized Smart Receipts & Accounting CSV Expo
 // 1. Verify default seed receipts on boot
 const seedReceipts = nodeReloaded.getReceiptsForHandle('@all');
 assert(seedReceipts.length >= 3, 'Must have at least 3 seeded smart receipts');
-const zothProReceipt = seedReceipts.find((r) => r.memo && r.memo.includes('Zoth Studio Sovereign AI Pro Tier'));
-assert(zothProReceipt, 'Zoth Studio Pro lifetime license receipt must exist');
+const zothProReceipt = seedReceipts.find((r) => r.memo && r.memo.includes('Zoth Studio Sovereign AI Compute Pack'));
+assert(zothProReceipt, 'Zoth Studio Sovereign AI Compute Pack receipt must exist');
 assert.strictEqual(zothProReceipt.buyerHandle, '@1nc0gn30');
 assert.strictEqual(zothProReceipt.merchantHandle, '@zoth');
 assert.strictEqual(zothProReceipt.category, 'SaaS & AI Tools');
