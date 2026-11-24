@@ -1641,7 +1641,7 @@
 <div id="zoth-coffee-support-bar" style="background: linear-gradient(90deg, rgba(16,185,129,0.12), rgba(212,175,55,0.14)); border-bottom: 1px solid rgba(212,175,55,0.35); padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; z-index: 9999;">
   <span style="color: #10B981; font-weight: 800;">✦ 100% FREE &amp; OPEN ACCESS · ZERO PAYWALLS</span>
   <a href="https://buy.stripe.com/3cIfZg27PdKo2D64Ocfw40X" target="_blank" rel="noopener noreferrer" style="background: #D4AF37; color: #08080B; padding: 4px 12px; border-radius: 6px; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">☕ Buy Us a Coffee (Stripe)</a>
-  <a href="solana:GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK" onclick="if(navigator.clipboard){navigator.clipboard.writeText('GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK');this.textContent='✓ Copied GG2eQb...dXoK!';}" style="background: rgba(20,241,149,0.15); color: #14F195; border: 1px solid rgba(20,241,149,0.45); padding: 4px 12px; border-radius: 6px; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">◎ Solana Tip (GG2e...dXoK)</a>
+  <a href="solana:GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK" onclick="navigator.clipboard?.writeText('GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK')?.catch(()=>{});this.textContent='✓ Copied GG2eQb...dXoK!';" style="background: rgba(20,241,149,0.15); color: #14F195; border: 1px solid rgba(20,241,149,0.45); padding: 4px 12px; border-radius: 6px; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">◎ Solana Tip (GG2e...dXoK)</a>
 </div>
 
 
@@ -1686,7 +1686,7 @@
       </div>
       <div class="funnel-actions">
         <a class="btn btn-gold" href="https://buy.stripe.com/3cIfZg27PdKo2D64Ocfw40X" target="_blank" rel="noopener noreferrer">☕ Buy Us a Coffee (Stripe)</a>
-        <button class="btn btn-emerald" type="button" onclick="navigator.clipboard?.writeText('GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK');this.textContent='[OK] COPIED SOL WALLET';">◎ Solana: GG2eQb…dXoK (Copy)</button>
+        <button class="btn btn-emerald" type="button" onclick="navigator.clipboard?.writeText('GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK')?.catch(()=>{});this.textContent='[OK] COPIED SOL WALLET';">◎ Solana: GG2eQb…dXoK (Copy)</button>
       </div>
     </section>
 
@@ -4611,7 +4611,7 @@
       </p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;">
         <a class="btn btn-gold" href="https://buy.stripe.com/3cIfZg27PdKo2D64Ocfw40X" target="_blank" rel="noopener noreferrer">☕ Buy Us a Coffee (Stripe)</a>
-        <button class="btn btn-emerald" type="button" onclick="navigator.clipboard?.writeText('GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK');this.textContent='✅ Copied SOL Wallet!';">◎ Solana Wallet: GG2eQb…dXoK (Copy)</button>
+        <button class="btn btn-emerald" type="button" onclick="navigator.clipboard?.writeText('GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK')?.catch(()=>{});this.textContent='✅ Copied SOL Wallet!';">◎ Solana Wallet: GG2eQb…dXoK (Copy)</button>
       </div>
       <div style="display:flex;gap:10px;justify-content:flex-end;">
         <button class="btn btn-outline" id="closeCoffeeModalBtn" type="button">Close</button>
@@ -10258,7 +10258,7 @@
                   🔑 Audit with View Key
                 </button>
                 <button type="button" class="btn btn-gold" style="padding:6px 10px;font-size:0.75rem;min-height:34px;"
-                  onclick="navigator.clipboard.writeText('${safeKey || st.commitment}');alert('Copied View Key to clipboard!')">
+                  onclick="navigator.clipboard?.writeText('${safeKey || st.commitment}')?.catch(()=>{});alert('Copied View Key to clipboard!')">
                   📋 Copy Key
                 </button>
               </div>
@@ -12047,7 +12047,7 @@
           document.getElementById('invOpenUriBtn').href = res.uri || res.invoice.uri;
 
           document.getElementById('invCopyUriBtn').onclick = () => {
-            navigator.clipboard.writeText(res.uri || res.invoice.uri);
+            navigator.clipboard?.writeText(res.uri || res.invoice.uri)?.catch(()=>{});
             document.getElementById('invCopyUriBtn').textContent = '✅ Copied!';
             setTimeout(() => { document.getElementById('invCopyUriBtn').textContent = '📋 Copy URI'; }, 2000);
           };
@@ -12306,7 +12306,7 @@
               const copyBtn = document.getElementById('copyVoucherUriBtn');
               if (copyBtn) {
                 copyBtn.onclick = () => {
-                  navigator.clipboard.writeText(res.voucher.uri);
+                  navigator.clipboard?.writeText(res.voucher.uri)?.catch(()=>{});
                   copyBtn.textContent = '✅ Copied URI!';
                   setTimeout(() => { copyBtn.textContent = '📋 Copy URI'; }, 2000);
                 };
@@ -12316,7 +12316,7 @@
               if (smsBtn) {
                 smsBtn.onclick = () => {
                   const smsText = `Here is a Vaelor (◈ VLR) Cash Check for ${amount.toFixed(2)} ◈ VLR! Tap or click to claim: ${res.voucher.uri}${pin ? ` (PIN: ${pin})` : ''}`;
-                  navigator.clipboard.writeText(smsText);
+                  navigator.clipboard?.writeText(smsText)?.catch(()=>{});
                   smsBtn.textContent = '✅ Copied SMS Link!';
                   setTimeout(() => { smsBtn.textContent = '💬 Copy SMS Link'; }, 2000);
                 };
@@ -12667,7 +12667,7 @@
       if (copyJsonBtn) {
         copyJsonBtn.addEventListener('click', () => {
           const receipts = (networkSnapshot && networkSnapshot.receipts) || [];
-          navigator.clipboard.writeText(JSON.stringify(receipts, null, 2));
+          navigator.clipboard?.writeText(JSON.stringify(receipts, null, 2))?.catch(()=>{});
           copyJsonBtn.textContent = '✅ Copied JSON!';
           setTimeout(() => { copyJsonBtn.textContent = '📋 Copy JSON Audit'; }, 2000);
         });
@@ -13045,7 +13045,7 @@
       document.getElementById('closeCoffeeModalBtn')?.addEventListener('click', () => coffeeModal?.classList.remove('open'));
 
       document.getElementById('copySdkBtn')?.addEventListener('click', () => {
-        navigator.clipboard.writeText(document.getElementById('sdkCodeOutput').textContent);
+        navigator.clipboard?.writeText(document.getElementById('sdkCodeOutput').textContent)?.catch(()=>{});
         document.getElementById('copySdkBtn').textContent = '✅ Copied!';
       });
 
@@ -13558,7 +13558,7 @@
                     <strong>Selective Auditor View Key:</strong> <code style="color:#eceef0;">${vk}</code>
                   </div>
                   <button type="button" class="btn btn-gold" style="padding:4px 8px;font-size:0.72rem;min-height:28px;"
-                    onclick="navigator.clipboard.writeText('${vk}');alert('Auditor View Key copied to clipboard! Share only with authorized auditors.')">
+                    onclick="navigator.clipboard?.writeText('${vk}')?.catch(()=>{});alert('Auditor View Key copied to clipboard! Share only with authorized auditors.')">
                     📋 Copy View Key for Auditors
                   </button>
                 `;
