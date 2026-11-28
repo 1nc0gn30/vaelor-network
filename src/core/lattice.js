@@ -16,6 +16,15 @@ const { ValidatorQuorumEngine } = require('./consensus');
 const VAEL_PER_VLR = 1_000_000;
 const MICRO_WORK_PREFIX = '000'; // 12 bits of zero-prefix anti-spam work (~5-15ms, $0 gas)
 
+
+// CSV formula-injection guard: neutralize =, +, -, @, tab/CR leaders
+// and quote-wrap with RFC-4180 doubling (spreadsheets execute =cmd).
+function csvCell(v) {
+  let s = String(v === null || v === undefined ? '' : v);
+  const c0 = s.charCodeAt(0);
+  if (c0 === 61 || c0 === 43 || c0 === 45 || c0 === 64 || c0 === 9 || c0 === 13) s = String.fromCharCode(39) + s;
+  return String.fromCharCode(34) + s.replace(/"/g, String.fromCharCode(34, 34)) + String.fromCharCode(34);
+}
 function sha256Hex(input) {
   return crypto.createHash('sha256').update(String(input)).digest('hex');
 }
@@ -3276,7 +3285,7 @@ class VaelorLatticeNode {
       r.createdAt ? r.createdAt.split('T')[0] : '',
       r.buyerHandle,
       r.merchantHandle,
-      `"${(r.category || '').replace(/"/g, '""')}"`,
+      csvCell(r.category),
       r.grossVlr.toFixed(2),
       r.cashbackVlr.toFixed(2),
       r.netVlr.toFixed(2),
@@ -6424,13 +6433,13 @@ class VaelorLatticeNode {
       r.timestamp,
       r.blockHash,
       r.type,
-      `"${r.category}"`,
-      `"${r.taxClassification}"`,
+      csvCell(r.category),
+      csvCell(r.taxClassification),
       r.amountVlr.toFixed(4),
       r.inflowVlr.toFixed(4),
       r.outflowVlr.toFixed(4),
-      `"${(r.counterparty || '').replace(/"/g, '""')}"`,
-      `"${(r.memo || '').replace(/"/g, '""')}"`,
+      csvCell(r.counterparty),
+      csvCell(r.memo),
       r.quorumStatus
     ]);
 

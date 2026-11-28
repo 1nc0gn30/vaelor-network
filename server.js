@@ -18,6 +18,44 @@ const STATE_FILE = process.env.VAELOR_STATE_FILE || path.join(__dirname, 'data',
 const os = require('os');
 const node = new VaelorLatticeNode(STATE_FILE);
 
+const TRUSTED_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
+
+function hostIsTrusted(value) {
+  if (!value) return false;
+  const host = String(value).split('@').pop().split(',')[0].trim();
+  if (host.startsWith('[')) return TRUSTED_HOSTS.has(host.slice(1).split(']')[0].toLowerCase());
+  const noPort = (host.match(/:/g) || []).length === 1 && host.includes('.') ? host.split(':')[0] : host;
+  try {
+    const { isIP } = require('node:net');
+    if (isIP(noPort)) {
+      if (noPort === '127.0.0.1' || noPort === '::1') return true;
+      if (noPort.startsWith('127.')) return true;
+      return false;
+    }
+  } catch (_) {}
+  return TRUSTED_HOSTS.has(noPort.split(':')[0].trim().toLowerCase());
+}
+
+function originIsLocal(origin) {
+  if (!origin) return true;
+  try {
+    const u = new URL(origin);
+    return (u.protocol === 'http:' || u.protocol === 'https:') && TRUSTED_HOSTS.has((u.hostname || '').toLowerCase());
+  } catch (_) {
+    return false;
+  }
+}
+
+function corsOriginFor(req) {
+  const origin = req.headers.origin;
+  return origin && originIsLocal(origin) ? origin : 'http://127.0.0.1';
+}
+
+function sanitizeFilename(value, fallback = 'download') {
+  const clean = String(value || fallback).replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 80);
+  return clean || fallback;
+}
+
 function readNodeHardwareThermals(maxTempCeilingC = 76.0) {
   const cores = [];
   let packageTempC = null;
@@ -177,7 +215,11 @@ function readJsonBody(req) {
     let raw = '';
     req.on('data', (chunk) => {
       raw += chunk;
-      if (raw.length > 1_000_000) reject(new Error('Payload too large'));
+      if (raw.length > 1_000_000) {
+        const err = new Error('Payload too large');
+        err.statusCode = 413;
+        reject(err);
+      }
     });
     req.on('end', () => {
       if (!raw) return resolve({});
@@ -192,6 +234,30 @@ function readJsonBody(req) {
 }
 
 const server = http.createServer(async (req, res) => {
+  // Single choke point: trusted-origin CORS echo (never '*') + Vary +
+  // XCTO + Referrer-Policy + CSP on EVERY response, including errors,
+  // metrics, downloads, and static files. No X-Frame-Options on purpose:
+  // it cannot express an allowlist and SAMEORIGIN would break the
+  // first-party Studio embed on :3000 (frame-ancestors is the policy).
+  const _writeHead = res.writeHead.bind(res);
+  res.writeHead = (status, headers) => _writeHead(status, {
+    ...(headers || {}),
+    'Access-Control-Allow-Origin': corsOriginFor(req),
+    'Vary': 'Origin',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' http://127.0.0.1:* http://localhost:*; frame-ancestors 'self' http://127.0.0.1:3000 http://localhost:3000 http://127.0.0.1:* http://localhost:* https://zoth.nullai.tech; base-uri 'self'; object-src 'none'"
+  });
+
+  // DNS-rebinding guard: loopback Host only.
+  if (!hostIsTrusted(req.headers.host)) {
+    return sendJson(res, 403, { ok: false, error: 'Forbidden: non-loopback Host header' });
+  }
+  // CSRF guard: browsers on foreign origins may not drive state-changing routes.
+  if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS' && !originIsLocal(req.headers.origin)) {
+    return sendJson(res, 403, { ok: false, error: 'cross-origin request blocked' });
+  }
+
   if (req.method === 'OPTIONS') {
     return sendJson(res, 200, { ok: true });
   }
@@ -1261,11 +1327,10 @@ const server = http.createServer(async (req, res) => {
       const format = (parsedUrl.searchParams.get('format') || 'csv').toLowerCase();
       if (format === 'csv') {
         const csv = node.exportReceiptsCsv(handle);
-        const filename = `vaelor_receipts_${handle ? handle.replace(/^@+/, '') : 'all'}_${Date.now()}.csv`;
+        const filename = `vaelor_receipts_${handle ? sanitizeFilename(handle.replace(/^@+/, ''), 'all') : 'all'}_${Date.now()}.csv`;
         res.writeHead(200, {
           'Content-Type': 'text/csv; charset=utf-8',
           'Content-Disposition': `attachment; filename="${filename}"`,
-          'X-Frame-Options': 'SAMEORIGIN',
           'X-Content-Type-Options': 'nosniff'
         });
         return res.end(csv);
@@ -1823,13 +1888,12 @@ const server = http.createServer(async (req, res) => {
       const report = node.getTaxReport(handle, year);
 
       if (format === 'csv') {
-        const cleanHandle = String(report.account.handle || handle).replace(/[@/\\:]/g, '');
+        const cleanHandle = sanitizeFilename(report.account.handle || handle, 'all');
         const filename = `vaelor_tax_report_${cleanHandle}_${year}.csv`;
         res.writeHead(200, {
           'Content-Type': 'text/csv; charset=utf-8',
           'Content-Disposition': `attachment; filename="${filename}"`,
-          'X-Vaelor-Audit-Digest': report.auditDigest,
-          'Access-Control-Allow-Origin': '*'
+          'X-Vaelor-Audit-Digest': report.auditDigest
         });
         return res.end(report.csvReport);
       }
@@ -2388,15 +2452,25 @@ const server = http.createServer(async (req, res) => {
       return res.end(metrics);
     }
   } catch (err) {
-    return sendJson(res, 400, {
+    return sendJson(res, err && err.statusCode === 413 ? 413 : 400, {
       ok: false,
       error: err.message || 'Vaelor RPC error'
     });
   }
 
   // Serve static files from public/
-  let relPath = pathname === '/' ? '/index.html' : pathname;
-  let filePath = path.join(PUBLIC_DIR, path.normalize(relPath).replace(/^(\.\.[\/\\])+/, ''));
+  let relPath = pathname === '/' ? 'index.html' : pathname;
+  try {
+    relPath = decodeURIComponent(relPath);
+  } catch (_) {}
+  const bs = String.fromCharCode(92);
+  const segs = String(relPath).split(bs).join('/').split('/').filter((s) => s && s !== '.' && s !== '..');
+  if (segs.some((s) => s.includes(':'))) segs.length = 0;
+  let filePath = '';
+  if (segs.length) {
+    const candidate = path.resolve(PUBLIC_DIR, ...segs);
+    if (candidate === PUBLIC_DIR || candidate.startsWith(PUBLIC_DIR + path.sep)) filePath = candidate;
+  }
   if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
     filePath = path.join(PUBLIC_DIR, 'index.html');
   }

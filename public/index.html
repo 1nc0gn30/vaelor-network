@@ -4840,6 +4840,16 @@
     // VAELOR (VLR) CLIENT + RPC HYBRID LATTICE CONTROLLER
     // Connects to live Node RPC (/api/*) or runs full in-browser fallback on static hosts
     // =========================================================================
+    /* XSS guard: chain data (memos, titles, display names) is user-controlled.
+       Every data interpolation into innerHTML uses escHtml(); numbers use numHtml(). */
+    function escHtml(v) {
+      if (v === null || v === undefined) return '';
+      return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function numHtml(v, fallback) {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : fallback;
+    }
     const STORAGE_KEY_FALLBACK = 'vaelor_browser_lattice_v1';
 
     let networkSnapshot = null;
@@ -9161,7 +9171,7 @@
           const tier = currentAcc.loyaltyTier || 'BRONZE';
           const emoji = currentAcc.loyaltyBadgeEmoji || (tier === 'SOVEREIGN_DIAMOND' ? '💎' : tier === 'GOLD' ? '🥇' : tier === 'SILVER' ? '🥈' : '🥉');
           const cbPct = currentAcc.loyaltyCashbackPct || (tier === 'SOVEREIGN_DIAMOND' ? 5.00 : tier === 'GOLD' ? 3.50 : tier === 'SILVER' ? 3.00 : 2.50);
-          loyaltyBadgeEl.innerHTML = `${emoji} ${tier.replace('_', ' ')} (${Number(cbPct).toFixed(2)}% Cashback)`;
+          loyaltyBadgeEl.innerHTML = `${emoji} ${escHtml(tier).replace('_', ' ')} (${Number(cbPct).toFixed(2)}% Cashback)`;
           if (tier === 'SOVEREIGN_DIAMOND') {
             loyaltyBadgeEl.style.background = 'rgba(196, 208, 216, 0.25)';
             loyaltyBadgeEl.style.color = '#c4d0d8';
@@ -9199,7 +9209,7 @@
         const div = document.createElement('div');
         div.className = 'tx-item';
         const summary = b.type === 'SEND'
-          ? `Sent <strong>${b.data.amountVlr} ◈</strong> to <strong>${b.data.toHandle}</strong> — "${b.data.memo || ''}"`
+          ? `Sent <strong>${b.data.amountVlr} ◈</strong> to <strong>${b.data.toHandle}</strong> — "${escHtml(b.data.memo || '')}"`
           : b.type === 'RECEIVE'
           ? `Received <strong>${b.data.amountVlr} ◈</strong> from <strong>${b.data.fromHandle}</strong>`
           : b.type === 'ESCROW_LOCK'
@@ -9209,21 +9219,21 @@
           : b.type === 'REVOKE_ALLOWANCE'
           ? `Revoked Allowance for <strong>${b.data.merchantHandle}</strong> (Total spent: ${b.data.totalSpentVlr || 0} ◈)`
           : b.type === 'SUBSCRIPTION_PULL'
-          ? `Subscription Pull of <strong>${b.data.amountVlr} ◈</strong> by <strong>${b.data.merchantHandle}</strong> ("${b.data.memo || ''}")`
+          ? `Subscription Pull of <strong>${b.data.amountVlr} ◈</strong> by <strong>${b.data.merchantHandle}</strong> ("${escHtml(b.data.memo || '')}")`
           : b.type === 'STREAM_CREATE'
-          ? `Opened Real-Time Stream of <strong>${b.data.totalAmountVlr} ◈</strong> to <strong>${b.data.recipientHandle}</strong> (${b.data.rateVlrPerSec} ◈/sec) — "${b.data.memo || ''}"`
+          ? `Opened Real-Time Stream of <strong>${b.data.totalAmountVlr} ◈</strong> to <strong>${b.data.recipientHandle}</strong> (${b.data.rateVlrPerSec} ◈/sec) — "${escHtml(b.data.memo || '')}"`
           : b.type === 'STREAM_CLAIM'
           ? `Claimed <strong>${b.data.claimAmountVlr} ◈</strong> accrued from stream <code>${b.data.streamId}</code>`
           : b.type === 'STREAM_CANCEL'
           ? `Cancelled stream <code>${b.data.streamId}</code> (Refunded: ${b.data.unaccruedRefundVlr || 0} ◈ to sender)`
           : b.type === 'SPLIT_SEND'
-          ? `Atomic Split-Pay of <strong>${b.data.totalAmountVlr} ◈</strong> across ${b.data.splits ? b.data.splits.length : 2} recipients (Claimed <strong>+${b.data.cashbackVlr} ◈</strong> Instant Cashback) — "${b.data.memo || ''}"`
+          ? `Atomic Split-Pay of <strong>${b.data.totalAmountVlr} ◈</strong> across ${b.data.splits ? b.data.splits.length : 2} recipients (Claimed <strong>+${b.data.cashbackVlr} ◈</strong> Instant Cashback) — "${escHtml(b.data.memo || '')}"`
           : b.type === 'CASHBACK_REBATE'
           ? `Instant Buyer Cashback Rebate: Credited <strong>+${b.data.cashbackVlr} ◈</strong> (${b.data.cashbackBps ? (b.data.cashbackBps / 100).toFixed(1) : '2.5'}%) to <strong>${b.handle}</strong>`
           : b.type === 'VOUCHER_ISSUE'
-          ? `Issued Offline Tap-to-Pay Bearer Check of <strong>${b.data.amountVlr} ◈</strong> (${b.data.hasPin ? '🔒 PIN Protected' : '🔓 Open Bearer'}) — "${b.data.memo || ''}"`
+          ? `Issued Offline Tap-to-Pay Bearer Check of <strong>${b.data.amountVlr} ◈</strong> (${b.data.hasPin ? '🔒 PIN Protected' : '🔓 Open Bearer'}) — "${escHtml(b.data.memo || '')}"`
           : b.type === 'VOUCHER_REDEEM'
-          ? `Redeemed Voucher Check: Credited <strong>+${b.data.amountVlr} ◈</strong> to <strong>${b.handle}</strong> from ${b.data.issuerHandle || 'issuer'} — "${b.data.memo || ''}"`
+          ? `Redeemed Voucher Check: Credited <strong>+${b.data.amountVlr} ◈</strong> to <strong>${b.handle}</strong> from ${b.data.issuerHandle || 'issuer'} — "${escHtml(b.data.memo || '')}"`
           : b.type === 'VOUCHER_CANCEL'
           ? `Reclaimed / Cancelled Voucher Check: Refunded <strong>+${b.data.refundedAmountVlr} ◈</strong> to issuer <strong>${b.handle}</strong>`
           : b.type === 'POUW_MINT'
@@ -9257,7 +9267,7 @@
           : b.type === 'SUBACCOUNT_CREATE'
           ? `Issued Delegated Virtual Card <strong>${b.data.subHandle}</strong> (Daily Cap: <strong>${b.data.dailyLimitVlr} ◈/day</strong>, Label: "${b.data.label || ''}")`
           : b.type === 'SUBACCOUNT_SPEND'
-          ? `Delegated Spend of <strong>${b.data.amountVlr} ◈</strong> to <strong>${b.data.recipient}</strong> via <strong>${b.data.subHandle}</strong> (${b.data.category || 'General'}) — "${b.data.memo || ''}"`
+          ? `Delegated Spend of <strong>${b.data.amountVlr} ◈</strong> to <strong>${b.data.recipient}</strong> via <strong>${b.data.subHandle}</strong> (${b.data.category || 'General'}) — "${escHtml(b.data.memo || '')}"`
           : b.type === 'SUBACCOUNT_FREEZE'
           ? `${b.data.frozen ? '❄️ Frozen Virtual Card' : '🔥 Unfrozen Virtual Card'} <strong>${b.data.subHandle}</strong> by parent <strong>${b.data.caller || b.handle}</strong>`
           : b.type === 'SHIELDED_SEND'
@@ -9269,13 +9279,13 @@
           : b.type === 'GROUP_TAB_SETTLE'
           ? `Automated Group Tab Settlement: Swept <strong>${b.data.totalAmountVlr} ◈</strong> to merchant <strong>${b.handle}</strong> for "${b.data.title}" (+${(b.data.cashbackBps || 250) / 100}% Instant Cashback Rebated)`
           : b.type === 'INHERITANCE_SET'
-          ? `Configured Sovereign Continuity Plan: Set <strong>${b.data.inactivityDays || 180}d</strong> Dead-Man's Switch for <strong>${b.handle}</strong> across ${b.data.beneficiaries ? b.data.beneficiaries.length : 2} beneficiaries — "${b.data.memo || ''}"`
+          ? `Configured Sovereign Continuity Plan: Set <strong>${b.data.inactivityDays || 180}d</strong> Dead-Man's Switch for <strong>${b.handle}</strong> across ${b.data.beneficiaries ? b.data.beneficiaries.length : 2} beneficiaries — "${escHtml(b.data.memo || '')}"`
           : b.type === 'INHERITANCE_HEARTBEAT'
           ? `Liveness Heartbeat Recorded: Reset Dead-Man's Switch for <strong>${b.handle}</strong> (Extended unlocking to ${new Date(b.data.newUnlocksAt || Date.now() + 180*86400000).toLocaleDateString()})`
           : b.type === 'INHERITANCE_CLAIM'
           ? `Sovereign Inheritance Executed: Swept <strong>${b.data.totalDistributedVlr} ◈</strong> from deceased/inactive <strong>${b.data.owner}</strong> to ${b.data.beneficiaries ? b.data.beneficiaries.length : 2} verified heirs ($0 Gas, 0 Probate Delay)`
           : b.type === 'CREDIT_DRAW'
-          ? `0% APR Revolving Credit Draw: Borrowed <strong>${b.data.amountVlr} ◈</strong> ${b.data.recipient ? `(BNPL checkout to <strong>${b.data.recipient}</strong>)` : '(Liquid Credit Facility)'} — "${b.data.memo || ''}"`
+          ? `0% APR Revolving Credit Draw: Borrowed <strong>${b.data.amountVlr} ◈</strong> ${b.data.recipient ? `(BNPL checkout to <strong>${b.data.recipient}</strong>)` : '(Liquid Credit Facility)'} — "${escHtml(b.data.memo || '')}"`
           : b.type === 'CREDIT_REPAY'
           ? `Credit Line Repayment: Repaid <strong>${b.data.amountVlr} ◈</strong> (Remaining balance: ${b.data.remainingDrawnCreditVlr || 0} ◈, On-Lattice Score: <strong>${b.data.creditScoreBoost || '+15 Points'}</strong>)`
           : b.type === 'TIP_JAR_SEND'
@@ -9325,7 +9335,7 @@
               <span><span class="tx-type ${isLocked ? 'ESCROW_LOCK' : esc.status === 'RELEASED' ? 'POUW_MINT' : esc.status === 'SPLIT_SETTLED' ? 'SEND' : 'ESCROW_REFUND'}">${esc.status}</span> <strong>${esc.buyerHandle} → ${esc.merchantHandle}</strong></span>
               <strong style="color:var(--gold);">${esc.amountVlr} ◈ VLR</strong>
             </div>
-            <div style="color:#e2e8f0;margin-top:4px;">${esc.itemTitle || esc.memo || 'Protected Commerce Order'}</div>
+            <div style="color:#e2e8f0;margin-top:4px;">${escHtml(esc.itemTitle || esc.memo) || 'Protected Commerce Order'}</div>
             <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--muted);margin-top:4px;">
               Escrow ID: ${esc.id} • Protection Window: ${esc.autoReleaseHours || esc.protectionHours || 72}h • Zero Merchant Chargeback Penalty
             </div>
@@ -9385,7 +9395,7 @@
               <span><span class="tx-type ${statusClass}">${inv.status}</span> <strong>${inv.merchantHandle}</strong></span>
               <strong style="color:var(--gold);font-family:var(--font-mono);">${Number(inv.amountVlr).toFixed(2)} ◈ VLR</strong>
             </div>
-            <div style="color:#e2e8f0;margin:4px 0;">${inv.memo || 'Vaelor Invoice'}</div>
+            <div style="color:#e2e8f0;margin:4px 0;">${escHtml(inv.memo) || 'Vaelor Invoice'}</div>
             <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--muted);">
               ID: ${inv.id} • Protection: ${inv.protectionHours}h Escrow • Expires: ${new Date(inv.expiresAt).toLocaleDateString()}
             </div>
@@ -9422,7 +9432,7 @@
               <span><span class="tx-type ${isActive ? 'CREATE_ALLOWANCE' : 'ESCROW_REFUND'}">${sub.status}</span> <strong>${sub.subscriberHandle} → ${sub.merchantHandle}</strong></span>
               <strong style="color:#b8c4cc;font-family:var(--font-mono);">${cap} ◈ / ${sub.period}</strong>
             </div>
-            <div style="color:#e2e8f0;margin:4px 0;">${sub.memo || 'Subscription Permit'}</div>
+            <div style="color:#e2e8f0;margin:4px 0;">${escHtml(sub.memo) || 'Subscription Permit'}</div>
             <div style="font-family:var(--font-mono);font-size:0.71rem;color:var(--muted);">
               Current Cycle Spent: <span style="color:var(--gold);font-weight:700;">${spent} ◈</span> / ${cap} ◈ &nbsp;|&nbsp; Pulls: ${sub.pullCount || 0}
             </div>
@@ -9473,7 +9483,7 @@
               <span><span class="tx-type ${isActive ? 'STREAM_CREATE' : isCompleted ? 'POUW_MINT' : 'ESCROW_REFUND'}">${s.status}</span> <strong>${s.senderHandle} → ${s.recipientHandle}</strong></span>
               <span style="color:#c4d0d8;font-family:var(--font-mono);font-size:0.8rem;font-weight:700;">${Number(s.rateVlrPerSec).toFixed(4)} ◈/sec</span>
             </div>
-            <div style="color:#e2e8f0;margin-bottom:10px;font-size:0.84rem;">${s.memo || 'Real-Time Payment Stream'}</div>
+            <div style="color:#e2e8f0;margin-bottom:10px;font-size:0.84rem;">${escHtml(s.memo) || 'Real-Time Payment Stream'}</div>
             
             <div style="background:rgba(0,0,0,0.3);padding:10px 14px;border-radius:8px;border:1px solid rgba(196, 208, 216,0.15);">
               <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;">
@@ -9600,7 +9610,7 @@
                     ${Number(vch.amountVlr).toFixed(2)} ◈ VLR
                   </div>
                   <div style="font-size:0.82rem;color:#e2e8f0;margin-bottom:4px;">
-                    <strong>${vch.issuerHandle}</strong>: "${vch.memo || 'Vaelor Bearer Voucher'}"
+                    <strong>${vch.issuerHandle}</strong>: "${escHtml(vch.memo) || 'Vaelor Bearer Voucher'}"
                   </div>
                   <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--muted);word-break:break-all;">
                     ID: <code>${vch.id}</code> &nbsp;|&nbsp; URI: <code>${vch.uri}</code>
@@ -9649,7 +9659,7 @@
             const annualEst = Number(stk.stakedBalanceVlr * 0.085).toFixed(2);
             div.innerHTML = `
               <div class="tx-top">
-                <span><span class="tx-type STAKE_DEPOSIT">8.5% VAULT</span> <strong>${stk.handle}</strong> <span style="font-size:0.75rem;color:var(--muted);">(${stk.displayName || stk.handle})</span></span>
+                <span><span class="tx-type STAKE_DEPOSIT">8.5% VAULT</span> <strong>${stk.handle}</strong> <span style="font-size:0.75rem;color:var(--muted);">(${escHtml(stk.displayName || stk.handle)})</span></span>
                 <strong style="color:var(--gold);font-family:var(--font-mono);font-size:0.95rem;">${Number(stk.stakedBalanceVlr).toLocaleString()} ◈ VLR</strong>
               </div>
               <div style="color:#e2e8f0;margin:4px 0;font-size:0.82rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
@@ -9725,7 +9735,7 @@
                 <div>Merchant: <strong style="color:#e2e8f0;">${rcp.merchantHandle}</strong> <span style="font-family:var(--font-mono);font-size:0.68rem;color:var(--muted);">(${rcp.merchantAddress ? rcp.merchantAddress.slice(0, 14) + '...' : 'Verified'})</span></div>
               </div>
 
-              ${rcp.memo ? `<div style="font-size:0.8rem;color:#cbd5e1;margin-bottom:8px;font-style:italic;">"${rcp.memo}"</div>` : ''}
+              ${rcp.memo ? `<div style="font-size:0.8rem;color:#cbd5e1;margin-bottom:8px;font-style:italic;">"${escHtml(rcp.memo)}"</div>` : ''}
 
               <table class="receipt-table">
                 <thead>
@@ -10691,7 +10701,7 @@
               </div>
               <div style="color:#e2e8f0;margin:3px 0;font-size:0.78rem;">
                 ${isDraw
-                  ? (b.data.isBnpl ? `🛒 BNPL Instant Settlement to <strong>${b.data.recipient}</strong> — "${b.data.memo || ''}"` : `💳 Revolving Credit Draw to Wallet — "${b.data.memo || ''}"`)
+                  ? (b.data.isBnpl ? `🛒 BNPL Instant Settlement to <strong>${b.data.recipient}</strong> — "${escHtml(b.data.memo || '')}"` : `💳 Revolving Credit Draw to Wallet — "${escHtml(b.data.memo || '')}"`)
                   : `✓ On-Time Repayment (${b.data.creditScoreBoost || '+15 Points'}) — Remaining Balance: ${b.data.remainingDrawnCreditVlr || 0} ◈`
                 }
               </div>

@@ -213,6 +213,15 @@
   }
 
   // --- Vaelor POS Engine Object ---
+  /* XSS guard: URL/data-attribute inputs (memo, merchant, amounts) are untrusted. */
+  function escHtml(v) {
+    if (v === null || v === undefined) return '';
+    return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function numHtml(v, fallback) {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : fallback;
+  }
   const VaelorPay = {
     version: '1.2.0',
 
@@ -297,8 +306,8 @@
       const qrSvg = generateQrSvg(uriInfo.uri, 210);
 
       const protectionBadge = isSubscription
-        ? `<div style="background:rgba(168,85,247,0.15);border:1px solid rgba(168,85,247,0.4);border-radius:8px;padding:8px 12px;font-size:12px;color:#c084fc;margin:12px 0;">🔄 <strong>Guarded Subscription Allowance:</strong> Capped at ${amount} ◈/mo. You can revoke this permit in 1 click at any time.</div>`
-        : `<div style="background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.4);border-radius:8px;padding:8px 12px;font-size:12px;color:#34d399;margin:12px 0;">🛡️ <strong>${hours}h Protected-Pay Escrow Active:</strong> Funds locked until delivery confirmed or 1-click buyer refund. Zero gas fees ($0.00).</div>`;
+        ? `<div style="background:rgba(168,85,247,0.15);border:1px solid rgba(168,85,247,0.4);border-radius:8px;padding:8px 12px;font-size:12px;color:#c084fc;margin:12px 0;">🔄 <strong>Guarded Subscription Allowance:</strong> Capped at ${escHtml(numHtml(amount, 0))} ◈/mo. You can revoke this permit in 1 click at any time.</div>`
+        : `<div style="background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.4);border-radius:8px;padding:8px 12px;font-size:12px;color:#34d399;margin:12px 0;">🛡️ <strong>${escHtml(numHtml(hours, 24))}h Protected-Pay Escrow Active:</strong> Funds locked until delivery confirmed or 1-click buyer refund. Zero gas fees ($0.00).</div>`;
 
       modal.innerHTML = `
         <div style="max-width:440px;width:100%;background:#0c101d;border:1px solid #f5c542;border-radius:20px;padding:26px;box-shadow:0 24px 64px rgba(0,0,0,0.9);text-align:center;position:relative;">
@@ -306,9 +315,9 @@
           
           <div style="display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#f5c542,#b45309);font-weight:900;font-size:22px;color:#05060b;margin-bottom:10px;">◈</div>
           <h3 style="margin:0 0 4px;font-size:20px;font-weight:800;">${isSubscription ? 'Subscribe with Vaelor' : 'Pay with Vaelor'}</h3>
-          <div style="color:#94a3b8;font-size:13px;">Merchant: <strong style="color:#f5c542;">${merchant}</strong></div>
-          <div style="font-size:28px;font-weight:800;color:#f5c542;margin:10px 0 4px;font-family:monospace;">${amount} ◈ VLR</div>
-          <div style="font-size:12px;color:#cbd5e1;margin-bottom:12px;">"${memo}"</div>
+          <div style="color:#94a3b8;font-size:13px;">Merchant: <strong style="color:#f5c542;">${escHtml(merchant)}</strong></div>
+          <div style="font-size:28px;font-weight:800;color:#f5c542;margin:10px 0 4px;font-family:monospace;">${escHtml(numHtml(amount, 0))} ◈ VLR</div>
+          <div style="font-size:12px;color:#cbd5e1;margin-bottom:12px;">"${escHtml(memo)}"</div>
 
           ${protectionBadge}
 
@@ -985,8 +994,8 @@
       btn.type = 'button';
       btn.style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:linear-gradient(135deg,#f5c542,#10b981);color:#05060b;font-family:-apple-system,BlinkMacSystemFont,"Space Grotesk",sans-serif;font-weight:800;font-size:14px;padding:12px 20px;border-radius:10px;border:none;cursor:pointer;box-shadow:0 4px 18px rgba(245,197,66,0.35);transition:transform 0.15s ease;';
       btn.innerHTML = mode === 'subscription' || cap
-        ? `<span>◈</span> Subscribe ${amount} VLR/mo (${merchant} • Guarded Allowance)`
-        : `<span>◈</span> Pay ${amount} VLR to ${merchant} (${hours}h Escrow • $0 Gas)`;
+        ? `<span>◈</span> Subscribe ${escHtml(numHtml(amount, 0))} VLR/mo (${escHtml(merchant)} • Guarded Allowance)`
+        : `<span>◈</span> Pay ${escHtml(numHtml(amount, 0))} VLR to ${escHtml(merchant)} (${escHtml(numHtml(hours, 24))}h Escrow • $0 Gas)`;
 
       btn.addEventListener('mouseenter', () => (btn.style.transform = 'translateY(-1px)'));
       btn.addEventListener('mouseleave', () => (btn.style.transform = 'none'));

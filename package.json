@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node test/verify_lattice.js"
+    "test": "node test/http_guards.js && node test/verify_lattice.js"
   },
   "keywords": [
     "vaelor",
