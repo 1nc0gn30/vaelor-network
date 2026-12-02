@@ -2131,6 +2131,7 @@
       <button class="tab-btn" data-tab="pouwTab" type="button">19. ⛏️ PoUW Miner</button>
       <button class="tab-btn" data-tab="sdkTab" type="button">20. 📦 Merchant POS & Node Config</button>
       <button class="tab-btn" data-tab="mcpTipJarTab" type="button">21. 🤖 13-Tool MCP, ☕ Tip Jar & 💱 Merchant FX</button>
+      <button class="tab-btn" id="copyViewLinkBtn" type="button" aria-label="Copy shareable view link">⧉ Copy view link</button>
     </nav>
 
     <!-- TAB 1: @HANDLE PASSKEY WALLET & SEND -->
@@ -11917,6 +11918,86 @@
       requestAnimationFrame(draw);
     }
 
+    // Shareable workstation view links (?tab=&shader=). Prefill only.
+    // Runs in its own listener so replay works even while the main dashboard
+    // init is still fetching; the tab switch mirrors the app handler exactly.
+    const VIEW_SHADERS = ['bayer-ascii', 'braille-field', 'amber-crt'];
+    function activateWorkstationTab(tab) {
+      const btn = document.querySelector('.tab-btn[data-tab="' + tab + '"]');
+      if (!btn) return false;
+      document.querySelectorAll('.tab-btn').forEach(function (b) { b.classList.remove('active'); });
+      document.querySelectorAll('.tab-panel').forEach(function (p) { p.style.display = 'none'; });
+      btn.classList.add('active');
+      const target = document.getElementById(btn.getAttribute('data-tab'));
+      if (target) target.style.display = 'block';
+      return true;
+    }
+    function applyViewFromURL() {
+      if (window.__viewConsumed) return false;
+      window.__viewConsumed = true;
+      let params;
+      try { params = new URLSearchParams(window.location.search || ''); } catch (e) { return false; }
+      if (!params || Array.from(params.keys()).length === 0) return false;
+      let applied = false;
+      const tab = params.get('tab');
+      if (tab && /^[A-Za-z]+$/.test(tab)) applied = activateWorkstationTab(tab) || applied;
+      const shader = params.get('shader');
+      if (shader && VIEW_SHADERS.includes(shader)) {
+        document.querySelectorAll('[data-shader-mode]').forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-shader-mode') === shader);
+        });
+        const rampEl = document.getElementById('tkShaderGlyphRamp');
+        if (rampEl) {
+          if (shader === 'braille-field') rampEl.textContent = 'RAMP: Unicode U+2800–U+28FF (2×4 sub-pixel bitmask packing)';
+          else if (shader === 'amber-crt') rampEl.textContent = 'RAMP: " ░▒▓█" (1-Bit High-Key Bone Dither + Bayer 4×4)';
+          else rampEl.textContent = 'RAMP: " .:-=+*#%@░▒▓█" (14-step luminance + Bayer 4×4)';
+        }
+        applied = true;
+      }
+      return applied;
+    }
+    function buildViewLink() {
+      const params = new URLSearchParams();
+      const active = document.querySelector('.tab-btn.active');
+      if (active && active.dataset && active.dataset.tab) params.set('tab', String(active.dataset.tab).slice(0, 24));
+      const sh = document.querySelector('[data-shader-mode].active');
+      if (sh && sh.getAttribute) params.set('shader', String(sh.getAttribute('data-shader-mode') || '').slice(0, 16));
+      return window.location.origin + window.location.pathname + '?' + params.toString();
+    }
+    function copyViewLink(btn) {
+      const link = buildViewLink();
+      const done = function () {
+        if (!btn) return;
+        const orig = btn.textContent;
+        btn.textContent = '✓ View link copied';
+        setTimeout(function () { btn.textContent = orig; }, 1600);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(done, function () { fallbackCopyViewLink(link, done); });
+      } else {
+        fallbackCopyViewLink(link, done);
+      }
+    }
+    function fallbackCopyViewLink(link, done) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = link;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'absolute';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (e) { /* clipboard unavailable; link still built */ }
+      if (done) done();
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+      applyViewFromURL();
+      const cvb = document.getElementById('copyViewLinkBtn');
+      if (cvb) cvb.addEventListener('click', function () { copyViewLink(cvb); });
+    });
+
     // Wire Event Listeners
     document.addEventListener('DOMContentLoaded', async () => {
       updateLicenseUI();
@@ -11924,9 +12005,10 @@
       renderSnapshot();
       startDagCanvasAnimation();
 
-      // Tabs
+      // Tabs (buttons without data-tab, e.g. the copy-link chip, are ignored)
       document.querySelectorAll('.tab-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
+          if (!btn.hasAttribute('data-tab')) return;
           document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
           document.querySelectorAll('.tab-panel').forEach((p) => (p.style.display = 'none'));
           btn.classList.add('active');
@@ -11934,6 +12016,9 @@
           if (target) target.style.display = 'block';
         });
       });
+      const cvb = document.getElementById('copyViewLinkBtn');
+      if (cvb) cvb.addEventListener('click', function () { copyViewLink(this); });
+
 
       // Send Tx or Protected Escrow Form
       document.getElementById('sendTxForm').addEventListener('submit', async (e) => {

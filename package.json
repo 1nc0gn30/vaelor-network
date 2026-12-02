@@ -1,7 +1,7 @@
 {
   "name": "@nullaitech/vaelor-network",
-  "version": "1.0.0",
-  "description": "Vaelor (VLR) — Feeless Account-Lattice DAG Cryptocurrency with Native Protected-Pay Escrow, @Human Handles, Passkey Wallets, and Proof-of-Useful-Work (PoUW) Minting.",
+  "version": "1.1.0",
+  "description": "Vaelor (VLR) \u2014 Feeless Account-Lattice DAG Cryptocurrency with Native Protected-Pay Escrow, @Human Handles, Passkey Wallets, and Proof-of-Useful-Work (PoUW) Minting.",
   "main": "server.js",
   "bin": {
     "vaelor-cli": "bin/vaelor-cli"
@@ -23,6 +23,6 @@
     "passkey-wallet",
     "feeless"
   ],
-  "author": "1nc0gn30 (@1nc0gn30) • NullAI Platform",
+  "author": "1nc0gn30 (@1nc0gn30) \u2022 NullAI Platform",
   "license": "MIT"
 }
