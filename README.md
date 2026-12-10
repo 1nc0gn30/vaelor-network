@@ -360,7 +360,7 @@ The Vaelor daemon exposes a high-performance, JSON-over-HTTP REST RPC interface:
 
 ## 💻 `vaelor-cli` — Sovereign Terminal Command-Line Utility
 
-`vaelor-cli` provides an instant terminal interface to your Vaelor node and Account-Lattice DAG. It queries the live RPC daemon at `http://127.0.0.1:8140` and seamlessly falls back to direct local lattice storage if offline:
+`vaelor-cli` provides an instant terminal interface to your Vaelor node and Account-Lattice DAG. It queries the live RPC daemon at `http://127.0.0.1:8140` and cleanly falls back to direct local lattice storage if offline:
 
 ```bash
 # Check circulating supply, 5-validator BFT quorum & TVL
@@ -764,4 +764,3 @@ vaelor-network-tui --json
 # Verify Second Brain Vault & 12-Step Verification Gallery on :8151
 zoth-obsidian-tracker --verify
 ```
-
