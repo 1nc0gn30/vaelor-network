@@ -2,13 +2,26 @@
 // Spins server.js on an ephemeral port with isolated state (never :8140).
 const assert = require('assert');
 const http = require('http');
+const net = require('net');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 
-const PORT = 18235;
+let PORT = 0;
 const STATE = path.join(os.tmpdir(), 'vaelor_guard_state_' + Date.now() + '.json');
 const ROOT = path.join(__dirname, '..');
+
+function getFreePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.unref();
+    srv.on('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const { port } = srv.address();
+      srv.close(() => resolve(port));
+    });
+  });
+}
 
 function req(method, target, { host, origin, body } = {}) {
   return new Promise((resolve, reject) => {
@@ -32,11 +45,16 @@ function req(method, target, { host, origin, body } = {}) {
 }
 
 (async () => {
+  PORT = await getFreePort();
   const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
     cwd: ROOT,
     env: { ...process.env, PORT: String(PORT), VAELOR_STATE_FILE: STATE }
   });
-  await new Promise((r) => setTimeout(r, 1500));
+  for (let i = 0; i < 60; i++) {
+    const probe = await req('GET', '/api/health');
+    if (probe.status === 200) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
 
   // 1. Health OK + neutral banner + trusted CORS echo + Vary + hardening headers
   let r = await req('GET', '/api/health');
