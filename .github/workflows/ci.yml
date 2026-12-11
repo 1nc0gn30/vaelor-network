@@ -23,8 +23,17 @@ jobs:
       - name: Install dependencies
         run: if [ -f package-lock.json ]; then npm ci; elif [ -f package.json ]; then npm install; fi
       - name: Run test suite
-        run: node test/http_guards.js && node test/verify_lattice.js
+        run: |
+          node test/http_guards.js
+          PORT=8140 VAELOR_STATE_FILE=/tmp/vaelor_ci_state.json node server.js &
+          SRV_PID=$!
+          trap "kill $SRV_PID 2>/dev/null || true" EXIT
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8140/api/health >/dev/null && break
+            sleep 0.2
+          done
+          node test/verify_lattice.js
       - name: Emit CI self-heal trigger on failure
         if: failure()
         run: |
-          echo "::error title=CI_HEAL_TRIGGER::repo=${ github.repository } sha=${ github.sha } run=${ github.run_id } url=${ github.server_url }/${ github.repository }/actions/runs/${ github.run_id }"
+          echo "::error title=CI_HEAL_TRIGGER::repo=${{ github.repository }} sha=${{ github.sha }} run=${{ github.run_id }} url=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
